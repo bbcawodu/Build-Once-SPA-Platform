@@ -175,7 +175,8 @@ packages/
 └── cdk-spa-preview/      # Reusable AWS CDK v2 L3 construct + CloudFront Function & unit tests
 examples/
 ├── react-webpack/        # React + Webpack 5 starter (async bootstrap pattern)
-└── vue-webpack/          # Vue 3 + Webpack 5 starter (async bootstrap pattern)
+├── vue-webpack/          # Vue 3 + Webpack 5 starter (async bootstrap pattern)
+└── cdk-app/              # Deploy-ready AWS CDK v2 stack + CloudFormation synth assertion tests
 tools/
 └── local-edge-server/    # Zero-dependency local CloudFront + S3 simulator & runnable SPA fixtures
 tests/
@@ -261,6 +262,26 @@ Or run the Webpack dev servers directly for hot module reload:
 ```bash
 npm run dev --workspace=@build-once-spa/example-react-webpack  # http://localhost:3000
 npm run dev --workspace=@build-once-spa/example-vue-webpack    # http://localhost:3001
+```
+
+### 5. Synthesize, Assert & Deploy the AWS CDK Stack (`examples/cdk-app`)
+
+Once workspace dependencies are installed, you can verify the generated CloudFormation template locally and deploy a complete S3 + CloudFront + OAC stack in one command:
+
+```bash
+npm install
+npm run test:cdk  # Runs aws-cdk-lib/assertions CloudFormation template tests
+
+# Synthesize CloudFormation YAML/JSON locally (zero AWS credentials required)
+npm run synth --workspace=@build-once-spa/example-cdk-app -- -c appName=my-portal -c env=dev
+
+# Deploy with gated PR previews and optional canary routing
+npm run deploy --workspace=@build-once-spa/example-cdk-app -- \
+  -c appName=my-portal \
+  -c env=stg \
+  -c previewToken=qa-secret \
+  -c canaryReleasePath=/releases/v2.5.0-rc1 \
+  -c canaryRolloutPct=10
 ```
 
 ---

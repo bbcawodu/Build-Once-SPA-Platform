@@ -1,0 +1,25 @@
+{
+  "name": "@build-once-spa/example-cdk-app",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Deploy-ready AWS CDK v2 app demonstrating BuildOnceSpaConstruct with PR previews, optional preview gating, canary routing, and CloudFormation synthesis assertions.",
+  "type": "module",
+  "scripts": {
+    "synth": "cdk synth",
+    "diff": "cdk diff",
+    "deploy": "cdk deploy",
+    "typecheck": "tsc --noEmit",
+    "test:config": "node --test test/parseStackConfig.test.mjs",
+    "test:cdk": "node --test test/SpaPlatformStack.test.mjs"
+  },
+  "dependencies": {
+    "@build-once-spa/cdk-spa-preview": "0.1.0",
+    "aws-cdk-lib": "^2.170.0",
+    "constructs": "^10.4.2"
+  },
+  "devDependencies": {
+    "aws-cdk": "^2.170.0",
+    "typescript": "^5.7.2"
+  },
+  "license": "MIT"
+}
