@@ -1,0 +1,43 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Build, Typecheck, Unit, Integration & CDK Synth
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install workspace dependencies
+        run: npm ci
+
+      - name: Enforce repository quality contract
+        run: npm run quality:check
+
+      - name: Build all packages and Webpack examples
+        run: npm run build
+
+      - name: Strict TypeScript check across all workspaces
+        run: npm run typecheck
+
+      - name: Run unit and live HTTP integration tests
+        run: npm test
+
+      - name: Run AWS CDK CloudFormation synthesis assertions
+        run: npm run test:cdk

@@ -188,7 +188,9 @@ tests/
 └── integration/          # Live HTTP integration tests against ephemeral local edge instances
 .github/
 ├── PULL_REQUEST_TEMPLATE.md
-└── workflows/spa-preview-release.yml
+└── workflows/
+    ├── ci.yml                     # Full monorepo CI (quality, build, typecheck, unit, HTTP, CDK synth)
+    └── spa-preview-release.yml    # Reusable workflow_call delegating to @build-once-spa/deploy-cli
 ```
 
 ---
