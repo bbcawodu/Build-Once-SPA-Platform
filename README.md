@@ -28,36 +28,41 @@ Standard React/Vue Webpack SPAs bake `PUBLIC_URL` (or `base`) into bundles at **
 
 ## Architecture Overview
 
-```text
-                        ┌──────────────────────────────────────────────┐
-                        │  GitHub Actions (Build ONCE → ./dist +       │
-                        │  version.json manifest)                      │
-                        └──────────────────────┬───────────────────────┘
-                                               │
-                 ┌─────────────────────────────┴─────────────────────────────┐
-                 ▼                                                           ▼
-   PR Preview Deploy                                            Production / Release Deploy
-   s3://<bucket>/previews/pr-142/                               s3://<bucket>/releases/v2.4.0-a1b2c3d/
-   • Hashed assets: max-age=1800                                • Hashed assets: max-age=31536000, immutable
-   • index.html: max-age=60                                     • index.html: max-age=300 + CF invalidation
-   • Auto-expires after 14 days (S3 Lifecycle)                  • S3 Versioning enabled (instant rollback)
-                 │                                                           │
-                 └─────────────────────────────┬─────────────────────────────┘
-                                               ▼
-                        ┌──────────────────────────────────────────────┐
-                        │  CloudFront Distribution (OAC + ACM + R53)   │
-                        │  • Viewer-Request CloudFront Function        │
-                        │    rewrites /previews/pr-142/deep/route      │
-                        │    → /previews/pr-142/index.html             │
-                        └──────────────────────┬───────────────────────┘
-                                               ▼
-                        ┌──────────────────────────────────────────────┐
-                        │  Browser / Smart TV / Embedded Client Boot   │
-                        │  1. resolveBasePath(window.location)         │
-                        │  2. setWebpackPublicPath() (before imports)  │
-                        │  3. Mount React Router / Vue Router basename │
-                        │  4. Route static assets & redirects via base │
-                        └──────────────────────────────────────────────┘
+```mermaid
+flowchart TD
+    CI["GitHub Actions: Build ONCE (dist + version.json)"]
+
+    subgraph S3["Private Versioned S3 Bucket (OAC Only)"]
+        PR["/previews/pr-142/ (14-day S3 lifecycle, 30m asset cache, 60s HTML)"]
+        REL["/releases/v2.4.0-sha/ (immutable 1-yr asset cache, 300s HTML)"]
+        ROOT["/ Root Production Mount (promoted immutable copy)"]
+    end
+
+    subgraph CF["CloudFront Edge (OAC + ACM + Route 53)"]
+        GATE["Viewer-Request Function: Preview Access Gate (IP / Token / Cookie)"]
+        ROUTE["Subpath Deep-Link Router (/previews/pr-142/deep -> /previews/pr-142/index.html)"]
+        CANARY["Canary Traffic Splitter (0-100% deterministic / cookie / ?release=canary)"]
+    end
+
+    subgraph CLIENT["Browser & Smart TV Runtime Boot"]
+        BOOT["1. resolveBasePath + Packaged TV file:// Fallback"]
+        WP["2. setWebpackPublicPath() before dynamic import('./bootstrap')"]
+        ROUTER["3. React Router basename / Vue Router createWebHistory(base)"]
+        ASSETS["4. Static Asset & Redirect URL Normalization"]
+    end
+
+    CI --> PR
+    CI --> REL
+    CI --> ROOT
+
+    PR --> GATE
+    REL --> ROUTE
+    ROOT --> CANARY
+
+    GATE --> ROUTE
+    CANARY --> ROUTE
+    ROUTE --> BOOT
+    BOOT --> WP --> ROUTER --> ASSETS
 ```
 
 ---
@@ -66,13 +71,17 @@ Standard React/Vue Webpack SPAs bake `PUBLIC_URL` (or `base`) into bundles at **
 
 ```text
 packages/
-├── runtime-base-path/    # Zero-dependency TypeScript core + unit tests
+├── runtime-base-path/    # Zero-dependency TypeScript core (+ legacy ES2017 target & unit tests)
 ├── react-adapter/        # React Context, hook & Router basename helper
 ├── vue-adapter/          # Vue 3 plugin, composable & Router base helper
-└── cdk-spa-preview/      # Reusable AWS CDK v2 L3 construct
+└── cdk-spa-preview/      # Reusable AWS CDK v2 L3 construct + CloudFront Function & unit tests
 examples/
 ├── react-webpack/        # React + Webpack 5 starter (async bootstrap pattern)
 └── vue-webpack/          # Vue 3 + Webpack 5 starter (async bootstrap pattern)
+tools/
+└── local-edge-server/    # Zero-dependency local CloudFront + S3 simulator & runnable SPA fixtures
+tests/
+└── integration/          # Live HTTP integration tests against ephemeral local edge instances
 .github/
 ├── PULL_REQUEST_TEMPLATE.md
 └── workflows/spa-preview-release.yml
@@ -80,15 +89,80 @@ examples/
 
 ---
 
-## Quick Start
+## Local Testing & Local Instance Verification
+
+All automated tests and the local CloudFront + S3 edge simulator use **Node's built-in test runner and HTTP server (Node >= 22.18)** with **zero external installs required**.
+
+### 1. Run Automated Unit & Integration Test Suites
 
 ```bash
-# Run core runtime + CloudFront edge router unit tests (Node >= 22.18, zero installs needed)
+# Run everything (15 unit tests + 3 live HTTP local-instance integration tests)
 npm test
 
-# Install workspace dependencies (when ready to build examples / synth CDK)
+# Or run each layer independently
+npm run test:unit          # Runtime base-path + CloudFront Function VM unit tests
+npm run test:integration   # Live HTTP requests against an ephemeral local edge server
+```
+
+### 2. Spin Up a Local CloudFront + S3 Edge Instance
+
+Start the local simulator (executes the exact CloudFront Function code from `@build-once-spa/cdk-spa-preview` against a multi-mount S3 layout):
+
+```bash
+npm run dev:edge
+```
+
+Open these URLs in your browser (or point a local Smart TV emulator at `http://127.0.0.1:4173`) and hard-refresh each one to verify deep links, lazy chunks, and `version.json`:
+
+- **Root production mount:** `http://127.0.0.1:4173/`
+- **Root deep-link hard refresh:** `http://127.0.0.1:4173/items/99`
+- **Bare PR preview redirect (`302 -> /previews/pr-142/`):** `http://127.0.0.1:4173/previews/pr-142`
+- **PR preview deep-link hard refresh:** `http://127.0.0.1:4173/previews/pr-142/items/99`
+- **Pinned release mount:** `http://127.0.0.1:4173/releases/v2.4.0/`
+
+You can also inspect edge rewrites and split `Cache-Control` headers directly via `curl`:
+
+```bash
+curl -i http://127.0.0.1:4173/previews/pr-142/items/99
+curl -i http://127.0.0.1:4173/releases/v2.4.0/assets/lazy-chunk.js
+```
+
+### 3. Test Preview Access Gating & Canary Routing Locally
+
+```bash
+# Start with both internal preview token gating AND 50% canary routing enabled
+node tools/local-edge-server/server.mjs --preview-token qa-secret --canary-pct 50
+```
+
+Verify in a second terminal or browser:
+
+```bash
+# 1. Unauthenticated preview is blocked (403)
+curl -i http://127.0.0.1:4173/previews/pr-142/
+
+# 2. TV-friendly query bootstrap returns 302, strips token, and sets HttpOnly cookie
+curl -i "http://127.0.0.1:4173/previews/pr-142?preview_token=qa-secret"
+
+# 3. Override canary vs. stable manifests deterministically
+curl -s "http://127.0.0.1:4173/version.json?release=stable"
+curl -s "http://127.0.0.1:4173/version.json?release=canary"
+```
+
+### 4. Serve Your Own Compiled React or Vue Webpack Bundle Locally
+
+Once you install workspace dependencies and build an example app, mount its real `dist/` directory inside the local edge simulator:
+
+```bash
 npm install
-npm run typecheck
+npm run build
+node tools/local-edge-server/server.mjs --dist examples/react-webpack/dist
+```
+
+Or run the Webpack dev servers directly for hot module reload:
+
+```bash
+npm run dev --workspace=@build-once-spa/example-react-webpack  # http://localhost:3000
+npm run dev --workspace=@build-once-spa/example-vue-webpack    # http://localhost:3001
 ```
 
 ---

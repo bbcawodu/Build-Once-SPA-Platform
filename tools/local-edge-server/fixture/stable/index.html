@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Build-Once SPA Local Instance (Stable)</title>
+  </head>
+  <body style="font-family: system-ui, sans-serif; padding: 2rem; max-width: 720px;">
+    <h1>Build-Once SPA Local Edge Simulator</h1>
+    <p><strong>Channel:</strong> <span id="channel">stable</span></p>
+    <pre id="diagnostics">Booting...</pre>
+    <nav style="display: flex; gap: 1rem; margin: 1rem 0;">
+      <a id="link-home" href="/">Home</a>
+      <a id="link-deep" href="/items/99">Deep Link (/items/99)</a>
+      <a href="/previews/pr-142/items/99">PR #142 Deep Link</a>
+    </nav>
+    <img id="brand-logo" alt="Local static asset" width="40" />
+    <div id="lazy-output"></div>
+    <script>
+      (function () {
+        var m = /^\/(previews|releases)\/[^/]+/.exec(window.location.pathname);
+        var pub = m ? m[0] + '/' : '/';
+        var s = document.createElement('script');
+        s.type = 'module';
+        s.src = pub + 'assets/app.js';
+        document.body.appendChild(s);
+      })();
+    </script>
+  </body>
+</html>

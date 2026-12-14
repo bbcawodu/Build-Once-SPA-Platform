@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Build-Once SPA Local Instance (Canary)</title>
+  </head>
+  <body style="font-family: system-ui, sans-serif; padding: 2rem; max-width: 720px;">
+    <h1>Build-Once SPA Local Edge Simulator (Canary)</h1>
+    <p><strong>Channel:</strong> <span id="channel">canary</span></p>
+    <pre id="diagnostics">Booting canary...</pre>
+    <script>
+      (function () {
+        var m = /^\/(previews|releases)\/[^/]+/.exec(window.location.pathname);
+        var pub = m ? m[0] + '/' : '/';
+        var s = document.createElement('script');
+        s.type = 'module';
+        s.src = pub + 'assets/app.js';
+        document.body.appendChild(s);
+      })();
+    </script>
+  </body>
+</html>

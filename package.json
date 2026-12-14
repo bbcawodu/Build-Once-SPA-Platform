@@ -11,7 +11,10 @@
     "node": ">=22.18.0"
   },
   "scripts": {
-    "test": "node --test packages/runtime-base-path/src/__tests__/*.test.mjs packages/cdk-spa-preview/src/__tests__/*.test.mjs",
+    "dev:edge": "node tools/local-edge-server/server.mjs",
+    "test": "npm run test:unit && npm run test:integration",
+    "test:unit": "node --test packages/runtime-base-path/src/__tests__/*.test.mjs packages/cdk-spa-preview/src/__tests__/*.test.mjs",
+    "test:integration": "node --test tests/integration/*.test.mjs",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "build": "npm run build --workspaces --if-present"
   },
