@@ -1,8 +1,20 @@
 # Build-Once SPA Platform (React + Vue + AWS CDK)
 
-> **Vercel-grade developer velocity (live PR preview URLs) and true build-once, deploy-anywhere immutable artifact promotion — natively on AWS S3, CloudFront, and Route 53.**
+> **Build-once, deploy-anywhere SPA architecture with isolated per-PR HTTPS previews, subpath-safe deep linking, and immutable release promotion — natively on AWS S3, CloudFront, and Route 53.**
 
-An open-source reference architecture and reusable AWS CDK v2 construct for engineering organizations that cannot rely on third-party SaaS hosting (multi-OEM streaming/Smart TV portals, regulated enterprise VPCs, white-label/multi-tenant SPAs, and open-source biomedical research portals deployed across independent institutional domains and subpaths).
+An open-source reference architecture and reusable AWS CDK v2 construct for engineering organizations that cannot rely on third-party SaaS hosting (multi-OEM streaming/Smart TV portals, regulated enterprise VPCs, white-label/multi-tenant SPAs, and biomedical research portals deployed across independent institutional domains and subpaths).
+
+---
+
+## Design Requirements
+
+This platform is designed to satisfy five explicit engineering requirements:
+
+1. **Build-Once Artifact Immutability:** Compile a React or Vue Webpack bundle once per commit SHA, stamp a `version.json` provenance manifest, and promote those exact bytes across PR previews, staging, OEM-pinned releases (`/releases/<tag>/`), and production (`/`) with zero environment-specific rebuilds.
+2. **Isolated HTTPS PR Previews:** Automatically deploy every pull request to a live, isolated HTTPS URL (`/previews/pr-<number>/`) posted directly on the PR so engineers, QA, and physical Smart TVs can verify changes in parallel without colliding on shared staging environments—and automatically expire preview artifacts via S3 lifecycle rules (default 14 days).
+3. **Subpath & Packaged-App Runtime Parity:** Hard-refreshing nested routes (e.g., `/previews/pr-142/items/99`), loading async Webpack chunks (`__webpack_public_path__`), resolving static `public/` assets, and executing full-page redirects must work identically across root mounts (`/`), arbitrary subpath mounts, and packaged Smart TV containers (`file://`, `app://`, `widget://`).
+4. **AWS-Native Control, Cache Discipline & Progressive Rollout:** Stay 100% inside your own AWS account (private versioned S3 + CloudFront OAC + ACM + Route 53) with split CDN cache policies (1-year immutable hashed assets vs. 60–300s `index.html` and `version.json`), optional internal-only preview access gating (IP allowlist, header, cookie, or TV-friendly query token bootstrap), and deterministic percentage canary routing (`0–100%`).
+5. **Local Edge Verification:** Run the exact CloudFront Functions JS 2.0 routing, preview gating, and canary split logic locally over HTTP (`npm run dev:edge`) with automated unit and live HTTP integration tests (`npm test`).
 
 ---
 
