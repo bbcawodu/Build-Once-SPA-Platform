@@ -1,0 +1,39 @@
+{
+  "name": "@build-once-spa/npm-publisher",
+  "version": "0.1.0",
+  "description": "Registry-agnostic, topological npm package publisher, .npmrc renderer, and consumer dependency integrator for multi-package component libraries and SPA platforms.",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "bin": {
+    "build-once-spa-publish": "./bin/cli.mjs"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "bin",
+    "dist"
+  ],
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "build": "tsc",
+    "test": "node --test src/__tests__/*.test.mjs"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/bbcawodu/Build-Once-SPA-Platform.git",
+    "directory": "packages/npm-publisher"
+  },
+  "homepage": "https://github.com/bbcawodu/Build-Once-SPA-Platform#readme",
+  "bugs": {
+    "url": "https://github.com/bbcawodu/Build-Once-SPA-Platform/issues"
+  },
+  "license": "MIT"
+}

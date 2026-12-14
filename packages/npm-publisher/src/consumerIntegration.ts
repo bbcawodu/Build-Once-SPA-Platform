@@ -1,0 +1,64 @@
+import {
+  checkPackageVersionExists,
+  createRegistryConfig,
+  renderNpmrc,
+} from './registryConfig.ts';
+import type {
+  ConsumerDependencySyncReport,
+  CreateRegistryConfigOptions,
+  FetchLike,
+} from './types.ts';
+
+export interface SyncConsumerDependenciesOptions extends CreateRegistryConfigOptions {
+  packages: ReadonlyArray<{ name: string; version: string; localPath?: string }>;
+  mode?: 'registry' | 'local-file';
+  verifyOnRegistry?: boolean;
+  rangePrefix?: '^' | '~' | '';
+  fetchImpl?: FetchLike;
+  authToken?: string | null;
+}
+
+/**
+ * Generates consumer `package.json` dependency pins and scoped `.npmrc` content
+ * for consuming published component packages from an injected npm registry
+ * (or local `file:` paths during offline workspace development).
+ */
+export async function syncConsumerPackageDependencies(
+  options: SyncConsumerDependenciesOptions,
+): Promise<ConsumerDependencySyncReport> {
+  const registry = createRegistryConfig(options);
+  const mode = options.mode ?? 'registry';
+  const rangePrefix = options.rangePrefix ?? '^';
+  const dependencies: Record<string, string> = {};
+  const missingOnRegistry: string[] = [];
+
+  for (const pkg of options.packages) {
+    if (mode === 'local-file' && pkg.localPath) {
+      dependencies[pkg.name] = `file:${pkg.localPath}`;
+      continue;
+    }
+
+    dependencies[pkg.name] = `${rangePrefix}${pkg.version}`;
+    if (options.verifyOnRegistry) {
+      const lookup = await checkPackageVersionExists({
+        name: pkg.name,
+        version: pkg.version,
+        registry,
+        fetchImpl: options.fetchImpl,
+        authToken: options.authToken,
+      });
+      if (!lookup.exists) {
+        missingOnRegistry.push(`${pkg.name}@${pkg.version}`);
+      }
+    }
+  }
+
+  return Object.freeze({
+    ok: missingOnRegistry.length === 0,
+    registryUrl: registry.registryUrl,
+    scope: registry.scope,
+    npmrc: renderNpmrc(registry),
+    dependencies,
+    missingOnRegistry,
+  });
+}

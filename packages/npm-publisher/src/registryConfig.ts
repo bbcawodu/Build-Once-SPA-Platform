@@ -1,0 +1,112 @@
+import type {
+  CreateRegistryConfigOptions,
+  FetchLike,
+  NpmRegistryConfig,
+} from './types.ts';
+
+export const DEFAULT_NPM_REGISTRY_URL = 'https://registry.npmjs.org/';
+
+export function normalizeRegistryUrl(rawUrl?: string): string {
+  const trimmed = String(rawUrl || DEFAULT_NPM_REGISTRY_URL).trim();
+  const parsed = new URL(trimmed);
+  if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
+    throw new TypeError(`Unsupported npm registry protocol: ${parsed.protocol}`);
+  }
+  const normalizedPath = parsed.pathname.endsWith('/')
+    ? parsed.pathname
+    : `${parsed.pathname}/`;
+  return `${parsed.origin}${normalizedPath}`;
+}
+
+export function normalizeScope(scope?: string | null): string | null {
+  if (!scope) return null;
+  const trimmed = String(scope).trim();
+  if (!trimmed) return null;
+  return trimmed.startsWith('@') ? trimmed : `@${trimmed}`;
+}
+
+/**
+ * Builds an immutable registry configuration accepting explicit overrides or
+ * environment variables (`NPM_REGISTRY_URL`, `NPM_PUBLISH_SCOPE`, `NPM_PUBLISH_TAG`).
+ */
+export function createRegistryConfig(
+  options: CreateRegistryConfigOptions = {},
+): NpmRegistryConfig {
+  const env = options.env ?? (typeof process !== 'undefined' ? process.env : {});
+  const registryUrl = normalizeRegistryUrl(
+    options.registryUrl || env['NPM_REGISTRY_URL'] || DEFAULT_NPM_REGISTRY_URL,
+  );
+  const scope = normalizeScope(
+    options.scope !== undefined ? options.scope : env['NPM_PUBLISH_SCOPE'] ?? null,
+  );
+  const authTokenEnv = String(options.authTokenEnv || 'NPM_TOKEN').trim() || 'NPM_TOKEN';
+  const access = options.access === 'restricted' ? 'restricted' : 'public';
+  const tag = String(options.tag || env['NPM_PUBLISH_TAG'] || 'latest').trim() || 'latest';
+  const provenance = Boolean(options.provenance);
+
+  return Object.freeze({
+    registryUrl,
+    scope,
+    authTokenEnv,
+    access,
+    tag,
+    provenance,
+  });
+}
+
+/**
+ * Renders an `.npmrc` file referencing an injectable registry URL and
+ * an environment-variable auth token placeholder (never writing raw secrets).
+ */
+export function renderNpmrc(config: NpmRegistryConfig): string {
+  const parsed = new URL(config.registryUrl);
+  const hostAndPath = `//${parsed.host}${parsed.pathname}`;
+  const lines: string[] = [];
+  if (config.scope) {
+    lines.push(`${config.scope}:registry=${config.registryUrl}`);
+  } else {
+    lines.push(`registry=${config.registryUrl}`);
+  }
+  lines.push(`${hostAndPath}:_authToken=\${${config.authTokenEnv}}`);
+  lines.push('always-auth=true');
+  return `${lines.join('\n')}\n`;
+}
+
+/**
+ * Queries an injected npm registry for whether `name@version` already exists
+ * so repeated CI runs skip already-published versions idempotently.
+ */
+export async function checkPackageVersionExists(options: {
+  name: string;
+  version: string;
+  registry: NpmRegistryConfig;
+  fetchImpl?: FetchLike;
+  authToken?: string | null;
+}): Promise<{ exists: boolean; status: number }> {
+  const { name, version, registry, authToken } = options;
+  const fetchFn: FetchLike =
+    options.fetchImpl ?? (globalThis.fetch as unknown as FetchLike);
+  const encodedName = encodeURIComponent(name).replace('%2F', '%2f');
+  const url = `${registry.registryUrl}${encodedName}`;
+  const headers: Record<string, string> = {
+    accept: 'application/vnd.npm.install-v1+json, application/json',
+  };
+  if (authToken) {
+    headers['authorization'] = `Bearer ${authToken}`;
+  }
+
+  const res = await fetchFn(url, { headers });
+  if (res.status === 404) {
+    return { exists: false, status: 404 };
+  }
+  if (!res.ok) {
+    throw new Error(
+      `Registry lookup failed for ${name} at ${url}: HTTP ${res.status}`,
+    );
+  }
+  const body = (await res.json()) as { versions?: Record<string, unknown> };
+  const exists = Boolean(
+    body && typeof body.versions === 'object' && body.versions !== null && version in body.versions,
+  );
+  return { exists, status: res.status };
+}

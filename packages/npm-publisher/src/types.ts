@@ -1,0 +1,107 @@
+export interface NpmRegistryConfig {
+  readonly registryUrl: string;
+  readonly scope: string | null;
+  readonly authTokenEnv: string;
+  readonly access: 'public' | 'restricted';
+  readonly tag: string;
+  readonly provenance: boolean;
+}
+
+export interface CreateRegistryConfigOptions {
+  registryUrl?: string;
+  scope?: string | null;
+  authTokenEnv?: string;
+  access?: 'public' | 'restricted';
+  tag?: string;
+  provenance?: boolean;
+  env?: Readonly<Record<string, string | undefined>>;
+}
+
+export interface PackageManifestLike {
+  name?: string;
+  version?: string;
+  private?: boolean;
+  main?: string;
+  types?: string;
+  exports?: Record<string, unknown>;
+  files?: string[];
+  license?: string;
+  dependencies?: Record<string, string>;
+  peerDependencies?: Record<string, string>;
+  publishConfig?: { access?: string; registry?: string; tag?: string };
+}
+
+export interface DiscoveredPackage {
+  readonly name: string;
+  readonly version: string;
+  readonly dir: string;
+  readonly manifestPath: string;
+  readonly manifest: PackageManifestLike;
+  readonly internalDependencies: ReadonlyArray<string>;
+}
+
+export type PublishAction = 'publish' | 'skip-existing' | 'invalid';
+
+export interface PublishPlanEntry {
+  readonly name: string;
+  readonly version: string;
+  readonly dir: string;
+  readonly action: PublishAction;
+  readonly reason: string;
+  readonly internalDependencies: ReadonlyArray<string>;
+  readonly validationErrors: ReadonlyArray<string>;
+}
+
+export interface PublishPlan {
+  readonly ok: boolean;
+  readonly registry: NpmRegistryConfig;
+  readonly entries: ReadonlyArray<PublishPlanEntry>;
+  readonly counts: {
+    readonly total: number;
+    readonly publish: number;
+    readonly skipExisting: number;
+    readonly invalid: number;
+  };
+}
+
+export interface CommandRunnerResult {
+  readonly ok: boolean;
+  readonly code: number;
+  readonly stdout: string;
+  readonly stderr: string;
+}
+
+export type CommandRunner = (
+  command: string,
+  args: ReadonlyArray<string>,
+  options: { cwd: string; env: Record<string, string | undefined> },
+) => Promise<CommandRunnerResult>;
+
+export type FetchLike = (
+  url: string,
+  init?: { headers?: Record<string, string> },
+) => Promise<{ status: number; ok: boolean; json(): Promise<unknown> }>;
+
+export interface PublishResultEntry {
+  readonly name: string;
+  readonly version: string;
+  readonly status: 'published' | 'dry-run' | 'skipped' | 'failed';
+  readonly registryUrl: string;
+  readonly reason?: string;
+}
+
+export interface PublishReport {
+  readonly ok: boolean;
+  readonly dryRun: boolean;
+  readonly registryUrl: string;
+  readonly results: ReadonlyArray<PublishResultEntry>;
+}
+
+export interface ConsumerDependencySyncReport {
+  readonly ok: boolean;
+  readonly registryUrl: string;
+  readonly scope: string | null;
+  readonly npmrc: string;
+  readonly dependencies: Record<string, string>;
+  readonly missingOnRegistry: ReadonlyArray<string>;
+}

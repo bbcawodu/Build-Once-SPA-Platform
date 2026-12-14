@@ -182,7 +182,8 @@ packages/
 ├── vue-adapter/          # Vue 3 plugin, composable & Router base helper
 ├── vite-adapter/         # Vite plugin (experimental.renderBuiltUrl + head bootstrap & unit tests)
 ├── cdk-spa-preview/      # Reusable AWS CDK v2 L3 construct + CloudFront Function & unit tests
-└── deploy-cli/           # CI-agnostic CLI, headless browser smoke verifier & PR quality contract
+├── deploy-cli/           # CI-agnostic CLI, headless browser smoke verifier & PR quality contract
+└── npm-publisher/        # Registry-injectable, topological npm package publisher & consumer sync CLI
 examples/
 ├── react-webpack/        # React + Webpack 5 starter (async bootstrap pattern)
 ├── vue-webpack/          # Vue 3 + Webpack 5 starter (async bootstrap pattern)
@@ -200,6 +201,7 @@ tests/
 ├── PULL_REQUEST_TEMPLATE.md
 └── workflows/
     ├── ci.yml                     # Full monorepo CI (quality, release check, build, typecheck, tests, CDK)
+    ├── npm-publish.yml            # Reusable workflow_call delegating to @build-once-spa/npm-publisher
     ├── release.yml                # Changesets versioning + dry-run pack + npm / GitHub Packages release
     └── spa-preview-release.yml    # Reusable workflow_call delegating to @build-once-spa/deploy-cli
 ```
@@ -220,7 +222,7 @@ npm test
 npm run test:unit          # Runtime, Vite adapter, CloudFront Function, deploy-cli, and CDK config tests
 npm run test:integration   # Live HTTP + headless Chromium smoke checks against local edge simulator
 npm run quality:check      # Validate repository PR template quality contract via deploy-cli
-npm run release:check      # Validate Changesets config and publish metadata across all 6 packages
+npm run release:check      # Validate Changesets config and publish metadata across all 7 packages
 ```
 
 ### 2. Spin Up a Local CloudFront + S3 Edge Instance

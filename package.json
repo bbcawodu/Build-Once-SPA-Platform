@@ -18,12 +18,12 @@
     "version-packages": "npx --yes @changesets/cli version",
     "release": "npm run build && npx --yes @changesets/cli publish",
     "test": "npm run test:unit && npm run test:integration",
-    "test:unit": "node --test packages/runtime-base-path/src/__tests__/*.test.mjs packages/vite-adapter/src/__tests__/*.test.mjs packages/cdk-spa-preview/src/__tests__/*.test.mjs packages/deploy-cli/src/__tests__/*.test.mjs examples/cdk-app/test/parseStackConfig.test.mjs",
+    "test:unit": "node --test packages/runtime-base-path/src/__tests__/*.test.mjs packages/vite-adapter/src/__tests__/*.test.mjs packages/cdk-spa-preview/src/__tests__/*.test.mjs packages/deploy-cli/src/__tests__/*.test.mjs packages/npm-publisher/src/__tests__/*.test.mjs examples/cdk-app/test/parseStackConfig.test.mjs",
     "test:integration": "node --test tests/integration/*.test.mjs",
     "test:cdk": "npm run test:cdk --workspace=@build-once-spa/example-cdk-app",
     "typecheck:tools": "tsc -p tools/tsconfig.json --noEmit",
     "typecheck": "npm run typecheck --workspaces --if-present && npm run typecheck:tools",
-    "build": "npm run build -w @build-once-spa/runtime-base-path -w @build-once-spa/cdk-spa-preview -w @build-once-spa/deploy-cli && npm run build -w @build-once-spa/react -w @build-once-spa/vue -w @build-once-spa/vite && npm run build -w @build-once-spa/example-react-webpack -w @build-once-spa/example-vue-webpack"
+    "build": "npm run build -w @build-once-spa/runtime-base-path -w @build-once-spa/cdk-spa-preview -w @build-once-spa/deploy-cli -w @build-once-spa/npm-publisher && npm run build -w @build-once-spa/react -w @build-once-spa/vue -w @build-once-spa/vite && npm run build -w @build-once-spa/example-react-webpack -w @build-once-spa/example-vue-webpack"
   },
   "license": "MIT"
 }

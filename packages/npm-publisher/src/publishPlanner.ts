@@ -1,0 +1,131 @@
+import {
+  discoverPublishablePackages,
+  topologicalSortPackages,
+  validatePackageForPublish,
+} from './packageGraph.ts';
+import {
+  checkPackageVersionExists,
+  createRegistryConfig,
+} from './registryConfig.ts';
+import type {
+  CreateRegistryConfigOptions,
+  FetchLike,
+  PackageManifestLike,
+  PublishPlan,
+  PublishPlanEntry,
+} from './types.ts';
+
+export interface BuildPublishPlanOptions extends CreateRegistryConfigOptions {
+  packagesDir: string;
+  skipRegistryCheck?: boolean;
+  fetchImpl?: FetchLike;
+  authToken?: string | null;
+}
+
+/**
+ * Rewrites local `file:` dependency specs in a package manifest to exact semver
+ * ranges when preparing packages for publishing to a real npm registry.
+ */
+export function rewriteFileDepsForPublish(
+  manifest: PackageManifestLike,
+  knownVersions: Readonly<Record<string, string>>,
+  rangePrefix: '^' | '' = '^',
+): PackageManifestLike {
+  const rewriteMap = (
+    deps?: Record<string, string>,
+  ): Record<string, string> | undefined => {
+    if (!deps) return undefined;
+    const next: Record<string, string> = {};
+    for (const [depName, spec] of Object.entries(deps)) {
+      if (spec.startsWith('file:') && knownVersions[depName]) {
+        next[depName] = `${rangePrefix}${knownVersions[depName]}`;
+      } else {
+        next[depName] = spec;
+      }
+    }
+    return next;
+  };
+
+  return {
+    ...manifest,
+    ...(manifest.dependencies ? { dependencies: rewriteMap(manifest.dependencies) } : {}),
+    ...(manifest.peerDependencies ? { peerDependencies: rewriteMap(manifest.peerDependencies) } : {}),
+  };
+}
+
+/**
+ * Discovers publishable packages, sorts them topologically, validates build outputs,
+ * and checks the injected registry to produce an idempotent `PublishPlan`.
+ */
+export async function buildPublishPlan(
+  options: BuildPublishPlanOptions,
+): Promise<PublishPlan> {
+  const registry = createRegistryConfig(options);
+  const discovered = await discoverPublishablePackages(options.packagesDir);
+  const sorted = topologicalSortPackages(discovered);
+  const entries: PublishPlanEntry[] = [];
+
+  for (const pkg of sorted) {
+    const validationErrors = await validatePackageForPublish(pkg);
+    if (validationErrors.length > 0) {
+      entries.push({
+        name: pkg.name,
+        version: pkg.version,
+        dir: pkg.dir,
+        action: 'invalid',
+        reason: validationErrors.join(' '),
+        internalDependencies: pkg.internalDependencies,
+        validationErrors,
+      });
+      continue;
+    }
+
+    if (!options.skipRegistryCheck) {
+      const lookup = await checkPackageVersionExists({
+        name: pkg.name,
+        version: pkg.version,
+        registry,
+        fetchImpl: options.fetchImpl,
+        authToken: options.authToken,
+      });
+      if (lookup.exists) {
+        entries.push({
+          name: pkg.name,
+          version: pkg.version,
+          dir: pkg.dir,
+          action: 'skip-existing',
+          reason: `${pkg.name}@${pkg.version} already exists on ${registry.registryUrl}`,
+          internalDependencies: pkg.internalDependencies,
+          validationErrors: [],
+        });
+        continue;
+      }
+    }
+
+    entries.push({
+      name: pkg.name,
+      version: pkg.version,
+      dir: pkg.dir,
+      action: 'publish',
+      reason: `Ready to publish to ${registry.registryUrl} (tag: ${registry.tag})`,
+      internalDependencies: pkg.internalDependencies,
+      validationErrors: [],
+    });
+  }
+
+  const publishCount = entries.filter((e) => e.action === 'publish').length;
+  const skipExistingCount = entries.filter((e) => e.action === 'skip-existing').length;
+  const invalidCount = entries.filter((e) => e.action === 'invalid').length;
+
+  return Object.freeze({
+    ok: invalidCount === 0,
+    registry,
+    entries,
+    counts: {
+      total: entries.length,
+      publish: publishCount,
+      skipExisting: skipExistingCount,
+      invalid: invalidCount,
+    },
+  });
+}
