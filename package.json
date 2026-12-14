@@ -18,7 +18,7 @@
     "test:integration": "node --test tests/integration/*.test.mjs",
     "test:cdk": "npm run test:cdk --workspace=@build-once-spa/example-cdk-app",
     "typecheck": "npm run typecheck --workspaces --if-present",
-    "build": "npm run build --workspaces --if-present"
+    "build": "npm run build -w @build-once-spa/runtime-base-path -w @build-once-spa/cdk-spa-preview -w @build-once-spa/deploy-cli && npm run build -w @build-once-spa/react -w @build-once-spa/vue && npm run build -w @build-once-spa/example-react-webpack -w @build-once-spa/example-vue-webpack"
   },
   "license": "MIT"
 }
