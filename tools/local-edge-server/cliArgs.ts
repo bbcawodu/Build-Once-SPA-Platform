@@ -1,5 +1,13 @@
-export function parseCliArgs(argv) {
-  const args = {
+export interface LocalEdgeCliArgs {
+  port: number;
+  dist?: string;
+  previewToken?: string;
+  canaryPct?: number;
+  canaryRelease: string;
+}
+
+export function parseCliArgs(argv: readonly string[]): LocalEdgeCliArgs {
+  const args: LocalEdgeCliArgs = {
     port: 4173,
     dist: undefined,
     previewToken: undefined,
@@ -30,7 +38,7 @@ export function parseCliArgs(argv) {
   return args;
 }
 
-export function printStartupBanner(cli) {
+export function printStartupBanner(cli: LocalEdgeCliArgs): void {
   console.log(`Build-Once Local CloudFront/S3 Simulator running on http://127.0.0.1:${cli.port}`);
   console.log(`  Root mount:       http://127.0.0.1:${cli.port}/`);
   console.log(`  Deep link test:   http://127.0.0.1:${cli.port}/items/99`);

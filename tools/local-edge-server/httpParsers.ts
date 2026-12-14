@@ -1,6 +1,20 @@
+import type http from 'node:http';
 import path from 'node:path';
 
-export const CONTENT_TYPES = Object.freeze({
+export interface CfValueEntry {
+  value: string;
+  multiValue?: Array<{ value: string }>;
+}
+
+export interface DiskMappingOptions {
+  stableRoot: string;
+  previewRoot: string;
+  canaryRoot: string;
+  canaryReleasePath: string;
+  hasCanary: boolean;
+}
+
+export const CONTENT_TYPES: Readonly<Record<string, string>> = Object.freeze({
   '.html': 'text/html; charset=utf-8',
   '.js': 'application/javascript; charset=utf-8',
   '.mjs': 'application/javascript; charset=utf-8',
@@ -12,8 +26,8 @@ export const CONTENT_TYPES = Object.freeze({
   '.txt': 'text/plain; charset=utf-8',
 });
 
-export function parseCookies(cookieHeader) {
-  const result = {};
+export function parseCookies(cookieHeader: string | undefined): Record<string, CfValueEntry> {
+  const result: Record<string, CfValueEntry> = {};
   if (!cookieHeader) return result;
   for (const part of cookieHeader.split(';')) {
     const idx = part.indexOf('=');
@@ -25,25 +39,26 @@ export function parseCookies(cookieHeader) {
   return result;
 }
 
-export function parseQueryString(searchParams) {
-  const result = {};
+export function parseQueryString(searchParams: URLSearchParams): Record<string, CfValueEntry> {
+  const result: Record<string, CfValueEntry> = {};
   for (const [key, value] of searchParams.entries()) {
-    if (!result[key]) {
+    const existing = result[key];
+    if (!existing) {
       result[key] = { value };
-    } else if (result[key].multiValue) {
-      result[key].multiValue.push({ value });
+    } else if (existing.multiValue) {
+      existing.multiValue.push({ value });
     } else {
       result[key] = {
-        value: result[key].value,
-        multiValue: [{ value: result[key].value }, { value }],
+        value: existing.value,
+        multiValue: [{ value: existing.value }, { value }],
       };
     }
   }
   return result;
 }
 
-export function parseHeaders(rawHeaders) {
-  const result = {};
+export function parseHeaders(rawHeaders: http.IncomingHttpHeaders): Record<string, CfValueEntry> {
+  const result: Record<string, CfValueEntry> = {};
   for (const [key, value] of Object.entries(rawHeaders)) {
     if (typeof value === 'string') {
       result[key.toLowerCase()] = { value };
@@ -54,7 +69,7 @@ export function parseHeaders(rawHeaders) {
   return result;
 }
 
-export function resolveCacheControl(rewrittenUri) {
+export function resolveCacheControl(rewrittenUri: string): string {
   if (rewrittenUri.endsWith('/index.html') || rewrittenUri === '/index.html') {
     return rewrittenUri.startsWith('/previews/')
       ? 'public, max-age=60, must-revalidate'
@@ -70,9 +85,9 @@ export function resolveCacheControl(rewrittenUri) {
 }
 
 export function mapUriToDisk(
-  rewrittenUri,
-  { stableRoot, previewRoot, canaryRoot, canaryReleasePath, hasCanary },
-) {
+  rewrittenUri: string,
+  { stableRoot, previewRoot, canaryRoot, canaryReleasePath, hasCanary }: DiskMappingOptions,
+): { baseDir: string; filePath: string } {
   const clean = rewrittenUri.replace(/^\/+/, '');
   const segments = clean.split('/').filter(Boolean);
 
