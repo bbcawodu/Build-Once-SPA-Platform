@@ -1,5 +1,7 @@
 {
   "releaseId": "v2.5.0-rc1",
   "channel": "canary",
-  "commitSha": "2222bbbb"
+  "commitSha": "2222bbbb3333cccc",
+  "ref": "release/v2.5.0-rc1",
+  "builtAt": "2026-01-01T00:00:00.000Z"
 }

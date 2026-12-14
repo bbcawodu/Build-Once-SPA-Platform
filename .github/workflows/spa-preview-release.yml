@@ -1,85 +1,150 @@
-name: Build-Once SPA Preview & Release
+name: Reusable Build-Once SPA Preview & Release
 
 on:
-  pull_request:
-    types: [opened, synchronize, reopened]
-  push:
-    branches: [main]
-  workflow_dispatch:
+  workflow_call:
     inputs:
-      release_tag:
-        description: 'Optional release tag (e.g. v2.4.0); defaults to short SHA'
+      app_name:
+        description: 'Logical SPA name recorded in version.json'
         required: false
         type: string
+        default: 'build-once-spa'
+      build_command:
+        description: 'Command that compiles the SPA once into dist_dir'
+        required: true
+        type: string
+      test_command:
+        description: 'Optional test command executed before build'
+        required: false
+        type: string
+        default: 'npm test'
+      dist_dir:
+        description: 'Output directory containing compiled SPA assets and index.html'
+        required: true
+        type: string
+      node_version:
+        description: 'Node.js version for CI runner'
+        required: false
+        type: string
+        default: '22'
+      cli_bin:
+        description: 'Command invoking @build-once-spa/deploy-cli'
+        required: false
+        type: string
+        default: 'npx --yes @build-once-spa/deploy-cli'
+      aws_region:
+        description: 'AWS region for S3 and CloudFront'
+        required: false
+        type: string
+        default: 'us-east-1'
+      spa_bucket_name:
+        description: 'Target S3 bucket provisioned by BuildOnceSpaConstruct'
+        required: false
+        type: string
+        default: ''
+      cloudfront_distribution_id:
+        description: 'Target CloudFront distribution ID'
+        required: false
+        type: string
+        default: ''
+      spa_site_url:
+        description: 'Public HTTPS base URL of the CloudFront distribution'
+        required: false
+        type: string
+        default: ''
+      preview_prefix:
+        description: 'S3/URL prefix for PR previews'
+        required: false
+        type: string
+        default: 'previews'
+      release_prefix:
+        description: 'S3/URL prefix for immutable pinned releases'
+        required: false
+        type: string
+        default: 'releases'
+      release_tag:
+        description: 'Optional explicit release ID (defaults to sha-<8-char>)'
+        required: false
+        type: string
+        default: ''
+      enforce_quality_contract:
+        description: 'Verify required PR template sections via deploy-cli check-quality'
+        required: false
+        type: boolean
+        default: true
+    secrets:
+      AWS_DEPLOY_ROLE_ARN:
+        description: 'IAM Role ARN assumed via GitHub OIDC for S3/CloudFront deploys'
+        required: false
+      PREVIEW_ACCESS_TOKEN:
+        description: 'Optional preview token used by post-deploy smoke verification on gated previews'
+        required: false
 
 permissions:
   id-token: write
   contents: read
   pull-requests: write
 
-env:
-  APP_DIST_DIR: examples/react-webpack/dist
-  PREVIEW_PREFIX: previews
-  RELEASE_PREFIX: releases
-
 jobs:
   build-once:
-    name: Build Once & Stamp Immutable Artifact
+    name: Build Once, Validate Quality Contract & Stamp Manifest
     runs-on: ubuntu-latest
     outputs:
-      short_sha: ${{ steps.meta.outputs.short_sha }}
-      release_id: ${{ steps.meta.outputs.release_id }}
+      release_id: ${{ steps.stamp.outputs.release_id }}
     steps:
       - uses: actions/checkout@v4
 
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: ${{ inputs.node_version }}
           cache: npm
 
-      - name: Run unit tests
-        run: npm test
+      - name: Install dependencies
+        run: npm ci
 
-      - name: Install dependencies & build immutable SPA bundle once
-        run: |
-          npm ci
-          npm run build --workspace=@build-once-spa/runtime-base-path
-          npm run build --workspace=@build-once-spa/react
-          npm run build --workspace=@build-once-spa/example-react-webpack
+      - name: Verify repository quality contract
+        if: ${{ inputs.enforce_quality_contract }}
+        run: ${{ inputs.cli_bin }} check-quality --root .
 
-      - name: Stamp version.json provenance manifest
-        id: meta
+      - name: Run test suite
+        if: ${{ inputs.test_command != '' }}
+        run: ${{ inputs.test_command }}
+
+      - name: Build immutable SPA bundle once
+        run: ${{ inputs.build_command }}
+
+      - name: Stamp version.json provenance manifest via deploy-cli
+        id: stamp
         run: |
-          SHORT_SHA="${GITHUB_SHA::8}"
-          RELEASE_ID="${{ inputs.release_tag || '' }}"
+          RELEASE_ID="${{ inputs.release_tag }}"
           if [ -z "$RELEASE_ID" ]; then
-            RELEASE_ID="sha-${SHORT_SHA}"
+            RELEASE_ID="sha-${GITHUB_SHA::8}"
           fi
-          echo "short_sha=${SHORT_SHA}" >> "$GITHUB_OUTPUT"
           echo "release_id=${RELEASE_ID}" >> "$GITHUB_OUTPUT"
 
-          cat <<EOF > "${APP_DIST_DIR}/version.json"
-          {
-            "releaseId": "${RELEASE_ID}",
-            "commitSha": "${GITHUB_SHA}",
-            "ref": "${GITHUB_REF_NAME}",
-            "builtAt": "$(date -u +"%Y-%m-%dT%H:%M:%SZ")"
-          }
-          EOF
+          ${{ inputs.cli_bin }} stamp \
+            --dist "${{ inputs.dist_dir }}" \
+            --sha "${GITHUB_SHA}" \
+            --ref "${GITHUB_REF_NAME}" \
+            --release-id "${RELEASE_ID}" \
+            --app-name "${{ inputs.app_name }}"
 
-      - name: Upload single immutable build artifact
+      - name: Upload immutable build artifact
         uses: actions/upload-artifact@v4
         with:
           name: spa-dist-bundle
-          path: ${{ env.APP_DIST_DIR }}
+          path: ${{ inputs.dist_dir }}
           retention-days: 7
 
   deploy-pr-preview:
-    name: Deploy Ephemeral PR Preview
+    name: Deploy & Verify Ephemeral PR Preview
     needs: build-once
-    if: github.event_name == 'pull_request' && vars.SPA_BUCKET_NAME != ''
+    if: github.event_name == 'pull_request' && inputs.spa_bucket_name != ''
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ inputs.node_version }}
+
       - name: Download immutable build artifact
         uses: actions/download-artifact@v4
         with:
@@ -90,54 +155,65 @@ jobs:
         uses: aws-actions/configure-aws-credentials@v4
         with:
           role-to-assume: ${{ secrets.AWS_DEPLOY_ROLE_ARN }}
-          aws-region: ${{ vars.AWS_REGION || 'us-east-1' }}
+          aws-region: ${{ inputs.aws_region }}
 
-      - name: Sync preview assets & HTML with split Cache-Control headers
+      - name: Deploy PR preview via deploy-cli
+        run: |
+          ${{ inputs.cli_bin }} deploy \
+            --mode preview \
+            --dist dist \
+            --bucket "${{ inputs.spa_bucket_name }}" \
+            --pr "${{ github.event.pull_request.number }}" \
+            --distribution-id "${{ inputs.cloudfront_distribution_id }}" \
+            --site-url "${{ inputs.spa_site_url }}" \
+            --preview-prefix "${{ inputs.preview_prefix }}"
+
+      - name: Run live post-deploy smoke verification via deploy-cli
+        if: ${{ inputs.spa_site_url != '' }}
+        id: verify
         env:
-          PR_NUM: ${{ github.event.pull_request.number }}
+          PREVIEW_TOKEN: ${{ secrets.PREVIEW_ACCESS_TOKEN }}
         run: |
-          TARGET="s3://${{ vars.SPA_BUCKET_NAME }}/${PREVIEW_PREFIX}/pr-${PR_NUM}"
+          BASE_URL="${{ inputs.spa_site_url }}"
+          BASE_URL="${BASE_URL%/}"
+          PREVIEW_URL="${BASE_URL}/${{ inputs.preview_prefix }}/pr-${{ github.event.pull_request.number }}/"
 
-          # 1. Upload hashed static assets with 30-minute preview cache
-          aws s3 sync dist/ "${TARGET}/" \
-            --delete \
-            --exclude "index.html" \
-            --exclude "version.json" \
-            --cache-control "public, max-age=1800"
+          if [ -n "$PREVIEW_TOKEN" ]; then
+            ${{ inputs.cli_bin }} verify \
+              --url "${PREVIEW_URL}" \
+              --expected-sha "${GITHUB_SHA}" \
+              --preview-token "${PREVIEW_TOKEN}"
+          else
+            ${{ inputs.cli_bin }} verify \
+              --url "${PREVIEW_URL}" \
+              --expected-sha "${GITHUB_SHA}"
+          fi
 
-          # 2. Upload HTML entrypoint and manifest with short TTL (60s)
-          aws s3 cp dist/index.html "${TARGET}/index.html" \
-            --cache-control "public, max-age=60, must-revalidate" \
-            --content-type "text/html; charset=utf-8"
-
-          aws s3 cp dist/version.json "${TARGET}/version.json" \
-            --cache-control "public, max-age=60, must-revalidate" \
-            --content-type "application/json; charset=utf-8"
-
-      - name: Invalidate preview HTML entrypoint
-        run: |
-          aws cloudfront create-invalidation \
-            --distribution-id "${{ vars.CLOUDFRONT_DISTRIBUTION_ID }}" \
-            --paths "/${PREVIEW_PREFIX}/pr-${{ github.event.pull_request.number }}/index.html" "/${PREVIEW_PREFIX}/pr-${{ github.event.pull_request.number }}/version.json"
-
-      - name: Post or update sticky PR comment with live preview URL
+      - name: Render and post sticky PR preview comment
+        if: ${{ inputs.spa_site_url != '' }}
         uses: actions/github-script@v7
         with:
           script: |
+            const { execFileSync } = require('node:child_process');
             const prNumber = context.issue.number;
-            const baseUrl = '${{ vars.SPA_SITE_URL }}'.replace(/\/+$/, '');
-            const previewUrl = `${baseUrl}/${process.env.PREVIEW_PREFIX}/pr-${prNumber}/`;
+            const baseUrl = '${{ inputs.spa_site_url }}'.replace(/\/+$/, '');
+            const previewUrl = `${baseUrl}/${{ inputs.preview_prefix }}/pr-${prNumber}/`;
             const manifestUrl = `${previewUrl}version.json`;
             const marker = '<!-- build-once-spa-preview-comment -->';
-            const body = [
-              marker,
-              '### Live PR Preview Deployed',
-              '',
-              `- **Preview URL:** ${previewUrl}`,
-              `- **Build Manifest:** ${manifestUrl}`,
-              `- **Commit:** \`${context.sha.slice(0, 8)}\``,
-              '- **Retention:** Automatically expires 14 days after last update via S3 lifecycle rule.',
-            ].join('\n');
+
+            const cliParts = '${{ inputs.cli_bin }}'.split(/\s+/).filter(Boolean);
+            const body = execFileSync(
+              cliParts[0],
+              [
+                ...cliParts.slice(1),
+                'pr-comment',
+                '--preview-url', previewUrl,
+                '--manifest-url', manifestUrl,
+                '--sha', context.sha,
+                '--verified',
+              ],
+              { encoding: 'utf8' }
+            ).trim();
 
             const { data: comments } = await github.rest.issues.listComments({
               owner: context.repo.owner,
@@ -163,11 +239,15 @@ jobs:
             }
 
   deploy-release:
-    name: Promote Immutable Release
+    name: Promote & Verify Immutable Release
     needs: build-once
-    if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && vars.SPA_BUCKET_NAME != ''
+    if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && inputs.spa_bucket_name != ''
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ inputs.node_version }}
+
       - name: Download immutable build artifact
         uses: actions/download-artifact@v4
         with:
@@ -178,44 +258,22 @@ jobs:
         uses: aws-actions/configure-aws-credentials@v4
         with:
           role-to-assume: ${{ secrets.AWS_DEPLOY_ROLE_ARN }}
-          aws-region: ${{ vars.AWS_REGION || 'us-east-1' }}
+          aws-region: ${{ inputs.aws_region }}
 
-      - name: Publish pinned release snapshot + promote root mount
-        env:
-          RELEASE_ID: ${{ needs.build-once.outputs.release_id }}
+      - name: Promote immutable release via deploy-cli
         run: |
-          BUCKET="s3://${{ vars.SPA_BUCKET_NAME }}"
+          ${{ inputs.cli_bin }} deploy \
+            --mode release \
+            --dist dist \
+            --bucket "${{ inputs.spa_bucket_name }}" \
+            --release-id "${{ needs.build-once.outputs.release_id }}" \
+            --distribution-id "${{ inputs.cloudfront_distribution_id }}" \
+            --site-url "${{ inputs.spa_site_url }}" \
+            --release-prefix "${{ inputs.release_prefix }}"
 
-          # 1. Publish immutable snapshot under /releases/<release_id>/
-          aws s3 sync dist/ "${BUCKET}/${RELEASE_PREFIX}/${RELEASE_ID}/" \
-            --exclude "index.html" \
-            --exclude "version.json" \
-            --cache-control "public, max-age=31536000, immutable"
-
-          aws s3 cp dist/index.html "${BUCKET}/${RELEASE_PREFIX}/${RELEASE_ID}/index.html" \
-            --cache-control "public, max-age=300, must-revalidate" \
-            --content-type "text/html; charset=utf-8"
-
-          aws s3 cp dist/version.json "${BUCKET}/${RELEASE_PREFIX}/${RELEASE_ID}/version.json" \
-            --cache-control "public, max-age=300, must-revalidate" \
-            --content-type "application/json; charset=utf-8"
-
-          # 2. Promote exact same files to root `/` without deleting /previews or /releases
-          aws s3 sync dist/ "${BUCKET}/" \
-            --exclude "index.html" \
-            --exclude "version.json" \
-            --cache-control "public, max-age=31536000, immutable"
-
-          aws s3 cp dist/index.html "${BUCKET}/index.html" \
-            --cache-control "public, max-age=300, must-revalidate" \
-            --content-type "text/html; charset=utf-8"
-
-          aws s3 cp dist/version.json "${BUCKET}/version.json" \
-            --cache-control "public, max-age=300, must-revalidate" \
-            --content-type "application/json; charset=utf-8"
-
-      - name: Invalidate root entrypoint & manifest
+      - name: Verify live production entrypoint & manifest via deploy-cli
+        if: ${{ inputs.spa_site_url != '' }}
         run: |
-          aws cloudfront create-invalidation \
-            --distribution-id "${{ vars.CLOUDFRONT_DISTRIBUTION_ID }}" \
-            --paths "/index.html" "/version.json"
+          ${{ inputs.cli_bin }} verify \
+            --url "${{ inputs.spa_site_url }}" \
+            --expected-sha "${GITHUB_SHA}"

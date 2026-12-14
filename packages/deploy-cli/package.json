@@ -1,0 +1,27 @@
+{
+  "name": "@build-once-spa/deploy-cli",
+  "version": "0.1.0",
+  "description": "CI-agnostic CLI and programmatic API for build-once SPA manifest stamping, split-cache S3/CloudFront deployment planning, live post-deploy verification, and PR quality contracts.",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "bin": {
+    "build-once-spa": "./bin/cli.mjs"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "bin",
+    "dist"
+  ],
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "build": "tsc",
+    "test": "node --test src/__tests__/*.test.mjs"
+  },
+  "license": "MIT"
+}

@@ -1,5 +1,7 @@
 {
   "releaseId": "v2.4.0-stable",
   "channel": "stable",
-  "commitSha": "1111aaaa"
+  "commitSha": "1111aaaa2222bbbb",
+  "ref": "main",
+  "builtAt": "2026-01-01T00:00:00.000Z"
 }

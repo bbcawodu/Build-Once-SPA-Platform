@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import { createLocalEdgeServer } from '../../tools/local-edge-server/server.mjs';
+import { verifyLiveDeployment } from '../../packages/deploy-cli/src/verifyDeployment.ts';
 
 async function startEphemeralServer(options = {}) {
   const server = createLocalEdgeServer(options);
@@ -131,6 +132,39 @@ test('local edge instance routes canary vs stable manifests over HTTP', async ()
     const canaryManifest = await canaryRes.json();
     assert.equal(canaryManifest.channel, 'canary');
     assert.equal(canaryManifest.releaseId, 'v2.5.0-rc1');
+  } finally {
+    await instance.close();
+  }
+});
+
+test('deploy-cli verifyLiveDeployment passes against gated local PR preview and catches SHA mismatches', async () => {
+  const instance = await startEphemeralServer({
+    previewAccessControl: {
+      allowedTokens: ['verify-secret'],
+    },
+  });
+
+  try {
+    const passReport = await verifyLiveDeployment({
+      url: `${instance.baseUrl}/previews/pr-142/`,
+      expectedSha: '1111aaaa',
+      previewToken: 'verify-secret',
+    });
+
+    assert.equal(passReport.ok, true);
+    assert.equal(passReport.checks.length, 4);
+    assert.equal(passReport.manifest?.releaseId, 'v2.4.0-stable');
+
+    const failReport = await verifyLiveDeployment({
+      url: `${instance.baseUrl}/previews/pr-142/`,
+      expectedSha: 'deadbeef',
+      previewToken: 'verify-secret',
+    });
+
+    assert.equal(failReport.ok, false);
+    const manifestCheck = failReport.checks.find((c) => c.name === 'version-manifest');
+    assert.equal(manifestCheck?.ok, false);
+    assert.match(manifestCheck?.detail || '', /SHA mismatch/);
   } finally {
     await instance.close();
   }

@@ -120,7 +120,8 @@ Standard React/Vue Webpack SPAs bake `PUBLIC_URL` (or `base`) into bundles at **
 | **React Adapter** | `@build-once-spa/react` | Exposes `RuntimeBasePathProvider`, `useRuntimeBasePath()`, and router `basename` integration for React + React Router. |
 | **Vue 3 Adapter** | `@build-once-spa/vue` | Exposes a Vue 3 plugin (`createRuntimeBasePathPlugin`), `useRuntimeBasePath()` composable, and Vue Router base-path helper. |
 | **AWS CDK v2 Construct** | `@build-once-spa/cdk-spa-preview` | Provisions a versioned S3 bucket (OAC), CloudFront distribution with split CDN cache policies (1-year immutable hashed assets vs. short-TTL `index.html`), subpath-aware SPA deep-link routing via a CloudFront Function, optional Route 53 + ACM custom domain, and 14-day S3 lifecycle cleanup for ephemeral `previews/` prefixes. |
-| **CI/CD & Quality** | `.github/workflows/spa-preview-release.yml` + PR template | Builds **once**, stamps a `version.json` manifest, deploys every PR to a live preview URL posted directly onto the PR, and promotes exact artifacts to versioned releases + `-latest` aliases. |
+| **CI/CD & Quality CLI** | `@build-once-spa/deploy-cli` | CI-agnostic CLI & library (`stamp`, `plan`, `deploy`, `verify`, `pr-comment`, `check-quality`) that enforces `version.json` provenance, split-cache S3/CloudFront promotion, live post-deploy smoke verification, and PR quality contracts across GitHub Actions, GitLab CI, CodeBuild, or local terminals. |
+| **Reusable GitHub Workflow** | `.github/workflows/spa-preview-release.yml` (`workflow_call`) | Thin reusable GitHub Actions orchestrator delegating all deploy and verification logic to `@build-once-spa/deploy-cli` so consuming repos adopt the full pipeline in ~12 lines of YAML. |
 
 ---
 
@@ -128,7 +129,7 @@ Standard React/Vue Webpack SPAs bake `PUBLIC_URL` (or `base`) into bundles at **
 
 ```mermaid
 flowchart TD
-    CI["GitHub Actions: Build ONCE (dist + version.json)"]
+    CI["Reusable workflow_call / Any CI -> @build-once-spa/deploy-cli (check-quality, build once, stamp version.json)"]
 
     subgraph S3["Private Versioned S3 Bucket (OAC Only)"]
         PR["/previews/pr-142/ (14-day S3 lifecycle, 30m asset cache, 60s HTML)"]
@@ -141,6 +142,8 @@ flowchart TD
         ROUTE["Subpath Deep-Link Router (/previews/pr-142/deep -> /previews/pr-142/index.html)"]
         CANARY["Canary Traffic Splitter (0-100% deterministic / cookie / ?release=canary)"]
     end
+
+    VERIFY["@build-once-spa/deploy-cli verify (SHA parity + 302 bare redirect + deep-link 200 HTML)"]
 
     subgraph CLIENT["Browser & Smart TV Runtime Boot"]
         BOOT["1. resolveBasePath + Packaged TV file:// Fallback"]
@@ -159,6 +162,7 @@ flowchart TD
 
     GATE --> ROUTE
     CANARY --> ROUTE
+    ROUTE --> VERIFY
     ROUTE --> BOOT
     BOOT --> WP --> ROUTER --> ASSETS
 ```
@@ -172,7 +176,8 @@ packages/
 ├── runtime-base-path/    # Zero-dependency TypeScript core (+ legacy ES2017 target & unit tests)
 ├── react-adapter/        # React Context, hook & Router basename helper
 ├── vue-adapter/          # Vue 3 plugin, composable & Router base helper
-└── cdk-spa-preview/      # Reusable AWS CDK v2 L3 construct + CloudFront Function & unit tests
+├── cdk-spa-preview/      # Reusable AWS CDK v2 L3 construct + CloudFront Function & unit tests
+└── deploy-cli/           # CI-agnostic CLI & quality contract (stamp, plan, deploy, verify, pr-comment)
 examples/
 ├── react-webpack/        # React + Webpack 5 starter (async bootstrap pattern)
 ├── vue-webpack/          # Vue 3 + Webpack 5 starter (async bootstrap pattern)
@@ -195,12 +200,13 @@ All automated tests and the local CloudFront + S3 edge simulator use **Node's bu
 ### 1. Run Automated Unit & Integration Test Suites
 
 ```bash
-# Run everything (15 unit tests + 3 live HTTP local-instance integration tests)
+# Run everything (22 unit tests + 4 live HTTP local-instance integration tests)
 npm test
 
 # Or run each layer independently
-npm run test:unit          # Runtime base-path + CloudFront Function VM unit tests
-npm run test:integration   # Live HTTP requests against an ephemeral local edge server
+npm run test:unit          # Runtime, CloudFront Function, deploy-cli, and CDK config unit tests
+npm run test:integration   # Live HTTP requests + deploy-cli verify against ephemeral local edge server
+npm run quality:check      # Validate repository PR template quality contract via deploy-cli
 ```
 
 ### 2. Spin Up a Local CloudFront + S3 Edge Instance
@@ -306,11 +312,61 @@ Beyond standard web SPA hosting, Smart TV living-room fleets and regulated enter
 
 ---
 
+## Consuming the CI/CD & Quality Contract
+
+All deployment and quality-gate logic is abstracted into **`@build-once-spa/deploy-cli`** so it is versioned, unit-tested, and CI-provider-agnostic.
+
+### Option A — GitHub Actions Reusable Workflow (`workflow_call`)
+
+Consuming React or Vue repositories adopt the entire build-once, PR preview, smoke verification, and release promotion pipeline in ~15 lines of YAML:
+
+```yaml
+name: SPA Preview & Release
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  spa:
+    uses: <your-org>/build-once-spa-platform/.github/workflows/spa-preview-release.yml@v1
+    with:
+      app_name: my-portal
+      build_command: npm run build
+      dist_dir: dist
+      spa_bucket_name: ${{ vars.SPA_BUCKET_NAME }}
+      cloudfront_distribution_id: ${{ vars.CLOUDFRONT_DISTRIBUTION_ID }}
+      spa_site_url: ${{ vars.SPA_SITE_URL }}
+    secrets: inherit
+```
+
+### Option B — Any CI System or Local Terminal (`@build-once-spa/deploy-cli`)
+
+Teams on GitLab CI, AWS CodeBuild, Jenkins, or local release scripts invoke the exact same commands directly:
+
+```bash
+# 1. Enforce repo PR quality contract
+node packages/deploy-cli/bin/cli.mjs check-quality --root .
+
+# 2. Stamp version.json provenance manifest into compiled dist/
+node packages/deploy-cli/bin/cli.mjs stamp --dist dist --sha "$GIT_SHA" --ref main
+
+# 3. Preview exact AWS S3 + CloudFront commands without credentials (--dry-run / plan)
+node packages/deploy-cli/bin/cli.mjs plan \
+  --mode preview --dist dist --bucket my-bucket --pr 142 --site-url https://portal.example.com
+
+# 4. Run live smoke verification against CloudFront OR the local edge simulator
+node packages/deploy-cli/bin/cli.mjs verify \
+  --url http://127.0.0.1:4173/previews/pr-142/ --expected-sha 1111aaaa
+```
+
+---
+
 ## Next Milestones (Suggested Roadmap to Build On)
 
 1. **Add Vite adapter (`@build-once-spa/vite`):** Pair `experimental.renderBuiltUrl` with `resolveBasePath` for Vite-based React/Vue apps.
-2. **Synthetic Preview Smoke Check:** Add a Playwright job after PR preview deployment that hits the live preview URL, asserts `version.json` matches the PR SHA, and verifies deep-link reload + zero console errors.
-3. **Publish to npm / GitHub Packages:** Wire Changesets for automated semantic versioning across all four packages.
+2. **Headless Browser Smoke Extension:** Optionally layer Playwright checks on top of `@build-once-spa/deploy-cli verify` to assert zero browser console errors on rendered React/Vue views.
+3. **Publish to npm / GitHub Packages:** Wire Changesets for automated semantic versioning across all five packages.
 
 ---
 
