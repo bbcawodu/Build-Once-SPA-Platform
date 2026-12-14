@@ -1,0 +1,28 @@
+{
+  "name": "@build-once-spa/vue",
+  "version": "0.1.0",
+  "description": "Vue 3 plugin, composable, and Vue Router base-path helper for build-once SPAs.",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "build": "tsc"
+  },
+  "dependencies": {
+    "@build-once-spa/runtime-base-path": "0.1.0"
+  },
+  "peerDependencies": {
+    "vue": ">=3.3.0"
+  },
+  "license": "MIT"
+}

@@ -1,0 +1,27 @@
+{
+  "name": "@build-once-spa/cdk-spa-preview",
+  "version": "0.1.0",
+  "description": "Reusable AWS CDK v2 L3 construct for build-once SPAs on S3 + CloudFront (OAC) with subpath-aware deep-link routing and ephemeral PR preview lifecycle cleanup.",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "build": "tsc",
+    "test": "node --test src/__tests__/*.test.mjs"
+  },
+  "peerDependencies": {
+    "aws-cdk-lib": "^2.150.0",
+    "constructs": "^10.0.0"
+  },
+  "license": "MIT"
+}

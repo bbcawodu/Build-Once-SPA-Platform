@@ -1,0 +1,33 @@
+{
+  "name": "@build-once-spa/runtime-base-path",
+  "version": "0.1.0",
+  "description": "Zero-dependency runtime base-path resolver, Webpack publicPath initializer, and static asset/redirect URL normalizer for build-once SPAs.",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "build": "tsc",
+    "test": "node --test src/__tests__/*.test.mjs"
+  },
+  "keywords": [
+    "spa",
+    "webpack",
+    "public-path",
+    "build-once",
+    "cloudfront",
+    "pr-preview",
+    "react",
+    "vue"
+  ],
+  "license": "MIT"
+}
