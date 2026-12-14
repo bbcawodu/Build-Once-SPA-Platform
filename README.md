@@ -16,6 +16,17 @@ This platform is designed to satisfy five explicit engineering requirements:
 4. **AWS-Native Control, Cache Discipline & Progressive Rollout:** Stay 100% inside your own AWS account (private versioned S3 + CloudFront OAC + ACM + Route 53) with split CDN cache policies (1-year immutable hashed assets vs. 60–300s `index.html` and `version.json`), optional internal-only preview access gating (IP allowlist, header, cookie, or TV-friendly query token bootstrap), and deterministic percentage canary routing (`0–100%`).
 5. **Local Edge Verification:** Run the exact CloudFront Functions JS 2.0 routing, preview gating, and canary split logic locally over HTTP (`npm run dev:edge`) with automated unit and live HTTP integration tests (`npm test`).
 
+### Industry Reference Standards
+
+This implementation brings four established industry standards together inside an AWS-native account boundary:
+
+| Concern | Industry Standard / Reference | How This Repo Implements It |
+| :--- | :--- | :--- |
+| **Per-PR Preview Workflow & Immutable Rollbacks** | [Vercel Preview Deployments](https://vercel.com/docs/deployments/preview-deployments) & [Netlify Deploy Previews](https://docs.netlify.com/site-deploys/deploy-previews/) *(managed PaaS benchmark)* | Replicates isolated HTTPS per-PR preview URLs posted onto PRs and immutable release promotion natively on S3 + CloudFront + GitHub Actions, for teams that cannot delegate CDN/WAF/DRM/compliance boundaries to a third-party SaaS host. |
+| **Build-Once Artifact Promotion** | [The Twelve-Factor App — Factor V: Build, Release, Run](https://12factor.net/build-release-run) | Strictly separates a single immutable compile step (`./dist` + `version.json`) from environment/subpath mounting and release promotion. |
+| **Runtime Asset Base-Path Resolution** | [Webpack Runtime Public Path (`__webpack_public_path__`)](https://webpack.js.org/guides/public-path/#on-the-fly) | Uses an async entry bootstrap (`setWebpackPublicPath()` before `import('./bootstrap')`) so one compiled bundle serves cleanly from `/`, `/previews/<id>/`, `/releases/<tag>/`, or packaged `file://` TV apps. |
+| **Edge SPA Routing & HTTP Caching** | [AWS CloudFront OAC + CloudFront Functions](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/cloudfront-functions.html) & [RFC 8246 (`Cache-Control: immutable`)](https://www.rfc-editor.org/rfc/rfc8246) | Private S3 with OAC, JS 2.0 Viewer-Request edge rewrites, and split cache TTLs (`max-age=31536000, immutable` for content-hashed assets vs. `60–300s` for `index.html` and `version.json`). |
+
 ---
 
 ## Why This Exists
