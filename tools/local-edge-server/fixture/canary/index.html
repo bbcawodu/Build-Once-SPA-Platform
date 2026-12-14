@@ -4,18 +4,104 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Build-Once SPA Local Instance (Canary)</title>
+    <style>
+      body {
+        margin: 0;
+        background: #0f172a;
+        color: #e2e8f0;
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        padding: 2rem;
+      }
+      .card {
+        max-width: 860px;
+        margin: 0 auto;
+        background: #1e293b;
+        border: 1px solid #f59e0b;
+        border-radius: 12px;
+        padding: 1.75rem 2rem;
+        box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+      }
+      .header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 1rem;
+        border-bottom: 1px solid #334155;
+        padding-bottom: 1rem;
+        margin-bottom: 1.25rem;
+      }
+      h1 {
+        margin: 0;
+        font-size: 1.45rem;
+        color: #f8fafc;
+      }
+      .badge {
+        display: inline-block;
+        padding: 0.3rem 0.75rem;
+        border-radius: 999px;
+        font-size: 0.85rem;
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        background: #d97706;
+        color: #fffbeb;
+      }
+      .banner {
+        background: #451a03;
+        border: 1px solid #f59e0b;
+        color: #fef3c7;
+        padding: 0.7rem 1rem;
+        border-radius: 8px;
+        font-weight: 500;
+        margin-bottom: 1.15rem;
+      }
+      pre {
+        background: #0b1120;
+        border: 1px solid #334155;
+        border-radius: 8px;
+        padding: 1.1rem 1.25rem;
+        overflow-x: auto;
+        font-size: 0.92rem;
+        line-height: 1.5;
+        color: #fde68a;
+        margin: 0;
+      }
+      .label {
+        font-size: 0.8rem;
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+        color: #94a3b8;
+        margin-bottom: 0.45rem;
+      }
+    </style>
   </head>
-  <body style="font-family: system-ui, sans-serif; padding: 2rem; max-width: 720px;">
-    <h1>Build-Once SPA Local Edge Simulator (Canary)</h1>
-    <p><strong>Channel:</strong> <span id="channel">canary</span></p>
-    <pre id="diagnostics">Booting canary...</pre>
+  <body>
+    <div class="card">
+      <div class="header">
+        <div>
+          <h1>Build-Once SPA Local Edge Simulator (Canary)</h1>
+          <div style="color: #94a3b8; font-size: 0.9rem; margin-top: 0.2rem;">
+            Served transparently at root / from immutable /releases/v2.5.0-rc1 via CloudFront canary split
+          </div>
+        </div>
+        <span class="badge">Channel: <span id="channel">canary</span></span>
+      </div>
+
+      <div class="banner">
+        Canary traffic routed at CloudFront edge (cache-key varied by spa_release_channel cookie &amp; ?release param)
+      </div>
+
+      <div class="label">Canary Provenance &amp; Routing Diagnostics</div>
+      <pre id="diagnostics">Booting canary...</pre>
+    </div>
+
     <script>
       (function () {
         var m = /^\/(previews|releases)\/[^/]+/.exec(window.location.pathname);
         var pub = m ? m[0] + '/' : '/';
         var s = document.createElement('script');
         s.type = 'module';
-        s.src = pub + 'assets/app.js';
+        s.src = pub + 'assets/app.js' + window.location.search;
         document.body.appendChild(s);
       })();
     </script>
