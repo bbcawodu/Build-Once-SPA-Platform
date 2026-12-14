@@ -1,0 +1,27 @@
+import { createSuccessfulResponse } from '../constants/index.ts';
+import type {
+  CliCommandEventWithDeps,
+  CliResponseEnvelope,
+} from '../types/index.ts';
+import { getOptionalFlag } from './flagUtils.ts';
+
+export async function checkQualityController(
+  event: CliCommandEventWithDeps,
+): Promise<CliResponseEnvelope> {
+  const root = getOptionalFlag(event.flags, 'root') ?? event.cwd;
+  const result = await event.dependencies.checkRepoQualityContract(root);
+  if (!result.ok) {
+    return {
+      statusCode: 422,
+      ok: false,
+      body: {
+        code: 422,
+        type: 'Quality Contract Failed',
+        message: 'Repository quality contract validation failed.',
+        data: result,
+      },
+    };
+  }
+
+  return createSuccessfulResponse('Quality contract verified', result, 200);
+}

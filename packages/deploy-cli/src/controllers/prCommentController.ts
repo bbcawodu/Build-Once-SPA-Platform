@@ -1,0 +1,40 @@
+import {
+  createFailedResponse,
+  createSuccessfulResponse,
+} from '../constants/index.ts';
+import type {
+  CliCommandEventWithDeps,
+  CliResponseEnvelope,
+} from '../types/index.ts';
+import { getRequiredFlag } from './flagUtils.ts';
+
+export async function prCommentController(
+  event: CliCommandEventWithDeps,
+): Promise<CliResponseEnvelope> {
+  const previewUrl = getRequiredFlag(event.flags, 'preview-url');
+  const manifestUrl = getRequiredFlag(event.flags, 'manifest-url');
+  const commitSha = getRequiredFlag(event.flags, 'sha');
+  if (!previewUrl || !manifestUrl || !commitSha) {
+    return createFailedResponse(
+      'Invalid Request',
+      'pr-comment requires --preview-url, --manifest-url, and --sha flags.',
+      400,
+    );
+  }
+
+  const markdown = event.dependencies.renderPrPreviewComment({
+    previewUrl,
+    manifestUrl,
+    commitSha,
+    retentionDays:
+      typeof event.flags['retention-days'] === 'string'
+        ? Number(event.flags['retention-days'])
+        : undefined,
+    verified: event.flags.verified === true ? true : undefined,
+  });
+
+  return {
+    ...createSuccessfulResponse('PR preview comment rendered', markdown, 200),
+    rawText: markdown,
+  };
+}

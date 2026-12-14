@@ -1,0 +1,33 @@
+import {
+  createFailedResponse,
+  createSuccessfulResponse,
+} from '../constants/index.ts';
+import type {
+  CliCommandEventWithDeps,
+  CliResponseEnvelope,
+} from '../types/index.ts';
+import { getOptionalFlag, getRequiredFlag } from './flagUtils.ts';
+
+export async function stampController(
+  event: CliCommandEventWithDeps,
+): Promise<CliResponseEnvelope> {
+  const distDir = getRequiredFlag(event.flags, 'dist');
+  const commitSha = getRequiredFlag(event.flags, 'sha');
+  const ref = getRequiredFlag(event.flags, 'ref');
+  if (!distDir || !commitSha || !ref) {
+    return createFailedResponse(
+      'Invalid Request',
+      'stamp requires --dist, --sha, and --ref flags.',
+      400,
+    );
+  }
+
+  const result = await event.dependencies.stampVersionManifest(distDir, {
+    commitSha,
+    ref,
+    releaseId: getOptionalFlag(event.flags, 'release-id'),
+    appName: getOptionalFlag(event.flags, 'app-name'),
+  });
+
+  return createSuccessfulResponse('Version manifest stamped', result, 201);
+}
