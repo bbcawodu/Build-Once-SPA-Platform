@@ -1,0 +1,44 @@
+import type { CliResponseEnvelope } from '../types/dependencies.ts';
+
+export const CLI_USAGE_TEXT = `build-once-spa <command> [options]
+
+Commands:
+  stamp          --dist <dir> --sha <sha> --ref <ref> [--release-id <id>] [--app-name <name>]
+  plan           --mode <preview|release> --dist <dir> --bucket <name> [--pr <num>] [--release-id <id>] [--distribution-id <id>] [--site-url <url>]
+  deploy         (same flags as plan; executes AWS CLI steps unless --dry-run is set)
+  verify         --url <url> [--expected-sha <sha>] [--deep-link <path>] [--preview-token <token>] [--browser] [--browser-engine <auto|playwright|chrome>] [--expect-selector <css>] [--expect-text <text>]
+  pr-comment     --preview-url <url> --manifest-url <url> --sha <sha> [--retention-days <n>] [--verified]
+  check-quality  [--root <repoDir>]`;
+
+export function createSuccessfulResponse<T>(
+  message: string,
+  data: T,
+  statusCode = 200,
+): CliResponseEnvelope<T> {
+  return {
+    statusCode,
+    ok: true,
+    body: {
+      code: statusCode,
+      type: 'OK',
+      message,
+      data,
+    },
+  };
+}
+
+export function createFailedResponse(
+  type: string,
+  message: string,
+  statusCode = 400,
+): CliResponseEnvelope<undefined> {
+  return {
+    statusCode,
+    ok: false,
+    body: {
+      code: statusCode,
+      type,
+      message,
+    },
+  };
+}

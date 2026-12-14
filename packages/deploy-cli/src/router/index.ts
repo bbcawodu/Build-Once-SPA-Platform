@@ -1,0 +1,106 @@
+import { createFailedResponse } from '../constants/responses.ts';
+import {
+  checkQualityController,
+  helpController,
+  planOrDeployController,
+  prCommentController,
+  stampController,
+  verifyController,
+} from '../controllers/index.ts';
+import { injectDependencies } from '../middleware/injectDependencies.ts';
+import { createServices } from '../services/index.ts';
+import type {
+  CliCommandEvent,
+  CliCommandEventWithDeps,
+  CliFlags,
+  CliMiddleware,
+  CliResponseEnvelope,
+  CliServices,
+} from '../types/dependencies.ts';
+
+export function parseCliFlags(argv: readonly string[]): CliFlags {
+  const flags: CliFlags = {};
+  for (let i = 0; i < argv.length; i += 1) {
+    const token = argv[i];
+    if (!token || !token.startsWith('--')) continue;
+    const key = token.slice(2);
+    const next = argv[i + 1];
+    if (!next || next.startsWith('--')) {
+      flags[key] = true;
+    } else {
+      flags[key] = next;
+      i += 1;
+    }
+  }
+  return flags;
+}
+
+type CliController = (
+  event: CliCommandEventWithDeps,
+) => Promise<CliResponseEnvelope>;
+
+const COMMAND_CONTROLLERS: Record<string, CliController> = {
+  help: helpController,
+  '--help': helpController,
+  stamp: stampController,
+  plan: planOrDeployController,
+  deploy: planOrDeployController,
+  verify: verifyController,
+  'pr-comment': prCommentController,
+  'check-quality': checkQualityController,
+};
+
+export function applyCliMiddleware(
+  middleware: readonly CliMiddleware[],
+  controller: CliController,
+): (event: CliCommandEvent) => Promise<CliResponseEnvelope> {
+  return async function _executePipeline(
+    initialEvent: CliCommandEvent,
+  ): Promise<CliResponseEnvelope> {
+    let index = -1;
+    async function dispatch(
+      i: number,
+      currentEvent: CliCommandEvent,
+    ): Promise<CliResponseEnvelope> {
+      if (i <= index) {
+        throw new Error('applyCliMiddleware: next() called multiple times');
+      }
+      index = i;
+      const fn = middleware[i];
+      if (!fn) {
+        return controller(currentEvent as CliCommandEventWithDeps);
+      }
+      return fn(currentEvent, (nextEvent) => dispatch(i + 1, nextEvent));
+    }
+
+    return dispatch(0, initialEvent);
+  };
+}
+
+export async function dispatchCliCommand(
+  argv: readonly string[],
+  options: { cwd?: string; serviceOverrides?: Partial<CliServices> } = {},
+): Promise<CliResponseEnvelope> {
+  const [rawCommand, ...rest] = argv;
+  const command = rawCommand ?? 'help';
+  const controller = COMMAND_CONTROLLERS[command];
+
+  if (!controller) {
+    return createFailedResponse(
+      'Unknown Command',
+      `Unknown command "${command}". Run with --help for usage.`,
+      404,
+    );
+  }
+
+  const handler = applyCliMiddleware(
+    [injectDependencies(() => createServices(options.serviceOverrides))],
+    controller,
+  );
+
+  return handler({
+    command,
+    flags: parseCliFlags(rest),
+    cwd: options.cwd ?? process.cwd(),
+  });
+}

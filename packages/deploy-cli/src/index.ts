@@ -44,3 +44,27 @@ export type {
   PrTemplateValidationResult,
   RenderPrCommentInput,
 } from './qualityContract.ts';
+
+export {
+  CLI_USAGE_TEXT,
+  createFailedResponse,
+  createSuccessfulResponse,
+} from './constants/responses.ts';
+export { injectDependencies } from './middleware/injectDependencies.ts';
+export { createServices } from './services/index.ts';
+export {
+  applyCliMiddleware,
+  dispatchCliCommand,
+  parseCliFlags,
+} from './router/index.ts';
+export type {
+  CliCommandEvent,
+  CliCommandEventWithDeps,
+  CliDependencies,
+  CliFlags,
+  CliMiddleware,
+  CliMiddlewareNext,
+  CliResponseBody,
+  CliResponseEnvelope,
+  CliServices,
+} from './types/dependencies.ts';
