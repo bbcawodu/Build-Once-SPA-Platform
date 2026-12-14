@@ -29,15 +29,49 @@ This implementation brings four established industry standards together inside a
 
 ---
 
-## Why This Exists
+## Engineering Concerns & Fixes
 
-Standard React/Vue Webpack SPAs bake `PUBLIC_URL` (or `base`) into bundles at **compile time**. That breaks down at enterprise scale:
+Standard React/Vue Webpack SPAs bake `PUBLIC_URL` (or `base`) into bundles at **compile time** and rely on root-only S3/CloudFront error rewrites. At multi-OEM Smart TV and enterprise scale, six concrete failure modes emerge—each directly addressed in this repository:
 
-1. **Broken artifact immutability:** Rebuilding separately for `dev`, `stg`, `prd`, and each partner subpath means the exact bundle QA verified is *not* byte-for-byte what ships to production.
-2. **Broken deep links on subpath mounts:** Relative `./` asset paths fail as soon as a user refreshes a nested SPA route (e.g., `/pr-142/items/99` resolves `./app.js` against `/pr-142/items/` instead of `/pr-142/`).
-3. **Shared-staging bottlenecks:** Without cheap, isolated per-PR preview URLs, teams collide on shared lower environments and fall back to *"works on localhost"* verification.
+### 1. Compile-Time `PUBLIC_URL` Breaks Artifact Immutability & Multi-OEM Parity
+- **Concern:** Rebuilding separately for `dev`, `stg`, `prd`, and partner subpaths violates Twelve-Factor Factor V: the exact bytes QA certified on a TV device are not byte-for-byte what ship to production, and asynchronous OEM approvals (e.g., Hisense, Tizen, and WebOS certifying different releases on different days) force teams to juggle divergent builds.
+- **Fix:** CI builds **once** per commit SHA (`.github/workflows/spa-preview-release.yml`), stamps a `version.json` provenance manifest, and promotes that exact artifact unchanged to `/previews/pr-<N>/`, `/releases/<tag>/`, and `/`. At boot, `resolveBasePath()` (`packages/runtime-base-path/src/resolveBasePath.ts`) dynamically detects the active mount prefix using deterministic precedence (`override` > `window.__BUILD_ONCE_BASE_PATH__` > `<meta name="app-base-path">` > `mountPatterns` > `defaultBasePath`).
 
-### What This Architecture Solves
+### 2. Subpath Deep Links, Lazy Chunks & Bare Prefixes Break Relative Loading
+- **Concern:** Three failure modes hit SPAs mounted under subpaths such as `/previews/pr-142`:
+  1. Hard-refreshing `/previews/pr-142/items/99` causes relative `./assets/chunk.js` requests to resolve against `/previews/pr-142/items/` (`404`).
+  2. Visiting bare `/previews/pr-142` (no trailing slash) resolves `./assets/...` against `/previews/` (`404`).
+  3. Global CloudFront custom error pages rewrite every `404` to root `/index.html`, loading the production app instead of the PR preview.
+- **Fix:**
+  - Both Webpack examples (`examples/react-webpack/src/index.ts`, `examples/vue-webpack/src/index.ts`) call `setWebpackPublicPath()` synchronously **before** dynamically running `import('./bootstrap')`, ensuring every code-split chunk fetches from `/previews/pr-142/`.
+  - The CloudFront Viewer-Request Function (`packages/cdk-spa-preview/src/viewerRequestSource.ts`) redirects bare mounts (`/previews/pr-142` -> `302 /previews/pr-142/`), passes static files with extensions straight through to S3, and rewrites extensionless subpath deep links to `/<root>/<id>/index.html` while keeping root `/` rewrites isolated to `/index.html`.
+  - React Router (`getReactRouterBasename()`) and Vue Router (`getVueRouterBase()`) mount directly on the resolved prefix.
+
+### 3. Unbundled Assets, Open Redirects & Packaged Smart TV Containers (`file://`)
+- **Concern:** Static files in `public/` and full-page redirects (`/login`, `/session-expired`) bypass Webpack's chunk loader and `404` on subpath mounts. In packaged Smart TV containers (Samsung Tizen `.wgt`, LG WebOS `.ipk` running on `file://` or `app://`), root-relative `/images/logo.svg` points to the TV's root filesystem instead of the app bundle, and legacy TV WebViews (Chromium 53–70) lack `globalThis` and modern ES2022 syntax.
+- **Fix:**
+  - `resolveStaticAssetUrl()` and `resolveAppRedirectUrl()` (`packages/runtime-base-path/src/assetUrl.ts`) idempotently prefix local assets while leaving external URLs (`https://`, `data:`, `//`) untouched, and `normalizeBasePath()` rejects scheme-qualified and protocol-relative (`//evil.example`) inputs to prevent open redirects.
+  - `isPackagedAppRuntime()` detects `file:`, `app:`, `widget:`, and `capacitor:` protocols and automatically falls back to relative `./` for Webpack `publicPath` and static assets, and hash routes (`#/...`) for internal redirects.
+  - `getSafeRuntimeGlobal()` avoids assuming `globalThis`, and `@build-once-spa/runtime-base-path/legacy` (`tsconfig.legacy.json`) provides an ES2017 build target for older TV engines.
+
+### 4. Shared-Staging Collisions, Preview Cost Sprawl & Internal Access Exposure
+- **Concern:** Without isolated per-PR previews, engineers overwrite shared `dev`/`stg` environments and fall back to *"works on localhost"* verification (which hides HTTPS-only Widevine/PlayReady DRM flows, TV memory/MSE pressure, and CORS/CSP bugs). Conversely, naively uploading every PR to S3 leaks pre-release builds publicly and leaves stale folders accumulating forever.
+- **Fix:**
+  - `.github/workflows/spa-preview-release.yml` publishes every PR to `/previews/pr-<N>/` and maintains a sticky PR comment with the live HTTPS preview and `version.json` URLs.
+  - `BuildOnceSpaConstruct` configures an S3 Lifecycle Rule expiring `previews/` objects and noncurrent versions after 14 days (`previewRetentionDays`).
+  - Optional `previewAccessControl` gates `/previews/*` at CloudFront edge (`403` + `cache-control: no-store` for unauthorized requests) while allowing QA labs via IP allowlist, `x-preview-token` header, cookie, or TV-friendly `?preview_token=<token>` bootstrap (`HttpOnly; Secure; SameSite=Lax` cookie + `302` stripping the token)—without blocking public `/` or `/releases/*`.
+
+### 5. CDN Cache Poisoning, Stale Entrypoints & Canary Cross-Pollination
+- **Concern:** Uniform CDN TTLs either cache `index.html` too long (serving stale HTML that requests deleted chunks after a release) or under-cache hashed JS/CSS (hurting TV startup latency and origin cost). Adding percentage canary routing without cache-key variance lets CloudFront cache a canary `index.html` and serve it to stable users.
+- **Fix:**
+  - `BuildOnceSpaConstruct` enforces split CDN cache policies: long-lived caching (`max-age=31536000, immutable` per RFC 8246) for content-hashed assets vs. short TTLs (`60–300s`) for `index.html`, `*/index.html`, and `version.json`, paired with targeted entrypoint invalidations.
+  - When `canary` routing is enabled (`0–100%` deterministic FNV-1a viewer-IP split + `spa_release_channel` cookie + `?release=canary|stable` override), the construct automatically varies `HtmlEntryCachePolicy` by the canary cookie and query parameter so canary and stable entrypoints never cross-pollute CDN cache.
+
+### 6. Why AWS-Native Instead of Third-Party SaaS Hosts (Vercel / Netlify)
+- **Concern:** Managed SaaS hosts provide excellent PR previews for standard web apps, but Smart TV and regulated enterprise AWS organizations frequently cannot adopt them due to enterprise CDN/WAF/geo-blocking contracts (CloudFront/Akamai), legacy TV TLS cipher requirements, studio DRM / HIPAA / Infosec data-residency boundaries prohibiting third-party edge clouds, and per-seat/per-bandwidth SaaS pricing.
+- **Fix:** Every resource stays inside the organization's own AWS account using private versioned S3 (`BLOCK_ALL`, `S3_MANAGED`, `enforceSSL: true`), CloudFront OAC, ACM, Route 53, and GitHub Actions OIDC—keeping hundreds of ephemeral PR previews to pennies per month.
+
+### Package Responsibilities
 
 | Layer | Package | Responsibility |
 | :--- | :--- | :--- |
