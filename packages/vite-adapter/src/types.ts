@@ -1,0 +1,61 @@
+import type {
+  BasePathPattern,
+  ResolveBasePathOptions,
+} from '@build-once-spa/runtime-base-path';
+
+export interface ViteRenderBuiltUrlContext {
+  hostId: string;
+  hostType: 'js' | 'css' | 'html';
+  type: 'public' | 'asset';
+  ssr: boolean;
+}
+
+export type ViteRenderBuiltUrlResult =
+  | string
+  | { relative?: boolean; runtime?: string }
+  | undefined;
+
+export interface ViteHtmlTagDescriptor {
+  tag: string;
+  attrs?: Record<string, string | boolean | undefined>;
+  children?: string;
+  injectTo?: 'head' | 'body' | 'head-prepend' | 'body-prepend';
+}
+
+export interface VitePluginLike {
+  name: string;
+  enforce?: 'pre' | 'post';
+  config: () => {
+    base: string;
+    experimental: {
+      renderBuiltUrl: (
+        filename: string,
+        context: ViteRenderBuiltUrlContext,
+      ) => ViteRenderBuiltUrlResult;
+    };
+  };
+  transformIndexHtml: (html: string) => {
+    html: string;
+    tags: ViteHtmlTagDescriptor[];
+  };
+}
+
+export interface BuildOnceVitePluginOptions {
+  /** Mount prefix patterns matched at runtime against `window.location.pathname`. */
+  mountPatterns?: readonly BasePathPattern[];
+  /** Fallback base path when no pattern matches. Defaults to `'/'`. */
+  defaultBasePath?: string;
+  /** `<meta name="...">` override tag name. Defaults to `'app-base-path'`. */
+  metaTagName?: string;
+  /** Global function name used by `experimental.renderBuiltUrl`. Defaults to `'__BUILD_ONCE_RESOLVE_ASSET__'`. */
+  resolverGlobalName?: string;
+  /** Inject `<base href="<resolvedBasePath>/">` for hosted HTTP/HTTPS mounts (default: `true`). */
+  injectBaseTag?: boolean;
+  /** Protocols treated as packaged Smart TV / mobile containers. */
+  packagedProtocols?: readonly string[];
+}
+
+export interface InstallViteAssetResolverOptions extends ResolveBasePathOptions {
+  /** Global function name assigned on the runtime global. Defaults to `'__BUILD_ONCE_RESOLVE_ASSET__'`. */
+  resolverGlobalName?: string;
+}
