@@ -6,15 +6,43 @@ An open-source reference architecture and reusable AWS CDK v2 construct for engi
 
 ---
 
+## Real-World Problems This Package Solves
+
+Before defining requirements, here are the five concrete operational problems frontend, Smart TV, and enterprise AWS teams hit with standard React/Vue SPA deployments:
+
+1. **Problem 1 — Rebuilding Per Environment Breaks QA-to-Production Parity & Multi-OEM Certification:** Standard Webpack SPAs freeze `PUBLIC_URL` at compile time. Rebuilding separately for `dev`, `stg`, `prd`, and partner subpaths means the bytes QA verified are never byte-for-byte what ship to production—and when Smart TV OEMs (Samsung Tizen, LG WebOS, Hisense VIDAA) approve releases on different days, teams cannot safely pin multiple certified versions side-by-side from one artifact.
+2. **Problem 2 — Shared Lower Environments Cause Collisions & "Works on Localhost" Blind Spots:** Without cheap, isolated HTTPS URLs per pull request, engineers overwrite one another on shared `dev`/`stg` buckets and fall back to local dev servers—missing real-device bugs that only appear over deployed HTTPS (Widevine/PlayReady DRM/EME, Smart TV MSE/memory limits, CORS/CSP, and CDN cache behavior).
+3. **Problem 3 — Subpath Mounts & Packaged Smart TV Containers Break Deep Links, Lazy Chunks & Static Assets:** Mounting a build under `/previews/pr-142/` breaks relative `./` chunk fetches on nested deep-link refreshes (`/previews/pr-142/items/99`), breaks bare prefix visits (`/previews/pr-142`), and breaks `public/` assets and redirects. Running the same bundle inside a packaged Smart TV container (`file://` on Tizen `.wgt` / WebOS `.ipk`) breaks root-relative `/` paths against the device filesystem and fails on older TV WebViews lacking `globalThis`.
+4. **Problem 4 — SaaS Hosting Restrictions & Fragile Hand-Rolled AWS Setups:** Smart TV and regulated AWS organizations cannot route production or pre-release builds through Vercel/Netlify due to enterprise CDN/WAF contracts, legacy TV TLS constraints, and studio DRM/HIPAA data residency—yet DIY S3/CloudFront setups routinely suffer from publicly exposed internal previews, unbounded stale preview folders, stale `index.html` fetching deleted JS chunks, or canary HTML cross-polluting stable CDN cache.
+5. **Problem 5 — Edge Routing Changes Cannot Be Verified Before Cloud Deployment:** CloudFront Function rewrites, preview token gates, and canary traffic splits are typically opaque until deployed to AWS, turning simple routing changes into slow deploy-and-pray cycles.
+
+---
+
 ## Design Requirements
 
-This platform is designed to satisfy five explicit engineering requirements:
+Each requirement below maps directly to the real-world problems above:
 
-1. **Build-Once Artifact Immutability:** Compile a React or Vue Webpack bundle once per commit SHA, stamp a `version.json` provenance manifest, and promote those exact bytes across PR previews, staging, OEM-pinned releases (`/releases/<tag>/`), and production (`/`) with zero environment-specific rebuilds.
-2. **Isolated HTTPS PR Previews:** Automatically deploy every pull request to a live, isolated HTTPS URL (`/previews/pr-<number>/`) posted directly on the PR so engineers, QA, and physical Smart TVs can verify changes in parallel without colliding on shared staging environments—and automatically expire preview artifacts via S3 lifecycle rules (default 14 days).
-3. **Subpath & Packaged-App Runtime Parity:** Hard-refreshing nested routes (e.g., `/previews/pr-142/items/99`), loading async Webpack chunks (`__webpack_public_path__`), resolving static `public/` assets, and executing full-page redirects must work identically across root mounts (`/`), arbitrary subpath mounts, and packaged Smart TV containers (`file://`, `app://`, `widget://`).
-4. **AWS-Native Control, Cache Discipline & Progressive Rollout:** Stay 100% inside your own AWS account (private versioned S3 + CloudFront OAC + ACM + Route 53) with split CDN cache policies (1-year immutable hashed assets vs. 60–300s `index.html` and `version.json`), optional internal-only preview access gating (IP allowlist, header, cookie, or TV-friendly query token bootstrap), and deterministic percentage canary routing (`0–100%`).
-5. **Local Edge Verification:** Run the exact CloudFront Functions JS 2.0 routing, preview gating, and canary split logic locally over HTTP (`npm run dev:edge`) with automated unit and live HTTP integration tests (`npm test`).
+### 1. Build-Once Artifact Immutability *(Solves Problem 1)*
+- **Requirement:** Compile a React or Vue Webpack bundle once per commit SHA, stamp a `version.json` provenance manifest (`releaseId`, `commitSha`, `ref`, `builtAt`), and promote those exact bytes across PR previews (`/previews/pr-<N>/`), OEM-pinned releases (`/releases/<tag>/`), and production (`/`) with zero environment-specific rebuilds.
+- **What It Solves:** Guarantees byte-for-byte parity between what QA/devices certified and what runs in production, lets asynchronous OEM releases stay pinned to certified paths side-by-side, and allows on-call/QA to verify the exact running SHA on any device via `version.json`.
+
+### 2. Isolated Ephemeral HTTPS PR Previews *(Solves Problem 2 & preview sprawl in Problem 4)*
+- **Requirement:** Automatically deploy every pull request to a live, isolated HTTPS URL (`/previews/pr-<number>/`) posted as a sticky comment on the PR, backed by an S3 Lifecycle Rule that automatically expires preview objects and noncurrent versions after 14 days (configurable).
+- **What It Solves:** Eliminates shared-staging collisions, enables physical Smart TVs and QA engineers to test real HTTPS PR builds (including DRM/EME and CORS/CSP) in parallel without touching `dev`/`stg`, and prevents forgotten PR folders from accumulating S3 costs.
+
+### 3. Runtime Subpath & Packaged-App Parity *(Solves Problem 3)*
+- **Requirement:** Resolve the active mount prefix dynamically at boot (`resolveBasePath()`), configure Webpack's `__webpack_public_path__` before async imports execute (`setWebpackPublicPath()`), normalize static assets and redirects (`resolveStaticAssetUrl()`, `resolveAppRedirectUrl()`), fall back to relative `./` assets and hash redirects on packaged TV protocols (`file:`, `app:`, `widget:`), and ship an ES2017 legacy target (`@build-once-spa/runtime-base-path/legacy`) without assuming `globalThis`.
+- **What It Solves:** Ensures one compiled bundle handles hard-refreshed subpath deep links, lazy chunks, unbundled `public/` assets, open-redirect sanitization, legacy Smart TV Chromium 53–70 WebViews, and packaged `.wgt`/`.ipk` containers identically.
+
+### 4. AWS-Native Control, Cache Discipline & Progressive Delivery *(Solves Problem 4)*
+- **Requirement:** Keep 100% of storage, TLS, edge routing, and IAM/OIDC deployment inside the organization's AWS account (private versioned S3 + CloudFront OAC + ACM + Route 53), enforce split CDN cache policies (1-year `immutable` hashed assets vs. 60–300s `index.html` and `version.json`), support optional edge access gating on `/previews/*` (IP allowlist, header, cookie, or TV-friendly `?preview_token` cookie bootstrap), and support deterministic percentage canary routing (`0–100%`) with automatic HTML cache-key variance.
+- **What It Solves:** Satisfies studio DRM, HIPAA, and enterprise Infosec boundaries without third-party SaaS hosting, prevents stale-HTML/deleted-chunk outages, protects internal previews from public access, and ensures canary and stable users never cross-pollute CDN cache.
+
+### 5. Zero-Install Local Edge Parity & Automated Verification *(Solves Problem 5)*
+- **Requirement:** Execute the exact CloudFront Functions JS 2.0 routing, preview gating, and canary split logic locally over HTTP (`npm run dev:edge`), backed by automated unit tests (`npm run test:unit`) and live local-instance HTTP integration tests (`npm run test:integration`).
+- **What It Solves:** Lets engineers verify bare-prefix `302`s, subpath deep-link hard refreshes, `403` preview gates, cookie bootstrap flows, and canary splits in milliseconds on `localhost` before deploying a single CDK change to AWS.
+
+---
 
 ## Industry Reference Standards
 
