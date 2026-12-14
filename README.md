@@ -1,5 +1,7 @@
 # Build-Once SPA Platform (React + Vue + AWS CDK)
 
+[![CI](https://github.com/bbcawodu/Build-Once-SPA-Platform/actions/workflows/ci.yml/badge.svg)](https://github.com/bbcawodu/Build-Once-SPA-Platform/actions/workflows/ci.yml)
+
 > **Build-once, deploy-anywhere SPA architecture with isolated per-PR HTTPS previews, subpath-safe deep linking, and immutable release promotion — natively on AWS S3, CloudFront, and Route 53.**
 
 An open-source reference architecture and reusable AWS CDK v2 construct for engineering organizations that cannot rely on third-party SaaS hosting (multi-OEM streaming/Smart TV portals, regulated enterprise VPCs, white-label/multi-tenant SPAs, and biomedical research portals deployed across independent institutional domains and subpaths).
@@ -336,7 +338,7 @@ on:
 
 jobs:
   spa:
-    uses: <your-org>/build-once-spa-platform/.github/workflows/spa-preview-release.yml@v1
+    uses: bbcawodu/Build-Once-SPA-Platform/.github/workflows/spa-preview-release.yml@main
     with:
       app_name: my-portal
       build_command: npm run build
