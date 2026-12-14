@@ -112,9 +112,11 @@ test('quality contract renders sticky PR comment and validates repository PR tem
   assert.match(comment, /Smoke Verification:\*\* Passed/);
   assert.match(comment, /`a1b2c3d4`/);
 
-  const badTemplate = validatePrTemplateContent('## Summary\nQuick fix');
+  const badTemplate = validatePrTemplateContent('## Overview\nQuick fix');
   assert.equal(badTemplate.ok, false);
-  assert.ok(badTemplate.missingSections.includes('Live Preview Verification'));
+  assert.ok(badTemplate.missingSections.includes('PR Checklist'));
+  assert.ok(badTemplate.missingSections.includes('Testing Instructions'));
+  assert.ok(badTemplate.missingSections.includes('Operational Readiness Checklist'));
 
   const repoCheck = await checkRepoQualityContract(REPO_ROOT);
   assert.equal(repoCheck.ok, true);

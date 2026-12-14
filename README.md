@@ -6,7 +6,7 @@
 
 An open-source reference architecture and reusable AWS CDK v2 construct for engineering organizations that cannot rely on third-party SaaS hosting (multi-OEM streaming/Smart TV portals, regulated enterprise VPCs, white-label/multi-tenant SPAs, and biomedical research portals deployed across independent institutional domains and subpaths).
 
-**Want to see it in action without installing anything?** See the **[Visual Walkthrough & Interview Demo Guide (`DEMO.md`)](./DEMO.md)** for verified screenshots, HTTP header captures, `deploy-cli` outputs, and a 3-minute architecture walkthrough.
+**Want to see it in action without installing anything?** See the **[Visual Walkthrough & Demo Guide (`DEMO.md`)](./DEMO.md)** for verified screenshots covering happy and sad paths, HTTP header captures, `deploy-cli` outputs, and step-by-step demo instructions.
 
 ---
 
@@ -190,7 +190,7 @@ tools/
 └── local-edge-server/    # Zero-dependency local CloudFront + S3 simulator & runnable SPA fixtures
 docs/
 └── demo/assets/          # Verified PNG screenshots captured from the local edge simulator
-DEMO.md                   # Screenshot-first visual walkthrough & 3-minute interview demo guide
+DEMO.md                   # Screenshot-first visual walkthrough & demo guide (happy + sad paths)
 tests/
 └── integration/          # Live HTTP integration tests against ephemeral local edge instances
 .github/

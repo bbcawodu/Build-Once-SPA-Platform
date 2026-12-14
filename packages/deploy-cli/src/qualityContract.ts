@@ -4,10 +4,12 @@ import path from 'node:path';
 export const PR_COMMENT_MARKER = '<!-- build-once-spa-preview-comment -->';
 
 export const REQUIRED_PR_TEMPLATE_SECTIONS: readonly string[] = Object.freeze([
-  'Summary',
-  'Live Preview Verification',
-  'Reproducible Testing Steps',
+  'PR Checklist',
+  'Overview',
+  'Description',
   'Reviewer Roles',
+  'Testing Instructions',
+  'Operational Readiness Checklist',
 ]);
 
 export interface RenderPrCommentInput {
