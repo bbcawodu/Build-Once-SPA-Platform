@@ -7,6 +7,10 @@ import * as targets from 'aws-cdk-lib/aws-route53-targets';
 import * as s3 from 'aws-cdk-lib/aws-s3';
 import { Construct } from 'constructs';
 import { createViewerRequestFunctionCode } from './viewerRequestSource.ts';
+import type {
+  CanaryRoutingConfig,
+  PreviewAccessControlConfig,
+} from './viewerRequestSource.ts';
 
 export interface CustomDomainConfig {
   /** Fully qualified domain name for the SPA (e.g. `app.example.com`). */
@@ -41,6 +45,10 @@ export interface BuildOnceSpaConstructProps {
   readonly domain?: CustomDomainConfig;
   /** CloudFront price class. Defaults to `PRICE_CLASS_100`. */
   readonly priceClass?: cloudfront.PriceClass;
+  /** Optional internal-only access gating applied strictly to `/<previewPrefix>/*`. */
+  readonly previewAccessControl?: PreviewAccessControlConfig;
+  /** Optional progressive canary routing (`0..100%`) applied to root `/` traffic. */
+  readonly canary?: CanaryRoutingConfig;
 }
 
 /**
@@ -110,9 +118,14 @@ export class BuildOnceSpaConstruct extends Construct {
       'SubpathSpaRouterFunction',
       {
         runtime: cloudfront.FunctionRuntime.JS_2_0,
-        comment: `${props.appName} (${props.environment}) subpath-aware SPA deep-link router`,
+        comment: `${props.appName} (${props.environment}) subpath-aware SPA router, preview gate & canary controller`,
         code: cloudfront.FunctionCode.fromInline(
-          createViewerRequestFunctionCode([previewPrefix, releasePrefix]),
+          createViewerRequestFunctionCode({
+            subpathRoots: [previewPrefix, releasePrefix],
+            previewPrefix,
+            previewAccessControl: props.previewAccessControl,
+            canary: props.canary,
+          }),
         ),
       },
     );
@@ -133,6 +146,10 @@ export class BuildOnceSpaConstruct extends Construct {
       },
     );
 
+    const canaryCookieName =
+      props.canary?.cookieName ?? 'spa_release_channel';
+    const canaryQueryParam = props.canary?.queryParamName ?? 'release';
+
     const htmlEntryCachePolicy = new cloudfront.CachePolicy(
       this,
       'HtmlEntryCachePolicy',
@@ -143,9 +160,13 @@ export class BuildOnceSpaConstruct extends Construct {
         maxTtl: cdk.Duration.seconds(300),
         enableAcceptEncodingGzip: true,
         enableAcceptEncodingBrotli: true,
-        queryStringBehavior: cloudfront.CacheQueryStringBehavior.none(),
+        queryStringBehavior: props.canary
+          ? cloudfront.CacheQueryStringBehavior.allowList(canaryQueryParam)
+          : cloudfront.CacheQueryStringBehavior.none(),
         headerBehavior: cloudfront.CacheHeaderBehavior.none(),
-        cookieBehavior: cloudfront.CacheCookieBehavior.none(),
+        cookieBehavior: props.canary
+          ? cloudfront.CacheCookieBehavior.allowList(canaryCookieName)
+          : cloudfront.CacheCookieBehavior.none(),
       },
     );
 

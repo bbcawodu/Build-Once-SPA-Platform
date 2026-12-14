@@ -32,9 +32,13 @@ function buildRuntimeBasePathApi(
   return {
     ...snapshot,
     assetUrl: (assetPath: string) =>
-      resolveStaticAssetUrl(assetPath, { basePath: snapshot.basePath }),
+      resolveStaticAssetUrl(assetPath, {
+        ...options,
+        basePath: snapshot.basePath,
+      }),
     redirectUrl: (routePath: string, origin?: string) => {
       const redirectOptions: AppRedirectOptions = {
+        ...options,
         basePath: snapshot.basePath,
         ...(origin ? { origin } : {}),
       };

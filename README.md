@@ -93,12 +93,20 @@ npm run typecheck
 
 ---
 
+## Smart TV & Enterprise Production Features
+
+- **Hybrid Packaged-App Fallback (`file://` / `app://` / `widget://`):** Automatically detects packaged Smart TV containers (Samsung Tizen `.wgt`, LG WebOS `.ipk`, Capacitor) and falls back to relative `./` Webpack `publicPath`, `./` static assets, and hash redirects (`#/route`) instead of breaking against the device root filesystem.
+- **Legacy TV Engine Support (`@build-once-spa/runtime-base-path/legacy`):** Avoids `globalThis`-only assumptions (safe on Chromium 53–70 TV WebViews) and ships a dedicated `tsconfig.legacy.json` ES2017 build target alongside the modern ES2022 bundle.
+- **Internal Preview Access Control (`previewAccessControl`):** Optionally gates `/previews/*` at CloudFront edge via QA lab IP allowlist, `x-preview-token` header, cookie, or TV-friendly one-time query bootstrap (`?preview_token=<token>` → sets `HttpOnly; Secure` cookie and strips token via `302`) while leaving production `/` and `/releases/*` public.
+- **Canary / Progressive Edge Rollouts (`canary`):** Deterministic percentage-based traffic splitting (`0–100%`) at CloudFront edge with sticky cookie support (`spa_release_channel=canary|stable`), QA query overrides (`?release=canary`), and automatic HTML cache-key variance so canary and stable builds never cross-pollute CDN cache.
+
+---
+
 ## Next Milestones (Suggested Roadmap to Build On)
 
 1. **Add Vite adapter (`@build-once-spa/vite`):** Pair `experimental.renderBuiltUrl` with `resolveBasePath` for Vite-based React/Vue apps.
-2. **Canary / Percentage Edge Routing:** Extend the CloudFront Function to read a `release-manifest.json` or cookie bucket for `5% → 25% → 100%` progressive rollouts with automatic rollback on elevated client error rates.
-3. **Synthetic Preview Smoke Check:** Add a Playwright job after PR preview deployment that hits the live preview URL, asserts `version.json` matches the PR SHA, and verifies deep-link reload + zero console errors.
-4. **Publish to npm / GitHub Packages:** Wire Changesets for automated semantic versioning across all four packages.
+2. **Synthetic Preview Smoke Check:** Add a Playwright job after PR preview deployment that hits the live preview URL, asserts `version.json` matches the PR SHA, and verifies deep-link reload + zero console errors.
+3. **Publish to npm / GitHub Packages:** Wire Changesets for automated semantic versioning across all four packages.
 
 ---
 

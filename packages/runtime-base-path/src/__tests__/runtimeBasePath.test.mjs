@@ -3,8 +3,11 @@ import assert from 'node:assert/strict';
 
 import {
   DEFAULT_MOUNT_PATTERNS,
+  PACKAGED_APP_PROTOCOLS,
   getRuntimeBasePathSnapshot,
   isExternalUrl,
+  isPackagedAppProtocol,
+  isPackagedAppRuntime,
   normalizeBasePath,
   resolveAppRedirectUrl,
   resolveBasePath,
@@ -211,6 +214,61 @@ test('stripBasePath, toPublicPath, toRouterBasename, and snapshot helpers work t
       basePath: '/previews/pr-142',
       publicPath: '/previews/pr-142/',
       routerBasename: '/previews/pr-142',
+      isPackagedApp: false,
     },
   );
+});
+
+test('packaged Smart TV app protocols (file:, app:, widget:) fall back to relative ./ asset loading', () => {
+  assert.ok(PACKAGED_APP_PROTOCOLS.includes('file:'));
+  assert.equal(isPackagedAppProtocol('file:'), true);
+  assert.equal(isPackagedAppProtocol('app:'), true);
+  assert.equal(isPackagedAppProtocol('widget:'), true);
+  assert.equal(isPackagedAppProtocol('https:'), false);
+
+  // Simulated Samsung Tizen .wgt / LG WebOS .ipk minimal legacy global (no document)
+  const tizenGlobal = {
+    location: {
+      protocol: 'file:',
+      pathname: '/opt/usr/home/owner/apps_rw/com.example.tv/index.html',
+    },
+  };
+
+  assert.equal(isPackagedAppRuntime({ runtimeGlobal: tizenGlobal }), true);
+  assert.equal(resolveBasePath({ runtimeGlobal: tizenGlobal }), '/');
+  assert.equal(setWebpackPublicPath({ runtimeGlobal: tizenGlobal }), './');
+  assert.equal(tizenGlobal.__webpack_public_path__, './');
+
+  assert.equal(
+    resolveStaticAssetUrl('/images/logo.svg?v=3', {
+      runtimeGlobal: tizenGlobal,
+    }),
+    './images/logo.svg?v=3',
+  );
+  assert.equal(
+    resolveStaticAssetUrl('https://cdn.example.com/poster.jpg', {
+      runtimeGlobal: tizenGlobal,
+    }),
+    'https://cdn.example.com/poster.jpg',
+  );
+  assert.equal(
+    resolveAppRedirectUrl('/session-expired?reason=drm', {
+      runtimeGlobal: tizenGlobal,
+    }),
+    '#/session-expired?reason=drm',
+  );
+  assert.equal(
+    resolveAppRedirectUrl('/login', {
+      runtimeGlobal: tizenGlobal,
+      origin: 'https://auth.example.com',
+    }),
+    'https://auth.example.com/login',
+  );
+
+  assert.deepEqual(getRuntimeBasePathSnapshot({ runtimeGlobal: tizenGlobal }), {
+    basePath: '/',
+    publicPath: './',
+    routerBasename: '',
+    isPackagedApp: true,
+  });
 });

@@ -1,4 +1,8 @@
-import { normalizeBasePath, resolveBasePath } from './resolveBasePath.ts';
+import {
+  isPackagedAppRuntime,
+  normalizeBasePath,
+  resolveBasePath,
+} from './resolveBasePath.ts';
 import type { AppRedirectOptions, StaticAssetOptions } from './types.ts';
 
 const EXTERNAL_URL_PATTERN = /^(?:[a-zA-Z][a-zA-Z0-9+.-]*:|\/\/)/;
@@ -14,8 +18,8 @@ export function isExternalUrl(url: string): boolean {
 function splitPathSuffix(raw: string): { pathPart: string; suffix: string } {
   const match = /^([^?#]*)([?#].*)?$/.exec(raw);
   return {
-    pathPart: match?.[1] ?? '',
-    suffix: match?.[2] ?? '',
+    pathPart: match && match[1] ? match[1] : '',
+    suffix: match && match[2] ? match[2] : '',
   };
 }
 
@@ -24,6 +28,8 @@ function splitPathSuffix(raw: string): { pathPart: string; suffix: string } {
  * scripts, manifests) against the active runtime base path.
  *
  * - Leaves external URLs (`https://`, `data:`, `//cdn...`) untouched.
+ * - On packaged Smart TV apps (`file:`, `app:`, `widget:`), returns a relative
+ *   `./<asset>` path so assets resolve inside the app package instead of `/`.
  * - Idempotent: will not double-prefix a path that already starts with `basePath`.
  * - Preserves query strings and fragments (`?v=1`, `#icon`).
  */
@@ -32,7 +38,12 @@ export function resolveStaticAssetUrl(
   options: StaticAssetOptions = {},
 ): string {
   const trimmed = assetPath.trim();
+  const packagedApp = isPackagedAppRuntime(options);
+
   if (!trimmed) {
+    if (packagedApp) {
+      return './';
+    }
     return options.basePath !== undefined
       ? normalizeBasePath(options.basePath)
       : resolveBasePath(options);
@@ -42,13 +53,19 @@ export function resolveStaticAssetUrl(
     return trimmed;
   }
 
+  const { pathPart, suffix } = splitPathSuffix(trimmed);
+  const normalizedAsset = normalizeBasePath(pathPart);
+
+  if (packagedApp) {
+    const relativePath =
+      normalizedAsset === '/' ? './' : `.${normalizedAsset}`;
+    return `${relativePath}${suffix}`;
+  }
+
   const basePath =
     options.basePath !== undefined
       ? normalizeBasePath(options.basePath)
       : resolveBasePath(options);
-
-  const { pathPart, suffix } = splitPathSuffix(trimmed);
-  const normalizedAsset = normalizeBasePath(pathPart);
 
   if (basePath === '/') {
     return `${normalizedAsset}${suffix}`;
@@ -72,8 +89,8 @@ export function resolveStaticAssetUrl(
  * Builds a safe application redirect URL (for full-page navigations such as
  * `/login` or `/session-expired`) anchored to the active runtime base path.
  *
- * Optionally prepends `options.origin` (or `runtimeGlobal.location.origin` if
- * `origin` is explicitly provided) to generate an absolute URL.
+ * On packaged Smart TV apps (`file:` / `app:`), generates a hash route (`#/...`)
+ * unless an explicit external `origin` is provided.
  */
 export function resolveAppRedirectUrl(
   routePath: string,
@@ -84,7 +101,16 @@ export function resolveAppRedirectUrl(
     return trimmed;
   }
 
-  const resolvedPath = resolveStaticAssetUrl(trimmed || '/', options);
+  if (isPackagedAppRuntime(options) && !options.origin) {
+    const { pathPart, suffix } = splitPathSuffix(trimmed || '/');
+    const normalizedRoute = normalizeBasePath(pathPart);
+    return `#${normalizedRoute}${suffix}`;
+  }
+
+  const resolvedPath = resolveStaticAssetUrl(trimmed || '/', {
+    ...options,
+    protocol: options.origin ? 'https:' : options.protocol,
+  });
 
   if (options.origin) {
     const cleanOrigin = options.origin.trim().replace(/\/+$/, '');

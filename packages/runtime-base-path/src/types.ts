@@ -12,6 +12,7 @@ export interface GlobalRuntimeLike {
   __BUILD_ONCE_BASE_PATH__?: string;
   __webpack_public_path__?: string;
   location?: {
+    protocol?: string;
     pathname?: string;
     origin?: string;
   };
@@ -21,7 +22,9 @@ export interface GlobalRuntimeLike {
 export interface ResolveBasePathOptions {
   /** Explicit override; highest precedence (useful for SSR or tests). */
   override?: string;
-  /** Pathname to inspect; defaults to `globalThis.location.pathname`. */
+  /** Protocol to inspect (e.g. `https:` or `file:`); defaults to `location.protocol`. */
+  protocol?: string;
+  /** Pathname to inspect; defaults to `location.pathname`. */
   pathname?: string;
   /**
    * Ordered list of mount prefixes or regex patterns that define valid subpath mounts.
@@ -32,7 +35,7 @@ export interface ResolveBasePathOptions {
   defaultBasePath?: string;
   /** HTML `<meta name="...">` tag name checked for runtime base-path injection. */
   metaTagName?: string;
-  /** Optional global object override (defaults to `globalThis`). */
+  /** Optional global object override (defaults to safe global lookup). */
   runtimeGlobal?: GlobalRuntimeLike;
 }
 
@@ -54,8 +57,10 @@ export interface AppRedirectOptions extends StaticAssetOptions {
 export interface RuntimeBasePathSnapshot {
   /** Normalized base path without trailing slash (or `'/'` for root mount). */
   basePath: string;
-  /** Trailing-slash public path required by Webpack (`'/'` or `'/previews/pr-142/'`). */
+  /** Trailing-slash public path required by Webpack (`'/'`, `'/previews/pr-142/'`, or `'./'` on packaged TV apps). */
   publicPath: string;
   /** Router basename string (`''` for root mount or `'/previews/pr-142'` for subpath mount). */
   routerBasename: string;
+  /** True when executing inside a local packaged app container (`file:`, `app:`, `widget:`, etc.). */
+  isPackagedApp: boolean;
 }

@@ -4,3 +4,8 @@ export type {
   CustomDomainConfig,
 } from './BuildOnceSpaConstruct.ts';
 export { createViewerRequestFunctionCode } from './viewerRequestSource.ts';
+export type {
+  CanaryRoutingConfig,
+  PreviewAccessControlConfig,
+  ViewerRequestFunctionOptions,
+} from './viewerRequestSource.ts';

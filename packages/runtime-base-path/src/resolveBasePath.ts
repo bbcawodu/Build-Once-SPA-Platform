@@ -15,15 +15,78 @@ export const DEFAULT_MOUNT_PATTERNS: readonly BasePathPattern[] = Object.freeze(
   /^\/releases\/[^/]+/,
 ]);
 
+/**
+ * Protocols used by packaged Smart TV / hybrid web containers (Samsung Tizen `.wgt`,
+ * LG WebOS `.ipk`, Capacitor, Electron, browser extensions) where root-relative `/`
+ * paths resolve against the device filesystem instead of the app bundle directory.
+ */
+export const PACKAGED_APP_PROTOCOLS: readonly string[] = Object.freeze([
+  'file:',
+  'app:',
+  'widget:',
+  'capacitor:',
+  'chrome-extension:',
+]);
+
 const DEFAULT_META_TAG_NAME = 'app-base-path';
+
+/**
+ * Safe global lookup compatible with legacy Smart TV engines (e.g. Chromium 53-70
+ * on Tizen 4/5 and WebOS 4/5) that predate `globalThis`.
+ */
+export function getSafeRuntimeGlobal(
+  explicitGlobal?: GlobalRuntimeLike,
+): GlobalRuntimeLike {
+  if (explicitGlobal) {
+    return explicitGlobal;
+  }
+  if (typeof globalThis !== 'undefined') {
+    return globalThis as unknown as GlobalRuntimeLike;
+  }
+  if (typeof window !== 'undefined') {
+    return window as unknown as GlobalRuntimeLike;
+  }
+  if (typeof self !== 'undefined') {
+    return self as unknown as GlobalRuntimeLike;
+  }
+  return {};
+}
+
+/**
+ * Returns true if the given URL protocol belongs to a packaged local app container
+ * (such as `file:` on Tizen `.wgt` / WebOS `.ipk` or `app:`).
+ */
+export function isPackagedAppProtocol(
+  protocol: string | null | undefined,
+): boolean {
+  if (!protocol) {
+    return false;
+  }
+  const normalized = protocol.trim().toLowerCase();
+  return PACKAGED_APP_PROTOCOLS.indexOf(normalized) !== -1;
+}
+
+/**
+ * Detects whether the current runtime is executing from a packaged local bundle
+ * (`file:`, `app:`, `widget:`, etc.) rather than an HTTP/HTTPS origin.
+ */
+export function isPackagedAppRuntime(
+  options: ResolveBasePathOptions = {},
+): boolean {
+  const runtimeGlobal = getSafeRuntimeGlobal(options.runtimeGlobal);
+  const protocol =
+    options.protocol ??
+    (runtimeGlobal.location ? runtimeGlobal.location.protocol : undefined);
+  return isPackagedAppProtocol(protocol);
+}
 
 /**
  * Normalizes a base path into a safe, canonical POSIX path:
  * - Always starts with `/`
- * - Collapses repeated slashes (`//foo///bar/` -> `/foo/bar`)
+ * - Collapses repeated slashes (`/foo//bar/` -> `/foo/bar`)
  * - Strips query strings and hashes
  * - Removes trailing slash except for root `'/'`
- * - Rejects full URLs / protocol-relative prefixes by falling back to `'/'`
+ * - Rejects full URLs and protocol-relative prefixes (`//...`) by falling back to `'/'`
  */
 export function normalizeBasePath(rawPath: string | null | undefined): string {
   if (!rawPath) {
@@ -51,11 +114,11 @@ export function normalizeBasePath(rawPath: string | null | undefined): string {
     return '/';
   }
 
-  // Normalize slashes and filter dot segments
   const rawSegments = withoutQueryOrHash.split('/');
   const safeSegments: string[] = [];
 
-  for (const segment of rawSegments) {
+  for (let i = 0; i < rawSegments.length; i += 1) {
+    const segment = rawSegments[i];
     if (!segment || segment === '.') {
       continue;
     }
@@ -90,7 +153,6 @@ function matchPattern(pathname: string, pattern: BasePathPattern): string | null
     return null;
   }
 
-  // Clone regex without global/sticky state mutations
   const flags = pattern.flags.replace(/[gy]/g, '');
   const anchoredSource = pattern.source.startsWith('^')
     ? pattern.source
@@ -124,24 +186,26 @@ function readMetaBasePath(
   }
 
   const meta = doc.querySelector(`meta[name="${metaTagName}"]`);
-  const content = meta?.getAttribute('content')?.trim();
-  return content ? content : null;
+  const content = meta ? meta.getAttribute('content') : null;
+  const trimmed = content ? content.trim() : '';
+  return trimmed ? trimmed : null;
 }
 
 /**
  * Resolves the active SPA mount base path at runtime so a single immutable build
- * can serve cleanly from `/` or any subpath (e.g. `/previews/pr-142`, `/partner-a/app`).
+ * can serve cleanly from `/`, any subpath (`/previews/pr-142`, `/partner-a/app`),
+ * or a packaged Smart TV bundle (`file://`, `app://`).
  *
  * Resolution precedence:
  * 1. `options.override`
- * 2. `globalThis.__BUILD_ONCE_BASE_PATH__`
+ * 2. `runtimeGlobal.__BUILD_ONCE_BASE_PATH__`
  * 3. `<meta name="app-base-path" content="...">`
- * 4. First matching entry in `options.mountPatterns` against `pathname`
- * 5. `options.defaultBasePath` (defaults to `'/'`)
+ * 4. Packaged app check (`file:`, `app:`, `widget:`, etc. -> returns `'/'`; use `toPublicPath` / `resolveStaticAssetUrl` for `'./'` relative asset loading)
+ * 5. First matching entry in `options.mountPatterns` against `pathname`
+ * 6. `options.defaultBasePath` (defaults to `'/'`)
  */
 export function resolveBasePath(options: ResolveBasePathOptions = {}): string {
-  const runtimeGlobal: GlobalRuntimeLike =
-    options.runtimeGlobal ?? (globalThis as unknown as GlobalRuntimeLike);
+  const runtimeGlobal = getSafeRuntimeGlobal(options.runtimeGlobal);
 
   if (options.override !== undefined) {
     return normalizeBasePath(options.override);
@@ -158,12 +222,22 @@ export function resolveBasePath(options: ResolveBasePathOptions = {}): string {
     return normalizeBasePath(metaBasePath);
   }
 
+  if (isPackagedAppRuntime(options)) {
+    return '/';
+  }
+
   const rawPathname =
-    options.pathname ?? runtimeGlobal.location?.pathname ?? '/';
+    options.pathname ??
+    (runtimeGlobal.location ? runtimeGlobal.location.pathname : undefined) ??
+    '/';
   const pathname = normalizeBasePath(rawPathname);
   const patterns = options.mountPatterns ?? DEFAULT_MOUNT_PATTERNS;
 
-  for (const pattern of patterns) {
+  for (let i = 0; i < patterns.length; i += 1) {
+    const pattern = patterns[i];
+    if (pattern === undefined) {
+      continue;
+    }
     const matched = matchPattern(pathname, pattern);
     if (matched !== null) {
       return matched;
@@ -175,16 +249,23 @@ export function resolveBasePath(options: ResolveBasePathOptions = {}): string {
 
 /**
  * Converts a normalized base path into the trailing-slash string required by
- * Webpack's `__webpack_public_path__` (`'/'` or `'/previews/pr-142/'`).
+ * Webpack's `__webpack_public_path__` (`'/'`, `'/previews/pr-142/'`, or `'./'`
+ * when running inside a packaged Smart TV app container).
  */
-export function toPublicPath(basePath: string): string {
+export function toPublicPath(
+  basePath: string,
+  options: { packagedApp?: boolean } = {},
+): string {
+  if (options.packagedApp) {
+    return './';
+  }
   const normalized = normalizeBasePath(basePath);
   return normalized === '/' ? '/' : `${normalized}/`;
 }
 
 /**
- * Converts a normalized base path into a router basename (`''` for root mount,
- * or `'/previews/pr-142'` for subpath mounts).
+ * Converts a normalized base path into a router basename (`''` for root mount
+ * or packaged app, `'/previews/pr-142'` for HTTP subpath mounts).
  */
 export function toRouterBasename(basePath: string): string {
   const normalized = normalizeBasePath(basePath);
@@ -215,15 +296,18 @@ export function stripBasePath(pathname: string, basePath: string): string {
 }
 
 /**
- * Convenience helper returning basePath, Webpack publicPath, and router basename together.
+ * Convenience helper returning basePath, Webpack publicPath, router basename,
+ * and packaged-app detection together.
  */
 export function getRuntimeBasePathSnapshot(
   options: ResolveBasePathOptions = {},
 ): RuntimeBasePathSnapshot {
+  const isPackagedApp = isPackagedAppRuntime(options);
   const basePath = resolveBasePath(options);
   return {
     basePath,
-    publicPath: toPublicPath(basePath),
-    routerBasename: toRouterBasename(basePath),
+    publicPath: toPublicPath(basePath, { packagedApp: isPackagedApp }),
+    routerBasename: isPackagedApp ? '' : toRouterBasename(basePath),
+    isPackagedApp,
   };
 }

@@ -1,6 +1,10 @@
 export {
   DEFAULT_MOUNT_PATTERNS,
+  PACKAGED_APP_PROTOCOLS,
   getRuntimeBasePathSnapshot,
+  getSafeRuntimeGlobal,
+  isPackagedAppProtocol,
+  isPackagedAppRuntime,
   normalizeBasePath,
   resolveBasePath,
   stripBasePath,

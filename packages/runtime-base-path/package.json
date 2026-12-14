@@ -9,14 +9,20 @@
     ".": {
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
+    },
+    "./legacy": {
+      "types": "./dist-legacy/index.d.ts",
+      "import": "./dist-legacy/index.js"
     }
   },
   "files": [
-    "dist"
+    "dist",
+    "dist-legacy"
   ],
   "scripts": {
     "typecheck": "tsc --noEmit",
-    "build": "tsc",
+    "build": "tsc && tsc -p tsconfig.legacy.json",
+    "build:legacy": "tsc -p tsconfig.legacy.json",
     "test": "node --test src/__tests__/*.test.mjs"
   },
   "keywords": [

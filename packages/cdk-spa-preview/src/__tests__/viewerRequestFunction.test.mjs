@@ -75,3 +75,155 @@ test('CloudFront viewer-request handles root-mounted deep links and custom subpa
   });
   assert.equal(customPartner.uri, '/partners/oem-a/index.html');
 });
+
+test('preview access gating blocks unauthorized /previews/* while keeping root and /releases/* public', () => {
+  const handler = compileHandler({
+    previewAccessControl: {
+      allowedTokens: ['qa-secret-token'],
+      allowedIps: ['198.51.100.42'],
+    },
+  });
+
+  // Unauthorized preview request -> 403
+  const blocked = handler({
+    viewer: { ip: '203.0.113.10' },
+    request: { uri: '/previews/pr-142/items/99' },
+  });
+  assert.equal(blocked.statusCode, 403);
+  assert.equal(blocked.headers['cache-control'].value, 'no-store');
+
+  // Public production root & pinned releases remain unaffected
+  const publicRoot = handler({
+    viewer: { ip: '203.0.113.10' },
+    request: { uri: '/items/99' },
+  });
+  assert.equal(publicRoot.uri, '/index.html');
+
+  const publicRelease = handler({
+    viewer: { ip: '203.0.113.10' },
+    request: { uri: '/releases/v2.4.0/items/99' },
+  });
+  assert.equal(publicRelease.uri, '/releases/v2.4.0/index.html');
+
+  // Header token allowed
+  const byHeader = handler({
+    viewer: { ip: '203.0.113.10' },
+    request: {
+      uri: '/previews/pr-142/items/99',
+      headers: { 'x-preview-token': { value: 'qa-secret-token' } },
+    },
+  });
+  assert.equal(byHeader.uri, '/previews/pr-142/index.html');
+
+  // Cookie token allowed
+  const byCookie = handler({
+    viewer: { ip: '203.0.113.10' },
+    request: {
+      uri: '/previews/pr-142/assets/app.1234.js',
+      cookies: { spa_preview_token: { value: 'qa-secret-token' } },
+    },
+  });
+  assert.equal(byCookie.uri, '/previews/pr-142/assets/app.1234.js');
+
+  // QA lab allowlisted IP allowed without token
+  const byIp = handler({
+    viewer: { ip: '198.51.100.42' },
+    request: { uri: '/previews/pr-142/' },
+  });
+  assert.equal(byIp.uri, '/previews/pr-142/index.html');
+
+  // Smart TV-friendly query bootstrap sets HttpOnly cookie and strips token via 302
+  const byQuery = handler({
+    viewer: { ip: '203.0.113.10' },
+    request: {
+      uri: '/previews/pr-142',
+      querystring: {
+        preview_token: { value: 'qa-secret-token' },
+        tab: { value: 'playback' },
+      },
+    },
+  });
+  assert.equal(byQuery.statusCode, 302);
+  assert.equal(byQuery.headers.location.value, '/previews/pr-142/?tab=playback');
+  assert.equal(byQuery.cookies.spa_preview_token.value, 'qa-secret-token');
+  assert.match(byQuery.cookies.spa_preview_token.attributes, /HttpOnly; Secure/);
+});
+
+test('canary edge routing supports overrides, sticky cookies, deterministic percentage split, and never hijacks previews', () => {
+  const zeroPctHandler = compileHandler({
+    canary: {
+      canaryReleasePath: '/releases/v2.5.0-rc1',
+      rolloutPercentage: 0,
+    },
+  });
+
+  // 0% stays on stable root
+  assert.equal(
+    zeroPctHandler({ viewer: { ip: '203.0.113.5' }, request: { uri: '/items/99' } }).uri,
+    '/index.html',
+  );
+  // Explicit query override forces canary for both HTML deep links and assets
+  assert.equal(
+    zeroPctHandler({
+      viewer: { ip: '203.0.113.5' },
+      request: { uri: '/items/99', querystring: { release: { value: 'canary' } } },
+    }).uri,
+    '/releases/v2.5.0-rc1/index.html',
+  );
+  assert.equal(
+    zeroPctHandler({
+      viewer: { ip: '203.0.113.5' },
+      request: {
+        uri: '/assets/main.1a2b.js',
+        cookies: { spa_release_channel: { value: 'canary' } },
+      },
+    }).uri,
+    '/releases/v2.5.0-rc1/assets/main.1a2b.js',
+  );
+
+  // 100% routes to canary unless overridden back to stable
+  const fullPctHandler = compileHandler({
+    canary: {
+      canaryReleasePath: '/releases/v2.5.0-rc1',
+      rolloutPercentage: 100,
+    },
+  });
+  assert.equal(
+    fullPctHandler({ viewer: { ip: '203.0.113.5' }, request: { uri: '/' } }).uri,
+    '/releases/v2.5.0-rc1/index.html',
+  );
+  assert.equal(
+    fullPctHandler({
+      viewer: { ip: '203.0.113.5' },
+      request: { uri: '/', querystring: { release: { value: 'stable' } } },
+    }).uri,
+    '/index.html',
+  );
+  // Previews are never hijacked by canary config
+  assert.equal(
+    fullPctHandler({
+      viewer: { ip: '203.0.113.5' },
+      request: { uri: '/previews/pr-142/items/99' },
+    }).uri,
+    '/previews/pr-142/index.html',
+  );
+
+  // 50% deterministic split across 200 distinct viewer IPs
+  const halfPctHandler = compileHandler({
+    canary: {
+      canaryReleasePath: '/releases/v2.5.0-rc1',
+      rolloutPercentage: 50,
+    },
+  });
+  let canaryCount = 0;
+  for (let i = 0; i < 200; i += 1) {
+    const ip = `198.51.100.${i}`;
+    const first = halfPctHandler({ viewer: { ip }, request: { uri: '/' } }).uri;
+    const second = halfPctHandler({ viewer: { ip }, request: { uri: '/' } }).uri;
+    assert.equal(first, second); // Deterministic per viewer IP
+    if (first === '/releases/v2.5.0-rc1/index.html') {
+      canaryCount += 1;
+    }
+  }
+  assert.ok(canaryCount > 60 && canaryCount < 140, `Expected ~50% canary split, got ${canaryCount}/200`);
+});
