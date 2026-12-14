@@ -71,6 +71,11 @@ on:
         required: false
         type: boolean
         default: true
+      browser_smoke:
+        description: 'Layer headless Chromium console/DOM smoke verification onto deploy-cli verify'
+        required: false
+        type: boolean
+        default: false
     secrets:
       AWS_DEPLOY_ROLE_ARN:
         description: 'IAM Role ARN assumed via GitHub OIDC for S3/CloudFront deploys'
@@ -178,15 +183,22 @@ jobs:
           BASE_URL="${BASE_URL%/}"
           PREVIEW_URL="${BASE_URL}/${{ inputs.preview_prefix }}/pr-${{ github.event.pull_request.number }}/"
 
+          BROWSER_FLAG=""
+          if [ "${{ inputs.browser_smoke }}" = "true" ]; then
+            BROWSER_FLAG="--browser"
+          fi
+
           if [ -n "$PREVIEW_TOKEN" ]; then
             ${{ inputs.cli_bin }} verify \
               --url "${PREVIEW_URL}" \
               --expected-sha "${GITHUB_SHA}" \
-              --preview-token "${PREVIEW_TOKEN}"
+              --preview-token "${PREVIEW_TOKEN}" \
+              ${BROWSER_FLAG}
           else
             ${{ inputs.cli_bin }} verify \
               --url "${PREVIEW_URL}" \
-              --expected-sha "${GITHUB_SHA}"
+              --expected-sha "${GITHUB_SHA}" \
+              ${BROWSER_FLAG}
           fi
 
       - name: Render and post sticky PR preview comment
@@ -274,6 +286,11 @@ jobs:
       - name: Verify live production entrypoint & manifest via deploy-cli
         if: ${{ inputs.spa_site_url != '' }}
         run: |
+          BROWSER_FLAG=""
+          if [ "${{ inputs.browser_smoke }}" = "true" ]; then
+            BROWSER_FLAG="--browser"
+          fi
           ${{ inputs.cli_bin }} verify \
             --url "${{ inputs.spa_site_url }}" \
-            --expected-sha "${GITHUB_SHA}"
+            --expected-sha "${GITHUB_SHA}" \
+            ${BROWSER_FLAG}

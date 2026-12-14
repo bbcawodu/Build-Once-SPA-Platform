@@ -14,6 +14,7 @@ import {
   stampVersionManifest,
   validatePrTemplateContent,
   validateVersionManifest,
+  verifyBrowserSmoke,
 } from '../index.ts';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -121,4 +122,48 @@ test('quality contract renders sticky PR comment and validates repository PR tem
   const repoCheck = await checkRepoQualityContract(REPO_ROOT);
   assert.equal(repoCheck.ok, true);
   assert.deepEqual(repoCheck.missingSections, []);
+});
+
+test('verifyBrowserSmoke passes on clean rendered SPA and catches console, page, network, and DOM errors', async () => {
+  const pass = await verifyBrowserSmoke({
+    url: 'https://portal.example.com/previews/pr-142/items/99',
+    previewToken: 'qa-secret',
+    expectSelector: '#diagnostics',
+    expectText: 'resolvedBasePath',
+    runner: async (input) => {
+      assert.match(input.targetUrl, /preview_token=qa-secret/);
+      return {
+        engine: 'custom',
+        finalUrl: 'https://portal.example.com/previews/pr-142/items/99',
+        title: 'Build-Once SPA',
+        bodyText: 'Async chunk loaded cleanly. resolvedBasePath: /previews/pr-142',
+        selectorFound: true,
+        consoleErrors: [],
+        pageErrors: [],
+        failedResponses: [],
+      };
+    },
+  });
+
+  assert.equal(pass.ok, true);
+  assert.equal(pass.checks.length, 4);
+
+  const fail = await verifyBrowserSmoke({
+    url: 'https://portal.example.com/previews/pr-142/items/99',
+    expectSelector: '#root-app',
+    expectText: 'Ready',
+    runner: async () => ({
+      engine: 'custom',
+      finalUrl: 'https://portal.example.com/previews/pr-142/items/99',
+      title: 'Broken SPA',
+      bodyText: 'Loading...',
+      selectorFound: false,
+      consoleErrors: ['Failed to load chunk'],
+      pageErrors: ['ReferenceError: globalThis is not defined'],
+      failedResponses: [{ url: 'https://portal.example.com/items/chunk.js', status: 404 }],
+    }),
+  });
+
+  assert.equal(fail.ok, false);
+  assert.equal(fail.checks.filter((c) => !c.ok).length, 4);
 });

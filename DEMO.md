@@ -231,8 +231,8 @@ node packages/deploy-cli/bin/cli.mjs plan \
 }
 ```
 
-#### 4C. Automated Post-Deploy Live Smoke Verification Passes (`verify`)
-Verifies bare-prefix `302` normalization, `version.json` commit SHA match, and deep-link HTML rewrite headers automatically after every deploy (and locally against `npm run dev:edge`):
+#### 4C. Automated Post-Deploy Live Smoke Verification Passes (`verify` + Optional `--browser`)
+Verifies bare-prefix `302` normalization, `version.json` commit SHA match, deep-link HTML rewrite headers, and (when `--browser` is passed) headless Chromium checks asserting **0 console errors, 0 uncaught exceptions, 0 HTTP >=400 responses, and expected rendered DOM output** (using Playwright if installed, or system Chrome/Chromium via CDP with zero npm dependencies):
 
 ```json
 {
@@ -410,8 +410,8 @@ curl -i "http://127.0.0.1:4173/previews/pr-142/?preview_token=wrong-token"      
 curl -i "http://127.0.0.1:4173/assets/does-not-exist.js"                           # 404 plain text (never index.html)
 ```
 
-And run the complete automated verification suite (quality contract, 22 unit tests, 4 live HTTP integration tests, and 2 AWS CDK CloudFormation assertion tests):
+And run the complete automated verification suite (quality contract, publish readiness check, 27 unit tests, 5 live HTTP + headless Chromium integration tests, and 2 AWS CDK CloudFormation assertion tests):
 
 ```bash
-npm run quality:check && npm test && npm run test:cdk
+npm run quality:check && npm run release:check && npm test && npm run test:cdk
 ```

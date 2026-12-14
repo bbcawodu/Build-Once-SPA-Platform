@@ -1,12 +1,19 @@
 #!/usr/bin/env node
-import {
+let cliModule;
+try {
+  cliModule = await import('../dist/index.js');
+} catch {
+  cliModule = await import('../src/index.ts');
+}
+
+const {
   buildDeployPlan,
   checkRepoQualityContract,
   executeDeployPlan,
   renderPrPreviewComment,
   stampVersionManifest,
   verifyLiveDeployment,
-} from '../src/index.ts';
+} = cliModule;
 
 function parseFlags(argv) {
   const flags = {};
@@ -44,7 +51,7 @@ Commands:
   stamp          --dist <dir> --sha <sha> --ref <ref> [--release-id <id>] [--app-name <name>]
   plan           --mode <preview|release> --dist <dir> --bucket <name> [--pr <num>] [--release-id <id>] [--distribution-id <id>] [--site-url <url>]
   deploy         (same flags as plan; executes AWS CLI steps unless --dry-run is set)
-  verify         --url <url> [--expected-sha <sha>] [--deep-link <path>] [--preview-token <token>]
+  verify         --url <url> [--expected-sha <sha>] [--deep-link <path>] [--preview-token <token>] [--browser] [--browser-engine <auto|playwright|chrome>] [--expect-selector <css>] [--expect-text <text>]
   pr-comment     --preview-url <url> --manifest-url <url> --sha <sha> [--retention-days <n>] [--verified]
   check-quality  [--root <repoDir>]`);
     return;
@@ -97,6 +104,23 @@ Commands:
   }
 
   if (command === 'verify') {
+    const browserSmoke = flags.browser
+      ? {
+          engine:
+            typeof flags['browser-engine'] === 'string'
+              ? flags['browser-engine']
+              : 'auto',
+          expectSelector:
+            typeof flags['expect-selector'] === 'string'
+              ? flags['expect-selector']
+              : undefined,
+          expectText:
+            typeof flags['expect-text'] === 'string'
+              ? flags['expect-text']
+              : undefined,
+        }
+      : undefined;
+
     const report = await verifyLiveDeployment({
       url: requireFlag(flags, 'url'),
       expectedSha:
@@ -105,6 +129,7 @@ Commands:
         typeof flags['deep-link'] === 'string' ? flags['deep-link'] : undefined,
       previewToken:
         typeof flags['preview-token'] === 'string' ? flags['preview-token'] : undefined,
+      browserSmoke,
     });
     console.log(JSON.stringify(report, null, 2));
     if (!report.ok) {

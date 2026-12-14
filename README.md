@@ -180,23 +180,27 @@ packages/
 ├── runtime-base-path/    # Zero-dependency TypeScript core (+ legacy ES2017 target & unit tests)
 ├── react-adapter/        # React Context, hook & Router basename helper
 ├── vue-adapter/          # Vue 3 plugin, composable & Router base helper
+├── vite-adapter/         # Vite plugin (experimental.renderBuiltUrl + head bootstrap & unit tests)
 ├── cdk-spa-preview/      # Reusable AWS CDK v2 L3 construct + CloudFront Function & unit tests
-└── deploy-cli/           # CI-agnostic CLI & quality contract (stamp, plan, deploy, verify, pr-comment)
+└── deploy-cli/           # CI-agnostic CLI, headless browser smoke verifier & PR quality contract
 examples/
 ├── react-webpack/        # React + Webpack 5 starter (async bootstrap pattern)
 ├── vue-webpack/          # Vue 3 + Webpack 5 starter (async bootstrap pattern)
 └── cdk-app/              # Deploy-ready AWS CDK v2 stack + CloudFormation synth assertion tests
 tools/
-└── local-edge-server/    # Zero-dependency local CloudFront + S3 simulator & runnable SPA fixtures
+├── local-edge-server/    # Zero-dependency local CloudFront + S3 simulator & runnable SPA fixtures
+└── check-publish-readiness.mjs # Verifies Changesets config & publish metadata across all packages
+.changeset/               # Changesets semver configuration for npm / GitHub Packages publishing
 docs/
 └── demo/assets/          # Verified PNG screenshots captured from the local edge simulator
 DEMO.md                   # Screenshot-first visual walkthrough & demo guide (happy + sad paths)
 tests/
-└── integration/          # Live HTTP integration tests against ephemeral local edge instances
+└── integration/          # Live HTTP + headless Chromium integration tests against local edge server
 .github/
 ├── PULL_REQUEST_TEMPLATE.md
 └── workflows/
-    ├── ci.yml                     # Full monorepo CI (quality, build, typecheck, unit, HTTP, CDK synth)
+    ├── ci.yml                     # Full monorepo CI (quality, release check, build, typecheck, tests, CDK)
+    ├── release.yml                # Changesets versioning + dry-run pack + npm / GitHub Packages release
     └── spa-preview-release.yml    # Reusable workflow_call delegating to @build-once-spa/deploy-cli
 ```
 
@@ -209,13 +213,14 @@ All automated tests and the local CloudFront + S3 edge simulator use **Node's bu
 ### 1. Run Automated Unit & Integration Test Suites
 
 ```bash
-# Run everything (22 unit tests + 4 live HTTP local-instance integration tests)
+# Run everything (27 unit tests + 5 live HTTP & headless Chromium integration tests)
 npm test
 
 # Or run each layer independently
-npm run test:unit          # Runtime, CloudFront Function, deploy-cli, and CDK config unit tests
-npm run test:integration   # Live HTTP requests + deploy-cli verify against ephemeral local edge server
+npm run test:unit          # Runtime, Vite adapter, CloudFront Function, deploy-cli, and CDK config tests
+npm run test:integration   # Live HTTP + headless Chromium smoke checks against local edge simulator
 npm run quality:check      # Validate repository PR template quality contract via deploy-cli
+npm run release:check      # Validate Changesets config and publish metadata across all 6 packages
 ```
 
 ### 2. Spin Up a Local CloudFront + S3 Edge Instance
@@ -364,18 +369,50 @@ node packages/deploy-cli/bin/cli.mjs stamp --dist dist --sha "$GIT_SHA" --ref ma
 node packages/deploy-cli/bin/cli.mjs plan \
   --mode preview --dist dist --bucket my-bucket --pr 142 --site-url https://portal.example.com
 
-# 4. Run live smoke verification against CloudFront OR the local edge simulator
+# 4. Run live HTTP + optional headless Chromium smoke verification against CloudFront OR localhost
 node packages/deploy-cli/bin/cli.mjs verify \
-  --url http://127.0.0.1:4173/previews/pr-142/ --expected-sha 1111aaaa
+  --url http://127.0.0.1:4173/previews/pr-142/ --expected-sha 1111aaaa \
+  --browser --expect-selector "#diagnostics" --expect-text "/previews/pr-142"
 ```
 
 ---
 
-## Next Milestones (Suggested Roadmap to Build On)
+## Vite Integration (`@build-once-spa/vite`)
 
-1. **Add Vite adapter (`@build-once-spa/vite`):** Pair `experimental.renderBuiltUrl` with `resolveBasePath` for Vite-based React/Vue apps.
-2. **Headless Browser Smoke Extension:** Optionally layer Playwright checks on top of `@build-once-spa/deploy-cli verify` to assert zero browser console errors on rendered React/Vue views.
-3. **Publish to npm / GitHub Packages:** Wire Changesets for automated semantic versioning across all five packages.
+For Vite-based React or Vue apps, drop `buildOnceSpaVitePlugin()` into `vite.config.ts`:
+
+```ts
+import { defineConfig } from 'vite';
+import react from '@vitejs/plugin-react';
+import { buildOnceSpaVitePlugin } from '@build-once-spa/vite';
+
+export default defineConfig({
+  plugins: [react(), buildOnceSpaVitePlugin()],
+});
+```
+
+What the plugin configures automatically:
+- Sets `base: './'` and wires `experimental.renderBuiltUrl` so dynamic JS chunks/assets resolve at runtime via `window.__BUILD_ONCE_RESOLVE_ASSET__`, while CSS `url(...)` stays relative to the stylesheet directory.
+- Injects a tiny ES5/ES2017-safe synchronous script at the top of `<head>` (`head-prepend`) that resolves `window.__BUILD_ONCE_BASE_PATH__`, injects `<base href="<resolvedBasePath>/">` for hosted HTTP/HTTPS deep links, and automatically falls back to `./` without `<base href="/">` on packaged Smart TV (`file://`) containers.
+
+---
+
+## Publishing & Release Management (Changesets)
+
+All six packages under `packages/*` are configured with Changesets (`.changeset/config.json`), explicit `files` whitelists, `exports` maps, and public npm / GitHub Packages metadata:
+
+```bash
+# Record a semantic version bump & changelog entry on a feature branch
+npm run changeset
+
+# Validate publish metadata & Changesets integrity locally (also runs in CI)
+npm run release:check
+
+# Bump versions & changelogs locally (or let .github/workflows/release.yml open a Release PR)
+npm run version-packages
+```
+
+Trigger **`.github/workflows/release.yml`** manually via `workflow_dispatch` with `registry: npm | github` and `dry_run: true` to verify every package tarball (`npm pack --dry-run`) before publishing.
 
 ---
 

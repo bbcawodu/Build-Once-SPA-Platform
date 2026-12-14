@@ -23,5 +23,17 @@
     "aws-cdk-lib": "^2.150.0",
     "constructs": "^10.0.0"
   },
+  "publishConfig": {
+    "access": "public"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/bbcawodu/Build-Once-SPA-Platform.git",
+    "directory": "packages/cdk-spa-preview"
+  },
+  "homepage": "https://github.com/bbcawodu/Build-Once-SPA-Platform#readme",
+  "bugs": {
+    "url": "https://github.com/bbcawodu/Build-Once-SPA-Platform/issues"
+  },
   "license": "MIT"
 }

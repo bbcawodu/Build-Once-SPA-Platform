@@ -1,3 +1,5 @@
+import { verifyBrowserSmoke } from './browserSmoke.ts';
+import type { BrowserSmokeOptions } from './browserSmoke.ts';
 import { validateVersionManifest } from './manifest.ts';
 import type { VersionManifest } from './manifest.ts';
 
@@ -12,6 +14,12 @@ export interface VerifyDeploymentOptions {
   previewToken?: string;
   /** Whether to verify bare subpath redirect (`302 -> /`). Auto-enabled for subpath URLs. */
   checkBareRedirect?: boolean;
+  /**
+   * Optional headless browser smoke verification layered on top of HTTP probes
+   * to assert zero browser console errors, zero uncaught exceptions, zero >=400 assets,
+   * and expected rendered DOM output on the deep-linked view.
+   */
+  browserSmoke?: boolean | Omit<BrowserSmokeOptions, 'url'>;
 }
 
 export interface VerificationCheckResult {
@@ -150,6 +158,18 @@ export async function verifyLiveDeployment(
       ? `200 text/html with Cache-Control: ${cacheControl}`
       : `Expected 200 text/html with max-age, got ${deepRes.status} (${contentType}, ${cacheControl})`,
   });
+
+  // 5. Optional headless browser smoke verification (Playwright or system Chrome CDP)
+  if (options.browserSmoke) {
+    const smokeOpts =
+      typeof options.browserSmoke === 'object' ? options.browserSmoke : {};
+    const browserReport = await verifyBrowserSmoke({
+      ...smokeOpts,
+      url: deepUrl,
+      previewToken: smokeOpts.previewToken ?? options.previewToken,
+    });
+    checks.push(...browserReport.checks);
+  }
 
   return {
     ok: checks.every((c) => c.ok),

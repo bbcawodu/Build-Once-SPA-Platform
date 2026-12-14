@@ -30,6 +30,9 @@ jobs:
       - name: Enforce repository quality contract
         run: npm run quality:check
 
+      - name: Validate Changesets & package publish readiness
+        run: npm run release:check
+
       - name: Build all packages and Webpack examples
         run: npm run build
 

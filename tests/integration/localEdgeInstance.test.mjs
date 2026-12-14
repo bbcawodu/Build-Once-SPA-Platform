@@ -2,7 +2,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import { createLocalEdgeServer } from '../../tools/local-edge-server/server.mjs';
-import { verifyLiveDeployment } from '../../packages/deploy-cli/src/verifyDeployment.ts';
+import {
+  findSystemChromeExecutable,
+  verifyLiveDeployment,
+} from '../../packages/deploy-cli/src/index.ts';
 
 async function startEphemeralServer(options = {}) {
   const server = createLocalEdgeServer(options);
@@ -165,6 +168,41 @@ test('deploy-cli verifyLiveDeployment passes against gated local PR preview and 
     const manifestCheck = failReport.checks.find((c) => c.name === 'version-manifest');
     assert.equal(manifestCheck?.ok, false);
     assert.match(manifestCheck?.detail || '', /SHA mismatch/);
+  } finally {
+    await instance.close();
+  }
+});
+
+test('deploy-cli verifyLiveDeployment layers headless browser smoke checks against local edge simulator', async (t) => {
+  if (!findSystemChromeExecutable()) {
+    t.skip('No local Chrome/Chromium executable available in this environment');
+    return;
+  }
+
+  const instance = await startEphemeralServer({
+    previewAccessControl: {
+      allowedTokens: ['browser-smoke-token'],
+    },
+  });
+
+  try {
+    const report = await verifyLiveDeployment({
+      url: `${instance.baseUrl}/previews/pr-142/`,
+      expectedSha: '1111aaaa',
+      previewToken: 'browser-smoke-token',
+      browserSmoke: {
+        engine: 'chrome',
+        expectSelector: '#diagnostics',
+        expectText: '/previews/pr-142',
+        settleMs: 400,
+      },
+    });
+
+    assert.equal(report.ok, true, JSON.stringify(report.checks, null, 2));
+    const consoleCheck = report.checks.find((c) => c.name === 'browser-console-errors');
+    const domCheck = report.checks.find((c) => c.name === 'browser-dom-render');
+    assert.equal(consoleCheck?.ok, true);
+    assert.equal(domCheck?.ok, true);
   } finally {
     await instance.close();
   }

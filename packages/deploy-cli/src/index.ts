@@ -13,6 +13,19 @@ export type {
   DeployPlanOptions,
 } from './deployPlan.ts';
 
+export {
+  findSystemChromeExecutable,
+  verifyBrowserSmoke,
+} from './browserSmoke.ts';
+export type {
+  BrowserSmokeEngine,
+  BrowserSmokeObservation,
+  BrowserSmokeOptions,
+  BrowserSmokeReport,
+  BrowserSmokeRunner,
+  ResolvedBrowserSmokeInput,
+} from './browserSmoke.ts';
+
 export { verifyLiveDeployment } from './verifyDeployment.ts';
 export type {
   VerificationCheckResult,

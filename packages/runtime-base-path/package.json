@@ -35,5 +35,17 @@
     "react",
     "vue"
   ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/bbcawodu/Build-Once-SPA-Platform.git",
+    "directory": "packages/runtime-base-path"
+  },
+  "homepage": "https://github.com/bbcawodu/Build-Once-SPA-Platform#readme",
+  "bugs": {
+    "url": "https://github.com/bbcawodu/Build-Once-SPA-Platform/issues"
+  },
   "license": "MIT"
 }

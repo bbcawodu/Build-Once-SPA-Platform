@@ -1,0 +1,77 @@
+name: Release Packages (Changesets)
+
+on:
+  workflow_dispatch:
+    inputs:
+      registry:
+        description: 'Target package registry'
+        required: true
+        type: choice
+        default: 'npm'
+        options:
+          - npm
+          - github
+      dry_run:
+        description: 'Validate pack tarballs only without publishing'
+        required: false
+        type: boolean
+        default: true
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+  pull-requests: write
+  packages: write
+  id-token: write
+
+jobs:
+  release:
+    name: Version & Publish Workspace Packages
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          registry-url: ${{ inputs.registry == 'github' && 'https://npm.pkg.github.com' || 'https://registry.npmjs.org' }}
+          scope: '@build-once-spa'
+
+      - name: Install workspace dependencies
+        run: npm ci
+
+      - name: Run full verification & publish readiness gate
+        run: |
+          npm run quality:check
+          npm run release:check
+          npm run build
+          npm run typecheck
+          npm test
+          npm run test:cdk
+
+      - name: Dry-run package tarballs (npm pack --dry-run)
+        if: ${{ inputs.dry_run }}
+        run: |
+          for pkg in packages/*; do
+            echo "=== Packing ${pkg} ==="
+            npm pack --dry-run --workspace="./${pkg}"
+          done
+
+      - name: Create Release PR or Publish via Changesets
+        if: ${{ !inputs.dry_run }}
+        uses: changesets/action@v1
+        with:
+          version: npm run version-packages
+          publish: npm run release
+          title: 'chore(release): version packages'
+          commit: 'chore(release): version packages'
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          NODE_AUTH_TOKEN: ${{ inputs.registry == 'github' && secrets.GITHUB_TOKEN || secrets.NPM_TOKEN }}
+          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
