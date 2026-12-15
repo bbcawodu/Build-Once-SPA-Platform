@@ -11,7 +11,7 @@
 [![Packages: 7](https://img.shields.io/badge/Packages-7%20%40build--once--spa%2F*-0ea5e9.svg)](#package-responsibilities--standalone-guides)
 [![Tests: 43 Passing](https://img.shields.io/badge/Tests-41%20Unit%2FE2E%20%2B%202%20CDK-22c55e.svg)](#local-testing--local-instance-verification)
 
-[Visual Walkthrough & Demo (`DEMO.md`)](./DEMO.md) · [Layers & Dev Lifecycle](#platform-layers-dev-lifecycle--standalone-use-cases) · [Architecture](#architecture-overview) · [7 Package Guides](#package-responsibilities--standalone-guides) · [Local Edge Testing](#local-testing--local-instance-verification)
+[Visual Walkthrough & Demo (`DEMO.md`)](./DEMO.md) · [Where to Drop In](#where-to-drop-in-4-independent-entry-points) · [Architecture](#architecture-overview) · [7 Package Guides](#package-responsibilities--standalone-guides) · [Local Edge Testing](#local-testing--local-instance-verification)
 
 </div>
 
@@ -23,7 +23,7 @@ An open-source reference architecture and reusable AWS CDK v2 construct for engi
 <details>
 <summary><b>Table of Contents</b></summary>
 
-- [Platform Layers, Dev Lifecycle & Standalone Use Cases](#platform-layers-dev-lifecycle--standalone-use-cases)
+- [Where to Drop In: 4 Independent Entry Points](#where-to-drop-in-4-independent-entry-points)
 - [Real-World Problems This Platform Solves](#real-world-problems-this-package-solves)
 - [Design Requirements](#design-requirements)
 - [Industry Reference Standards](#industry-reference-standards)
@@ -41,59 +41,73 @@ An open-source reference architecture and reusable AWS CDK v2 construct for engi
 
 ---
 
-## Platform Layers, Dev Lifecycle & Standalone Use Cases
+## Where to Drop In: 4 Independent Entry Points
 
 > [!IMPORTANT]
-> **Adopt one layer or combine all four.** The 7 packages are organized into **4 independent functional layers** across the development lifecycle. Every layer works **standalone** inside a single frontend repository or split across multiple repositories—and within the App Runtime layer, bundler/framework packages are mutually exclusive alternatives.
+> **Start at any single entry point below—you never have to adopt the whole platform at once.** Each entry point solves a distinct domain and works standalone inside a single frontend repository or across separate repositories.
 
-### Where Each Package Grouping Runs in the Dev Lifecycle
+### 1. Drop-In Points Across a Normal Software Lifecycle
 
 ```mermaid
 flowchart LR
-    P1["Phase 1: Library Publish & Consumer Sync (CI / Release)"] --> P2["Phase 2: Local Dev & Compile Once (npm run build)"]
-    P2 --> P3["Phase 3: AWS Infra Provisioning (cdk deploy in app repo or IaC repo)"]
-    P3 --> P4["Phase 4: CI/CD Deploy & Live Verify (Any CI Runner)"]
-    P4 --> P5["Phase 5: User Browser & Smart TV Boot (Runtime)"]
+    subgraph D1["Entry Point A: App Code & Build"]
+        direction TB
+        S1["When: Local dev, npm run build & browser/TV boot"]
+        P1["Use: @build-once-spa/runtime-base-path (Webpack/JS) OR @build-once-spa/vite (Vite)"]
+        P1B["Optional UI: @build-once-spa/react OR @build-once-spa/vue"]
+        S1 --> P1 --> P1B
+    end
 
-    L1["Layer 1: @build-once-spa/npm-publisher"] -.-> P1
-    L2B["Layer 2a (Bundler): runtime-base-path OR vite"] -.-> P2
-    L3["Layer 3: @build-once-spa/cdk-spa-preview"] -.-> P3
-    L4["Layer 4: @build-once-spa/deploy-cli"] -.-> P4
-    L2R["Layer 2b (Runtime): runtime-base-path + optional react OR vue"] -.-> P5
+    subgraph D2["Entry Point B: AWS Hosting Infra"]
+        direction TB
+        S2["When: cdk deploy (in app repo infra/ OR IaC repo)"]
+        P2["Use: @build-once-spa/cdk-spa-preview"]
+        S2 --> P2
+    end
+
+    subgraph D3["Entry Point C: CI Deploy & Smoke Checks"]
+        direction TB
+        S3["When: PR checks, S3 upload & post-deploy verify"]
+        P3["Use: @build-once-spa/deploy-cli (or spa-preview-release.yml)"]
+        S3 --> P3
+    end
+
+    subgraph D4["Entry Point D: npm Library Publishing"]
+        direction TB
+        S4["When: Publishing npm packages or syncing consumer .npmrc"]
+        P4["Use: @build-once-spa/npm-publisher (or npm-publish.yml)"]
+        S4 --> P4
+    end
+
+    D1 -. optional handoff .-> D2
+    D2 -. optional handoff .-> D3
+    D4 -. independent tool .-> D1
 ```
 
-### The 4 Functional Layers & Standalone Use Cases
+### 2. Real-World Domains & Exact Package Mapping
 
-| Functional Layer | Package Grouping | Dev Lifecycle Phase | Standalone Use Cases (No Other Layers Required) |
+Each row below represents a concrete **domain** you can adopt on its own (or combine in a single frontend repo):
+
+| Domain | When to Drop In Here | Exact Packages Used | Example Repo Setup |
 | :--- | :--- | :--- | :--- |
-| **Layer 1: Library Publishing & Registry Sync** | [`@build-once-spa/npm-publisher`](./packages/npm-publisher/README.md) | **Pre-Install & Library Release** *(CI release jobs, monorepo publish scripts)* | Publish any single- or multi-package npm library topologically to npmjs, GitHub Packages, Verdaccio, Artifactory, or AWS CodeArtifact—or render scoped `.npmrc` files for consumer apps. Zero dependency on SPA bundlers, React/Vue, or AWS. |
-| **Layer 2: App Runtime, Bundler & Framework Adapters** | **Bundler (pick 1):** [`runtime-base-path`](./packages/runtime-base-path/README.md) *(Webpack / Plain JS)* **OR** [`vite`](./packages/vite-adapter/README.md) *(Vite 4+)* · **UI (pick 0–1):** [`react`](./packages/react-adapter/README.md) **OR** [`vue`](./packages/vue-adapter/README.md) | **Authoring, Build (`npm run build`) & Browser/TV Boot** *(runs in client app code)* | Make any single SPA bundle run under arbitrary subpaths (`/previews/*`, `/releases/*`, `/partners/*`) and packaged Smart TV `file://` containers—even if hosted on **Nginx, Akamai, Cloudflare Pages, Fastly**, or an existing S3 bucket without CDK. |
-| **Layer 3: AWS Edge & Hosting Infrastructure** | [`@build-once-spa/cdk-spa-preview`](./packages/cdk-spa-preview/README.md) | **Infrastructure Provisioning & Edge Policy Updates** *(on-demand or CI `cdk deploy`)* | Drop directly into an `infra/` folder inside a **single frontend client repo** (or a dedicated IaC repo) and run `cdk deploy` from **any workflow runner** (GitHub Actions, GitLab CI, CodeBuild, Jenkins, local CLI) to provision private S3 + CloudFront OAC + subpath routing + preview gating + canary splitting for *any* static frontend. You can also export only `createViewerRequestFunctionCode()` for Terraform/CloudFormation. |
-| **Layer 4: CI/CD Deployment, Provenance & Verification** | [`@build-once-spa/deploy-cli`](./packages/deploy-cli/README.md) *(+ optional `spa-preview-release.yml`)* | **PR Gate -> Post-Build Stamp -> Deploy -> Live Smoke Test** *(every PR & merge to `main`)* | Run `check-quality`, `stamp` (`version.json`), split-cache S3/CloudFront `plan`/`deploy`, `verify` (live HTTP + headless Chromium), or `pr-comment` against **any existing S3/CloudFront setup** from any CI runner—even if your AWS resources were provisioned with Terraform or manually. |
-
-### Concrete Adoption Topologies
+| **1. Frontend Subpath & Smart TV Runtime** | You already have hosting (Nginx, Akamai, Cloudflare, S3, or packaged Tizen `.wgt` / webOS `.ipk`) and only need one bundle to work on arbitrary subpaths and `file://` TV containers. | **Pick 1 bundler:** `@build-once-spa/runtime-base-path` *(Webpack / Plain JS)* **OR** `@build-once-spa/vite` *(Vite)*<br>**Pick 0–1 framework:** `@build-once-spa/react` **OR** `@build-once-spa/vue` | Existing frontend app repo (`src/` + `webpack.config.js` or `vite.config.ts`). |
+| **2. AWS S3 + CloudFront Hosting Infrastructure** | You want to provision private S3 + CloudFront OAC + subpath SPA routing + preview gating + canary splitting in AWS—for **any** static frontend repo, using **any** CI runner. | `@build-once-spa/cdk-spa-preview` *(full `BuildOnceSpaConstruct` or standalone `createViewerRequestFunctionCode()`)* | Single frontend repo with an `infra/` folder (`cdk deploy` via GitHub Actions / GitLab / CodeBuild), **or** a dedicated IaC repo. |
+| **3. CI/CD SPA Stamping, Deploy & Verification** | You already have an S3 bucket & CloudFront distribution (CDK, Terraform, or manual) and want `version.json` stamping, split-cache uploads, live HTTP/Chromium smoke tests, and PR quality gates. | `@build-once-spa/deploy-cli` *(or `.github/workflows/spa-preview-release.yml`)* | Any SPA repo's CI pipeline (`devDependencies` or GitHub Actions `workflow_call`). |
+| **4. Multi-Package npm Library Publishing** | You publish reusable component/SDK packages to an injectable registry (npmjs, GitHub Packages, Verdaccio, Artifactory, AWS CodeArtifact) or sync consumer `.npmrc`/dependencies. | `@build-once-spa/npm-publisher` *(or `.github/workflows/npm-publish.yml`)* | Any component library or monorepo (completely independent of SPA hosting). |
+| **5. End-to-End Single-Repo AWS SPA** | You want the complete build-once workflow (app runtime + AWS hosting + CI deploy & smoke verification) in one frontend repository. | **Entry A** (`runtime-base-path` OR `vite` + optional `react`/`vue`) + **Entry B** (`cdk-spa-preview` in `infra/`) + **Entry C** (`deploy-cli` in CI) | One frontend repo with `src/`, `infra/`, and `.github/workflows/` (or GitLab/CodeBuild). |
 
 ```mermaid
-flowchart TD
-    subgraph T1["Topology A: Single Frontend Repo (All-in-One)"]
-        A1["src/ (runtime-base-path or vite + optional react/vue)"] --> A2["infra/ (cdk-spa-preview via any CI runner)"]
-        A2 --> A3["CI pipeline (deploy-cli stamp, deploy, verify)"]
-    end
-
-    subgraph T2["Topology B: Standalone AWS Hosting Only"]
-        B1["Any Static Frontend Repo (existing build)"] --> B2["infra/ or IaC repo (cdk-spa-preview -> S3 + CloudFront)"]
-    end
-
-    subgraph T3["Topology C: Runtime Only (Non-AWS CDN or Packaged TV)"]
-        C1["App Repo (runtime-base-path or vite)"] --> C2["Akamai / Nginx / Tizen .wgt / webOS .ipk"]
-    end
-
-    subgraph T4["Topology D: Standalone npm Library Publishing"]
-        D1["Component / SDK Monorepo"] --> D2["npm-publisher -> Any Injected npm Registry"]
-    end
+flowchart LR
+    DOM1["Domain 1: Subpath & Smart TV Runtime (Non-AWS or Packaged TV)"] --> PKG_RT["@build-once-spa/runtime-base-path OR @build-once-spa/vite (+ optional react OR vue)"]
+    DOM2["Domain 2: AWS Edge Hosting (Single App infra/ or IaC Repo)"] --> PKG_CDK["@build-once-spa/cdk-spa-preview"]
+    DOM3["Domain 3: CI Deploy & Live Smoke Verification (Any S3/CloudFront)"] --> PKG_CLI["@build-once-spa/deploy-cli"]
+    DOM4["Domain 4: Multi-Package npm Publishing (Any Registry)"] --> PKG_PUB["@build-once-spa/npm-publisher"]
+    DOM5["Domain 5: Full End-to-End Single-Repo AWS SPA"] --> PKG_RT
+    DOM5 --> PKG_CDK
+    DOM5 --> PKG_CLI
 ```
 
-### Stack Selection Quick Reference
+### 3. Stack Selection Quick Reference
 
 | Your Stack / Goal | Packages to Install | Where It Lives & Runs |
 | :--- | :--- | :--- |
