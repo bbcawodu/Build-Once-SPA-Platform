@@ -17,6 +17,7 @@ export function createSpaCachePolicies(
 ): {
   assetCachePolicy: cloudfront.CachePolicy;
   htmlEntryCachePolicy: cloudfront.CachePolicy;
+  previewNoIndexHeadersPolicy: cloudfront.ResponseHeadersPolicy;
 } {
   const assetCachePolicy = new cloudfront.CachePolicy(
     scope,
@@ -57,5 +58,22 @@ export function createSpaCachePolicies(
     },
   );
 
-  return { assetCachePolicy, htmlEntryCachePolicy };
+  const previewNoIndexHeadersPolicy = new cloudfront.ResponseHeadersPolicy(
+    scope,
+    'PreviewNoIndexHeadersPolicy',
+    {
+      comment: `Enforce RFC-002 v1.1 SEO noindex isolation on ephemeral previews (${appName}-${environment})`,
+      customHeadersBehavior: {
+        customHeaders: [
+          {
+            header: 'X-Robots-Tag',
+            value: 'noindex, nofollow',
+            override: true,
+          },
+        ],
+      },
+    },
+  );
+
+  return { assetCachePolicy, htmlEntryCachePolicy, previewNoIndexHeadersPolicy };
 }

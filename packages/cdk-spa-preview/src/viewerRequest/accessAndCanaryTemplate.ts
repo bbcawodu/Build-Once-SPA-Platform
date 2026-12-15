@@ -51,7 +51,8 @@ function checkPreviewAccess(event, request, uri) {
       statusDescription: 'Found',
       headers: {
         location: { value: redirectUri + cleanQs },
-        'cache-control': { value: 'no-store' }
+        'cache-control': { value: 'no-store' },
+        'x-robots-tag': { value: 'noindex, nofollow' }
       },
       cookies: cookies
     };
@@ -62,7 +63,8 @@ function checkPreviewAccess(event, request, uri) {
     statusDescription: 'Forbidden',
     headers: {
       'content-type': { value: 'text/plain; charset=utf-8' },
-      'cache-control': { value: 'no-store' }
+      'cache-control': { value: 'no-store' },
+      'x-robots-tag': { value: 'noindex, nofollow' }
     },
     body: 'Preview access requires an authorized token or allowlisted IP.'
   };

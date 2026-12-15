@@ -1,7 +1,5 @@
 <div align="center">
 
-[<kbd>&nbsp;Package Walkthroughs&nbsp;</kbd>](#individual-package-walkthroughs) [<kbd>&nbsp;Coverage Matrix&nbsp;</kbd>](#coverage-matrix-happy-paths--sad-paths) [<kbd>&nbsp;Presenter Guide&nbsp;</kbd>](#step-by-step-3-minute-demo-instructions-presenter-guide) [<kbd>&nbsp;FAQ&nbsp;</kbd>](#technical-faq) [<kbd>&nbsp;Live Runbook&nbsp;</kbd>](#optional-live-runbook-interactive-local-execution)
-
 # Visual Walkthrough & Demo Guide
 
 **Part of the [Build-Once SPA Platform](./README.md) — Every happy path, sad path & automated guardrail across all 7 `@build-once-spa/*` packages**
@@ -9,6 +7,8 @@
 [![Platform README](https://img.shields.io/badge/Docs-Platform%20README-0ea5e9.svg)](./README.md)
 [![Packages Covered: 7/7](https://img.shields.io/badge/Packages%20Covered-7%2F7-22c55e.svg)](#individual-package-walkthroughs)
 [![Tests: 43 Passing](https://img.shields.io/badge/Tests-41%20Unit%2FE2E%20%2B%202%20CDK-6366f1.svg)](#optional-live-runbook-interactive-local-execution)
+
+[<kbd>&nbsp;Package Walkthroughs&nbsp;</kbd>](#individual-package-walkthroughs) [<kbd>&nbsp;Coverage Matrix&nbsp;</kbd>](#coverage-matrix-happy-paths--sad-paths) [<kbd>&nbsp;Presenter Guide&nbsp;</kbd>](#step-by-step-3-minute-demo-instructions-presenter-guide) [<kbd>&nbsp;FAQ&nbsp;</kbd>](#technical-faq) [<kbd>&nbsp;Live Runbook&nbsp;</kbd>](#optional-live-runbook-interactive-local-execution)
 
 </div>
 

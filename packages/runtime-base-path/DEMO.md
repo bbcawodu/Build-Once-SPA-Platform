@@ -1,7 +1,5 @@
 <div align="center">
 
-[<kbd>&nbsp;Package README&nbsp;</kbd>](./README.md) [<kbd>&nbsp;Happy Paths&nbsp;</kbd>](#happy-paths) [<kbd>&nbsp;Sad Paths & Guardrails&nbsp;</kbd>](#sad-paths--guardrails) [<kbd>&nbsp;Interactive Runbook&nbsp;</kbd>](#interactive-local-runbook) [<kbd>&nbsp;Full Platform Demo&nbsp;</kbd>](../../DEMO.md)
-
 # `@build-once-spa/runtime-base-path` — Visual Walkthrough & Demo
 
 **Happy paths, sad-path security guardrails, packaged Smart TV (`file://`) fallback & ES2017 legacy target verification**
@@ -9,6 +7,8 @@
 [![Package README](https://img.shields.io/badge/Docs-Package%20README-0ea5e9.svg)](./README.md)
 [![Platform Demo](https://img.shields.io/badge/Platform-Full%20DEMO.md-6366f1.svg)](../../DEMO.md)
 [![Zero Dependencies](https://img.shields.io/badge/Dependencies-0-22c55e.svg)](./README.md#installation)
+
+[<kbd>&nbsp;Package README&nbsp;</kbd>](./README.md) [<kbd>&nbsp;Happy Paths&nbsp;</kbd>](#happy-paths) [<kbd>&nbsp;Sad Paths & Guardrails&nbsp;</kbd>](#sad-paths--guardrails) [<kbd>&nbsp;Interactive Runbook&nbsp;</kbd>](#interactive-local-runbook) [<kbd>&nbsp;Full Platform Demo&nbsp;</kbd>](../../DEMO.md)
 
 </div>
 

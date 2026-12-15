@@ -1,7 +1,5 @@
 <div align="center">
 
-[<kbd>&nbsp;Package README&nbsp;</kbd>](./README.md) [<kbd>&nbsp;Happy Paths&nbsp;</kbd>](#happy-paths) [<kbd>&nbsp;Sad Paths & Guardrails&nbsp;</kbd>](#sad-paths--guardrails) [<kbd>&nbsp;Interactive Runbook&nbsp;</kbd>](#interactive-local-runbook) [<kbd>&nbsp;Full Platform Demo&nbsp;</kbd>](../../DEMO.md)
-
 # `@build-once-spa/cdk-spa-preview` — Visual Walkthrough & Demo
 
 **CloudFront Functions JS 2.0 subpath routing, edge preview gating (`403` vs `302` cookie bootstrap), cache-safe canary rollouts & CDK CloudFormation assertions**
@@ -9,6 +7,8 @@
 [![Package README](https://img.shields.io/badge/Docs-Package%20README-0ea5e9.svg)](./README.md)
 [![Platform Demo](https://img.shields.io/badge/Platform-Full%20DEMO.md-6366f1.svg)](../../DEMO.md)
 [![AWS CDK v2](https://img.shields.io/badge/AWS%20CDK-%5E2.150.0-FF9900.svg?logo=amazonaws&logoColor=white)](https://docs.aws.amazon.com/cdk/v2/guide/home.html)
+
+[<kbd>&nbsp;Package README&nbsp;</kbd>](./README.md) [<kbd>&nbsp;Happy Paths&nbsp;</kbd>](#happy-paths) [<kbd>&nbsp;Sad Paths & Guardrails&nbsp;</kbd>](#sad-paths--guardrails) [<kbd>&nbsp;Interactive Runbook&nbsp;</kbd>](#interactive-local-runbook) [<kbd>&nbsp;Full Platform Demo&nbsp;</kbd>](../../DEMO.md)
 
 </div>
 

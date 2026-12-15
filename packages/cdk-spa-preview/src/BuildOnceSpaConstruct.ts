@@ -82,10 +82,12 @@ export class BuildOnceSpaConstruct extends Construct {
       },
     );
 
-    const { assetCachePolicy, htmlEntryCachePolicy } = createSpaCachePolicies(
-      this,
-      { appName: props.appName, environment: props.environment, canary: props.canary },
-    );
+    const { assetCachePolicy, htmlEntryCachePolicy, previewNoIndexHeadersPolicy } =
+      createSpaCachePolicies(this, {
+        appName: props.appName,
+        environment: props.environment,
+        canary: props.canary,
+      });
     const s3Origin = origins.S3BucketOrigin.withOriginAccessControl(this.bucket);
     const { hostedZone, certificate } = resolveCustomDomain(this, props.domain);
 
@@ -99,6 +101,21 @@ export class BuildOnceSpaConstruct extends Construct {
       viewerProtocolPolicy: cloudfront.ViewerProtocolPolicy.REDIRECT_TO_HTTPS,
       allowedMethods: cloudfront.AllowedMethods.ALLOW_GET_HEAD_OPTIONS,
       cachePolicy: htmlEntryCachePolicy,
+      compress: true,
+      functionAssociations: [viewerRequestAssociation],
+    };
+
+    const previewHtmlBehavior: cloudfront.BehaviorOptions = {
+      ...htmlBehavior,
+      responseHeadersPolicy: previewNoIndexHeadersPolicy,
+    };
+
+    const previewAssetBehavior: cloudfront.BehaviorOptions = {
+      origin: s3Origin,
+      viewerProtocolPolicy: cloudfront.ViewerProtocolPolicy.REDIRECT_TO_HTTPS,
+      allowedMethods: cloudfront.AllowedMethods.ALLOW_GET_HEAD_OPTIONS,
+      cachePolicy: assetCachePolicy,
+      responseHeadersPolicy: previewNoIndexHeadersPolicy,
       compress: true,
       functionAssociations: [viewerRequestAssociation],
     };
@@ -123,6 +140,9 @@ export class BuildOnceSpaConstruct extends Construct {
         '*/index.html': htmlBehavior,
         'version.json': htmlBehavior,
         '*/version.json': htmlBehavior,
+        [`${previewPrefix}/*/index.html`]: previewHtmlBehavior,
+        [`${previewPrefix}/*/version.json`]: previewHtmlBehavior,
+        [`${previewPrefix}/*`]: previewAssetBehavior,
         ...(props.additionalBehaviors ?? {}),
       },
     });

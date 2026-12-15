@@ -1,7 +1,5 @@
 <div align="center">
 
-[<kbd>&nbsp;Package Walkthrough (`DEMO.md`)&nbsp;</kbd>](./DEMO.md) [<kbd>&nbsp;CLI Usage&nbsp;</kbd>](#standalone-cli-usage-build-once-spa) [<kbd>&nbsp;Programmatic API&nbsp;</kbd>](#programmatic-typescript--esm-api) [<kbd>&nbsp;Reusable Workflow&nbsp;</kbd>](#reusable-github-actions-workflow-spa-preview-releaseyml) [<kbd>&nbsp;Platform Root&nbsp;</kbd>](../../README.md)
-
 # `@build-once-spa/deploy-cli`
 
 **Part of the [Build-Once SPA Platform](../../README.md) — CI-agnostic `build-once-spa` CLI for manifest stamping, split-cache S3/CloudFront plans, live HTTP/Chromium smoke verification & PR quality gates**
@@ -10,6 +8,8 @@
 [![Node >= 22.18](https://img.shields.io/badge/Node-%3E%3D22.18-339933.svg?logo=node.js&logoColor=white)](https://nodejs.org/)
 [![Zero Dependencies](https://img.shields.io/badge/Dependencies-0-22c55e.svg)](#installation)
 [![TypeScript Strict](https://img.shields.io/badge/TypeScript-Strict-3178C6.svg?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
+
+[<kbd>&nbsp;Package Walkthrough (`DEMO.md`)&nbsp;</kbd>](./DEMO.md) [<kbd>&nbsp;CLI Usage&nbsp;</kbd>](#standalone-cli-usage-build-once-spa) [<kbd>&nbsp;Programmatic API&nbsp;</kbd>](#programmatic-typescript--esm-api) [<kbd>&nbsp;Reusable Workflow&nbsp;</kbd>](#reusable-github-actions-workflow-spa-preview-releaseyml) [<kbd>&nbsp;Platform Root&nbsp;</kbd>](../../README.md)
 
 </div>
 

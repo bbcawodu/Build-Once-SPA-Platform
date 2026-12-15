@@ -73,6 +73,21 @@ test('SpaPlatformStack synthesizes versioned private S3 bucket, 14-day preview l
     }),
   });
 
+  // RFC-002 v1.1: Preview SEO isolation via X-Robots-Tag: noindex, nofollow
+  template.hasResourceProperties('AWS::CloudFront::ResponseHeadersPolicy', {
+    ResponseHeadersPolicyConfig: Match.objectLike({
+      CustomHeadersConfig: {
+        Items: Match.arrayWith([
+          Match.objectLike({
+            Header: 'X-Robots-Tag',
+            Value: 'noindex, nofollow',
+            Override: true,
+          }),
+        ]),
+      },
+    }),
+  });
+
   // Required stack outputs
   const outputs = template.findOutputs('*');
   const outputKeys = Object.keys(outputs);

@@ -1,7 +1,5 @@
 <div align="center">
 
-[<kbd>&nbsp;Package Walkthrough (`DEMO.md`)&nbsp;</kbd>](./DEMO.md) [<kbd>&nbsp;Resolution Precedence&nbsp;</kbd>](#resolution-precedence) [<kbd>&nbsp;Usage Guide&nbsp;</kbd>](#standalone-usage-guide) [<kbd>&nbsp;API Reference&nbsp;</kbd>](#api-reference) [<kbd>&nbsp;Platform Root&nbsp;</kbd>](../../README.md)
-
 # `@build-once-spa/runtime-base-path`
 
 **Part of the [Build-Once SPA Platform](../../README.md) — Zero-dependency runtime base-path resolver, Webpack publicPath initializer & Smart TV `file://` fallback**
@@ -10,6 +8,8 @@
 [![Zero Dependencies](https://img.shields.io/badge/Dependencies-0-22c55e.svg)](#installation)
 [![Targets: ES2022 + ES2017 Legacy](https://img.shields.io/badge/Targets-ES2022%20%2B%20ES2017%20Legacy-0ea5e9.svg)](#installation)
 [![TypeScript Strict](https://img.shields.io/badge/TypeScript-Strict-3178C6.svg?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
+
+[<kbd>&nbsp;Package Walkthrough (`DEMO.md`)&nbsp;</kbd>](./DEMO.md) [<kbd>&nbsp;Resolution Precedence&nbsp;</kbd>](#resolution-precedence) [<kbd>&nbsp;Usage Guide&nbsp;</kbd>](#standalone-usage-guide) [<kbd>&nbsp;API Reference&nbsp;</kbd>](#api-reference) [<kbd>&nbsp;Platform Root&nbsp;</kbd>](../../README.md)
 
 </div>
 

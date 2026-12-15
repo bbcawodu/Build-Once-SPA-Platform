@@ -83,11 +83,22 @@ export function createLocalEdgeServer(options: LocalEdgeServerOptions = {}): htt
 
       const content = await fs.readFile(filePath);
       const ext = path.extname(filePath).toLowerCase();
-      res.writeHead(200, {
+      const previewPrefix = (options.previewPrefix ?? 'previews').replace(/^\/+|\/+$/g, '');
+
+      const isPreviewRequest =
+        url.pathname === `/${previewPrefix}` ||
+        url.pathname.startsWith(`/${previewPrefix}/`);
+      const responseHeaders: Record<string, string> = {
         'content-type': CONTENT_TYPES[ext] || 'application/octet-stream',
         'cache-control': resolveCacheControl(rewrittenUri),
         'x-simulated-origin-uri': rewrittenUri,
-      });
+      };
+
+      if (isPreviewRequest) {
+        responseHeaders['x-robots-tag'] = 'noindex, nofollow';
+      }
+
+      res.writeHead(200, responseHeaders);
       res.end(content);
     } catch (err: unknown) {
       if (err && typeof err === 'object' && 'code' in err && err.code === 'ENOENT') {

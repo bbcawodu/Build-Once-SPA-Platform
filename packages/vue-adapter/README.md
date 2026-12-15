@@ -1,7 +1,5 @@
 <div align="center">
 
-[<kbd>&nbsp;Package Walkthrough (`DEMO.md`)&nbsp;</kbd>](./DEMO.md) [<kbd>&nbsp;Usage Guide&nbsp;</kbd>](#standalone-usage-guide) [<kbd>&nbsp;API Reference&nbsp;</kbd>](#api-reference) [<kbd>&nbsp;Runnable Starter&nbsp;</kbd>](../../examples/vue-webpack) [<kbd>&nbsp;Platform Root&nbsp;</kbd>](../../README.md)
-
 # `@build-once-spa/vue`
 
 **Part of the [Build-Once SPA Platform](../../README.md) — Vue 3 plugin, `useRuntimeBasePath()` composable, `$assetUrl`/`$basePath` helpers & Vue Router base**
@@ -9,6 +7,8 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](../../LICENSE)
 [![Peer: Vue >= 3.3](https://img.shields.io/badge/Vue-%3E%3D3.3.0-4FC08D.svg?logo=vue.js&logoColor=white)](https://vuejs.org/)
 [![TypeScript Strict](https://img.shields.io/badge/TypeScript-Strict-3178C6.svg?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
+
+[<kbd>&nbsp;Package Walkthrough (`DEMO.md`)&nbsp;</kbd>](./DEMO.md) [<kbd>&nbsp;Usage Guide&nbsp;</kbd>](#standalone-usage-guide) [<kbd>&nbsp;API Reference&nbsp;</kbd>](#api-reference) [<kbd>&nbsp;Runnable Starter&nbsp;</kbd>](../../examples/vue-webpack) [<kbd>&nbsp;Platform Root&nbsp;</kbd>](../../README.md)
 
 </div>
 

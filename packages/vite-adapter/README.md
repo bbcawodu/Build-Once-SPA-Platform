@@ -1,7 +1,5 @@
 <div align="center">
 
-[<kbd>&nbsp;Package Walkthrough (`DEMO.md`)&nbsp;</kbd>](./DEMO.md) [<kbd>&nbsp;How It Works&nbsp;</kbd>](#how-it-works) [<kbd>&nbsp;Usage Guide&nbsp;</kbd>](#standalone-usage-guide) [<kbd>&nbsp;API Reference&nbsp;</kbd>](#api-reference) [<kbd>&nbsp;Platform Root&nbsp;</kbd>](../../README.md)
-
 # `@build-once-spa/vite`
 
 **Part of the [Build-Once SPA Platform](../../README.md) — Drop-in Vite plugin (`experimental.renderBuiltUrl` + synchronous `<head>` runtime bootstrap)**
@@ -9,6 +7,8 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](../../LICENSE)
 [![Peer: Vite >= 4](https://img.shields.io/badge/Vite-%3E%3D4.0.0-646CFF.svg?logo=vite&logoColor=white)](https://vite.dev/)
 [![TypeScript Strict](https://img.shields.io/badge/TypeScript-Strict-3178C6.svg?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
+
+[<kbd>&nbsp;Package Walkthrough (`DEMO.md`)&nbsp;</kbd>](./DEMO.md) [<kbd>&nbsp;How It Works&nbsp;</kbd>](#how-it-works) [<kbd>&nbsp;Usage Guide&nbsp;</kbd>](#standalone-usage-guide) [<kbd>&nbsp;API Reference&nbsp;</kbd>](#api-reference) [<kbd>&nbsp;Platform Root&nbsp;</kbd>](../../README.md)
 
 </div>
 
