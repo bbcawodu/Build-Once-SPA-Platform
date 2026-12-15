@@ -9,7 +9,8 @@
 [![Node >= 22.18](https://img.shields.io/badge/Node-%3E%3D22.18-339933.svg?logo=node.js&logoColor=white)](https://nodejs.org/)
 [![TypeScript Strict](https://img.shields.io/badge/TypeScript-Strict-3178C6.svg?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
 [![Packages: 7](https://img.shields.io/badge/Packages-7%20%40build--once--spa%2F*-0ea5e9.svg)](#2-packages--drop-in-guide)
-[![Tests: 43 Passing](https://img.shields.io/badge/Tests-41%20Unit%2FE2E%20%2B%202%20CDK-22c55e.svg)](#4-quick-start--local-verification)
+[![Tests: 111 Passing](https://img.shields.io/badge/Tests-109%20Unit%2FInt%20%2B%202%20CDK-22c55e.svg)](#4-quick-start--local-verification)
+[![Coverage Gate](https://img.shields.io/badge/Coverage-96.9%25%20L%20%7C%2088.6%25%20B%20%7C%2092.3%25%20F-10b981.svg)](#4-quick-start--local-verification)
 
 [Visual Walkthrough & Demo (`DEMO.md`)](./DEMO.md) · [Problems & Solutions](#1-problems-solved--design-requirements) · [Packages](#2-packages--drop-in-guide) · [Architecture](#3-architecture-overview) · [Quick Start](#4-quick-start--local-verification)
 
@@ -186,12 +187,16 @@ examples/
 └── cdk-app/              # Deploy-ready AWS CDK v2 stack + aws-cdk-lib/assertions template tests
 tools/
 ├── local-edge-server/    # Zero-dependency local CloudFront JS 2.0 + S3 simulator & SPA fixtures
-├── lint-rfc001.ts        # Strict TypeScript AST architectural linter
+├── lint-rfc001.ts        # Strict TypeScript AST linter (RFC-001 §4/§7/§7.5/§8)
+├── check-coverage-gate.ts # Scoped coverage safety-floor gate (lines/branches/functions)
 └── check-publish-readiness.ts
 docs/demo/assets/         # Verified PNG screenshots captured from the local edge simulator
 DEMO.md                   # Complete screenshot-first walkthrough covering all 7 packages
 tests/integration/        # Live HTTP + headless Chromium integration tests
-.github/workflows/        # ci.yml, release.yml, spa-preview-release.yml, npm-publish.yml
+.github/
+├── workflows/            # ci.yml, pr-merge-gate.yml, release.yml, spa-preview-release.yml, npm-publish.yml
+├── rulesets/             # main-branch-protection.json (PR & main merge-gate ruleset)
+└── CODEOWNERS            # Required reviewer ownership for main branch protection
 ```
 
 ---

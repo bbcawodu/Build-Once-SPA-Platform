@@ -1,6 +1,12 @@
 import { validateVersionManifest } from '../manifest.ts';
 import type { VersionManifest } from '../manifest.ts';
 import type { VerificationCheckResult } from '../verifyDeployment.ts';
+import type {
+  BareSubpathRedirectInput,
+  DeepLinkRewriteProbeInput,
+  PreviewTokenBootstrapInput,
+  VersionManifestProbeInput,
+} from './probeTypes.ts';
 
 export async function checkPreviewTokenBootstrap({
   origin,
@@ -9,19 +15,11 @@ export async function checkPreviewTokenBootstrap({
   isSubpathMount,
   previewToken,
   requestHeaders,
-}: {
-  origin: string;
-  normalizedPath: string;
-  targetUrl: string;
-  isSubpathMount: boolean;
-  previewToken: string;
-  requestHeaders: Record<string, string>;
-}): Promise<VerificationCheckResult> {
-  const bareUrl = isSubpathMount
-    ? `${origin}${normalizedPath.slice(0, -1)}`
-    : targetUrl;
+}: PreviewTokenBootstrapInput): Promise<VerificationCheckResult> {
+  const bareUrl = isSubpathMount ? `${origin}${normalizedPath.slice(0, -1)}` : targetUrl;
   const bootstrapUrl = `${bareUrl}?preview_token=${encodeURIComponent(previewToken)}`;
   const res = await fetch(bootstrapUrl, { redirect: 'manual' });
+
   const setCookie = res.headers.get('set-cookie') ?? '';
   const location = res.headers.get('location') ?? '';
   const cookiePair = setCookie.split(';', 1)[0] ?? '';
@@ -32,9 +30,7 @@ export async function checkPreviewTokenBootstrap({
     cookiePair.includes('=') &&
     !location.includes(previewToken);
 
-  if (cookiePair) {
-    requestHeaders.cookie = cookiePair;
-  }
+  if (cookiePair) requestHeaders.cookie = cookiePair;
 
   return {
     name: 'preview-token-bootstrap',
@@ -49,16 +45,9 @@ export async function checkBareSubpathRedirect({
   origin,
   normalizedPath,
   requestHeaders,
-}: {
-  origin: string;
-  normalizedPath: string;
-  requestHeaders: Record<string, string>;
-}): Promise<VerificationCheckResult> {
+}: BareSubpathRedirectInput): Promise<VerificationCheckResult> {
   const bareUrl = `${origin}${normalizedPath.slice(0, -1)}`;
-  const res = await fetch(bareUrl, {
-    redirect: 'manual',
-    headers: requestHeaders,
-  });
+  const res = await fetch(bareUrl, { redirect: 'manual', headers: requestHeaders });
 
   const location = res.headers.get('location') ?? '';
   const ok = res.status === 302 && location === normalizedPath;
@@ -76,11 +65,7 @@ export async function checkVersionManifest({
   targetUrl,
   expectedSha,
   requestHeaders,
-}: {
-  targetUrl: string;
-  expectedSha?: string;
-  requestHeaders: Record<string, string>;
-}): Promise<{ check: VerificationCheckResult; manifest?: VersionManifest }> {
+}: VersionManifestProbeInput): Promise<{ check: VerificationCheckResult; manifest?: VersionManifest }> {
   const manifestUrl = `${targetUrl}version.json`;
   const manifestRes = await fetch(manifestUrl, { headers: requestHeaders });
   if (manifestRes.status !== 200) {
@@ -94,12 +79,9 @@ export async function checkVersionManifest({
   }
 
   try {
-    const json = (await manifestRes.json()) as unknown;
-    const manifest = validateVersionManifest(json);
+    const manifest = validateVersionManifest((await manifestRes.json()) as unknown);
     const shaMatches = expectedSha
-      ? manifest.commitSha
-          .toLowerCase()
-          .startsWith(expectedSha.trim().toLowerCase())
+      ? manifest.commitSha.toLowerCase().startsWith(expectedSha.trim().toLowerCase())
       : true;
 
     return {
@@ -126,13 +108,11 @@ export async function checkVersionManifest({
 export async function checkDeepLinkHtmlRewrite({
   deepUrl,
   requestHeaders,
-}: {
-  deepUrl: string;
-  requestHeaders: Record<string, string>;
-}): Promise<VerificationCheckResult> {
+}: DeepLinkRewriteProbeInput): Promise<VerificationCheckResult> {
   const deepRes = await fetch(deepUrl, { headers: requestHeaders });
   const contentType = deepRes.headers.get('content-type') ?? '';
   const cacheControl = deepRes.headers.get('cache-control') ?? '';
+
   const deepOk =
     deepRes.status === 200 &&
     contentType.toLowerCase().includes('text/html') &&
