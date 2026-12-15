@@ -11,7 +11,7 @@
 [![Packages: 7](https://img.shields.io/badge/Packages-7%20%40build--once--spa%2F*-0ea5e9.svg)](#package-responsibilities--standalone-guides)
 [![Tests: 43 Passing](https://img.shields.io/badge/Tests-41%20Unit%2FE2E%20%2B%202%20CDK-22c55e.svg)](#local-testing--local-instance-verification)
 
-[Visual Walkthrough & Demo (`DEMO.md`)](./DEMO.md) · [Which Packages Do I Need?](#which-packages-do-i-need-pick-only-your-stack) · [Architecture](#architecture-overview) · [7 Package Guides](#package-responsibilities--standalone-guides) · [Local Edge Testing](#local-testing--local-instance-verification)
+[Visual Walkthrough & Demo (`DEMO.md`)](./DEMO.md) · [Layers & Dev Lifecycle](#platform-layers-dev-lifecycle--standalone-use-cases) · [Architecture](#architecture-overview) · [7 Package Guides](#package-responsibilities--standalone-guides) · [Local Edge Testing](#local-testing--local-instance-verification)
 
 </div>
 
@@ -23,7 +23,7 @@ An open-source reference architecture and reusable AWS CDK v2 construct for engi
 <details>
 <summary><b>Table of Contents</b></summary>
 
-- [Which Packages Do I Need? (Pick Only Your Stack)](#which-packages-do-i-need-pick-only-your-stack)
+- [Platform Layers, Dev Lifecycle & Standalone Use Cases](#platform-layers-dev-lifecycle--standalone-use-cases)
 - [Real-World Problems This Platform Solves](#real-world-problems-this-package-solves)
 - [Design Requirements](#design-requirements)
 - [Industry Reference Standards](#industry-reference-standards)
@@ -41,22 +41,71 @@ An open-source reference architecture and reusable AWS CDK v2 construct for engi
 
 ---
 
-## Which Packages Do I Need? (Pick Only Your Stack)
+## Platform Layers, Dev Lifecycle & Standalone Use Cases
 
 > [!IMPORTANT]
-> **You do not need all 7 packages.** Several packages solve the same layer for different ecosystems (Webpack vs. Vite, React vs. Vue vs. plain JS) and are **mutually exclusive alternatives**, while infrastructure, CI deployment, and npm publishing are **independent opt-in layers**.
+> **Adopt one layer or combine all four.** The 7 packages are organized into **4 independent functional layers** across the development lifecycle. Every layer works **standalone** inside a single frontend repository or split across multiple repositories—and within the App Runtime layer, bundler/framework packages are mutually exclusive alternatives.
 
-| Your Stack / Goal | Packages to Install | Why / Scope |
+### Where Each Package Grouping Runs in the Dev Lifecycle
+
+```mermaid
+flowchart LR
+    P1["Phase 1: Library Publish & Consumer Sync (CI / Release)"] --> P2["Phase 2: Local Dev & Compile Once (npm run build)"]
+    P2 --> P3["Phase 3: AWS Infra Provisioning (cdk deploy in app repo or IaC repo)"]
+    P3 --> P4["Phase 4: CI/CD Deploy & Live Verify (Any CI Runner)"]
+    P4 --> P5["Phase 5: User Browser & Smart TV Boot (Runtime)"]
+
+    L1["Layer 1: @build-once-spa/npm-publisher"] -.-> P1
+    L2B["Layer 2a (Bundler): runtime-base-path OR vite"] -.-> P2
+    L3["Layer 3: @build-once-spa/cdk-spa-preview"] -.-> P3
+    L4["Layer 4: @build-once-spa/deploy-cli"] -.-> P4
+    L2R["Layer 2b (Runtime): runtime-base-path + optional react OR vue"] -.-> P5
+```
+
+### The 4 Functional Layers & Standalone Use Cases
+
+| Functional Layer | Package Grouping | Dev Lifecycle Phase | Standalone Use Cases (No Other Layers Required) |
+| :--- | :--- | :--- | :--- |
+| **Layer 1: Library Publishing & Registry Sync** | [`@build-once-spa/npm-publisher`](./packages/npm-publisher/README.md) | **Pre-Install & Library Release** *(CI release jobs, monorepo publish scripts)* | Publish any single- or multi-package npm library topologically to npmjs, GitHub Packages, Verdaccio, Artifactory, or AWS CodeArtifact—or render scoped `.npmrc` files for consumer apps. Zero dependency on SPA bundlers, React/Vue, or AWS. |
+| **Layer 2: App Runtime, Bundler & Framework Adapters** | **Bundler (pick 1):** [`runtime-base-path`](./packages/runtime-base-path/README.md) *(Webpack / Plain JS)* **OR** [`vite`](./packages/vite-adapter/README.md) *(Vite 4+)* · **UI (pick 0–1):** [`react`](./packages/react-adapter/README.md) **OR** [`vue`](./packages/vue-adapter/README.md) | **Authoring, Build (`npm run build`) & Browser/TV Boot** *(runs in client app code)* | Make any single SPA bundle run under arbitrary subpaths (`/previews/*`, `/releases/*`, `/partners/*`) and packaged Smart TV `file://` containers—even if hosted on **Nginx, Akamai, Cloudflare Pages, Fastly**, or an existing S3 bucket without CDK. |
+| **Layer 3: AWS Edge & Hosting Infrastructure** | [`@build-once-spa/cdk-spa-preview`](./packages/cdk-spa-preview/README.md) | **Infrastructure Provisioning & Edge Policy Updates** *(on-demand or CI `cdk deploy`)* | Drop directly into an `infra/` folder inside a **single frontend client repo** (or a dedicated IaC repo) and run `cdk deploy` from **any workflow runner** (GitHub Actions, GitLab CI, CodeBuild, Jenkins, local CLI) to provision private S3 + CloudFront OAC + subpath routing + preview gating + canary splitting for *any* static frontend. You can also export only `createViewerRequestFunctionCode()` for Terraform/CloudFormation. |
+| **Layer 4: CI/CD Deployment, Provenance & Verification** | [`@build-once-spa/deploy-cli`](./packages/deploy-cli/README.md) *(+ optional `spa-preview-release.yml`)* | **PR Gate -> Post-Build Stamp -> Deploy -> Live Smoke Test** *(every PR & merge to `main`)* | Run `check-quality`, `stamp` (`version.json`), split-cache S3/CloudFront `plan`/`deploy`, `verify` (live HTTP + headless Chromium), or `pr-comment` against **any existing S3/CloudFront setup** from any CI runner—even if your AWS resources were provisioned with Terraform or manually. |
+
+### Concrete Adoption Topologies
+
+```mermaid
+flowchart TD
+    subgraph T1["Topology A: Single Frontend Repo (All-in-One)"]
+        A1["src/ (runtime-base-path or vite + optional react/vue)"] --> A2["infra/ (cdk-spa-preview via any CI runner)"]
+        A2 --> A3["CI pipeline (deploy-cli stamp, deploy, verify)"]
+    end
+
+    subgraph T2["Topology B: Standalone AWS Hosting Only"]
+        B1["Any Static Frontend Repo (existing build)"] --> B2["infra/ or IaC repo (cdk-spa-preview -> S3 + CloudFront)"]
+    end
+
+    subgraph T3["Topology C: Runtime Only (Non-AWS CDN or Packaged TV)"]
+        C1["App Repo (runtime-base-path or vite)"] --> C2["Akamai / Nginx / Tizen .wgt / webOS .ipk"]
+    end
+
+    subgraph T4["Topology D: Standalone npm Library Publishing"]
+        D1["Component / SDK Monorepo"] --> D2["npm-publisher -> Any Injected npm Registry"]
+    end
+```
+
+### Stack Selection Quick Reference
+
+| Your Stack / Goal | Packages to Install | Where It Lives & Runs |
 | :--- | :--- | :--- |
-| **React + Webpack 5 SPA** | [`@build-once-spa/runtime-base-path`](./packages/runtime-base-path/README.md) + [`@build-once-spa/react`](./packages/react-adapter/README.md) | Webpack runtime `publicPath` + React Context, `<StaticImg>` & React Router `basename`. |
-| **React + Vite 4+ SPA** | [`@build-once-spa/vite`](./packages/vite-adapter/README.md) + [`@build-once-spa/react`](./packages/react-adapter/README.md) | Vite plugin handles chunks & `<head>` bootstrap *(pulls `runtime-base-path` automatically)*. |
-| **Vue 3 + Webpack 5 SPA** | [`@build-once-spa/runtime-base-path`](./packages/runtime-base-path/README.md) + [`@build-once-spa/vue`](./packages/vue-adapter/README.md) | Webpack runtime `publicPath` + Vue 3 plugin, `$assetUrl` & Vue Router base. |
-| **Vue 3 + Vite 4+ SPA** | [`@build-once-spa/vite`](./packages/vite-adapter/README.md) + [`@build-once-spa/vue`](./packages/vue-adapter/README.md) | Vite plugin handles chunks & `<head>` bootstrap *(pulls `runtime-base-path` automatically)*. |
-| **Plain JS / Web Components / Svelte / Lit (Webpack or No Bundler)** | [`@build-once-spa/runtime-base-path`](./packages/runtime-base-path/README.md) only | Zero-framework core (`./legacy` subpath adds ES2017 support for Chromium 53–70 Smart TVs). |
-| **Plain JS / Web Components (Vite)** | [`@build-once-spa/vite`](./packages/vite-adapter/README.md) | Vite plugin alone handles subpath chunks & `<base href>` *(add `runtime-base-path` only if calling helpers directly)*. |
-| **AWS S3 + CloudFront Hosting (CDK v2)** | [`@build-once-spa/cdk-spa-preview`](./packages/cdk-spa-preview/README.md) | Infrastructure-only CDK construct (lives in your AWS IaC repo, not in frontend bundles). |
-| **CI/CD SPA Stamping, Deploy & Live Verify** | [`@build-once-spa/deploy-cli`](./packages/deploy-cli/README.md) | Dev/CI tool only—or consume via `.github/workflows/spa-preview-release.yml`. |
-| **Multi-Package npm Publishing & Consumer Sync** | [`@build-once-spa/npm-publisher`](./packages/npm-publisher/README.md) | Completely standalone—works for any multi-package npm library without SPA hosting or bundlers. |
+| **React + Webpack 5 SPA** | [`@build-once-spa/runtime-base-path`](./packages/runtime-base-path/README.md) + [`@build-once-spa/react`](./packages/react-adapter/README.md) | App `dependencies` -> runs at bundle & browser/TV boot. |
+| **React + Vite 4+ SPA** | [`@build-once-spa/vite`](./packages/vite-adapter/README.md) + [`@build-once-spa/react`](./packages/react-adapter/README.md) | `vite` in `devDependencies` (`vite.config.ts`) + `react` in `dependencies` *(pulls `runtime-base-path` automatically)*. |
+| **Vue 3 + Webpack 5 SPA** | [`@build-once-spa/runtime-base-path`](./packages/runtime-base-path/README.md) + [`@build-once-spa/vue`](./packages/vue-adapter/README.md) | App `dependencies` -> runs at bundle & browser/TV boot. |
+| **Vue 3 + Vite 4+ SPA** | [`@build-once-spa/vite`](./packages/vite-adapter/README.md) + [`@build-once-spa/vue`](./packages/vue-adapter/README.md) | `vite` in `devDependencies` (`vite.config.ts`) + `vue` in `dependencies` *(pulls `runtime-base-path` automatically)*. |
+| **Plain JS / Web Components / Svelte / Lit (Webpack or No Bundler)** | [`@build-once-spa/runtime-base-path`](./packages/runtime-base-path/README.md) only | App `dependencies` (`./legacy` subpath adds ES2017 support for Chromium 53–70 Smart TVs). |
+| **Plain JS / Web Components (Vite)** | [`@build-once-spa/vite`](./packages/vite-adapter/README.md) | `devDependencies` (`vite.config.ts`); add `runtime-base-path` only if calling helpers directly in app code. |
+| **AWS S3 + CloudFront Hosting (CDK v2)** | [`@build-once-spa/cdk-spa-preview`](./packages/cdk-spa-preview/README.md) | Standalone in `infra/` inside a single frontend repo **or** in a shared IaC repo -> executed by any CI runner (`cdk deploy`). |
+| **CI/CD SPA Stamping, Deploy & Live Verify** | [`@build-once-spa/deploy-cli`](./packages/deploy-cli/README.md) | `devDependencies` (or `.github/workflows/spa-preview-release.yml`) -> executed on PRs & releases in any CI runner. |
+| **Multi-Package npm Publishing & Consumer Sync** | [`@build-once-spa/npm-publisher`](./packages/npm-publisher/README.md) | `devDependencies` (or `.github/workflows/npm-publish.yml`) -> executed during library publish or consumer setup. |
 
 ---
 
@@ -192,7 +241,7 @@ Each package in `packages/*` owns one clearly isolated responsibility and can be
 | **Vite Bundler Plugin** | `@build-once-spa/vite` | **Vite 4+ apps only** *(replaces Webpack's `setWebpackPublicPath` entry split)* | [README](./packages/vite-adapter/README.md) · [DEMO](./packages/vite-adapter/DEMO.md) | Drop-in Vite plugin (`buildOnceSpaVitePlugin`) wiring `base: './'`, `experimental.renderBuiltUrl`, and synchronous `<head>` runtime base-path bootstrap injection. |
 | **React Adapter** | `@build-once-spa/react` | **React 18+ apps only** *(skip for Vue or plain JS)* | [README](./packages/react-adapter/README.md) · [DEMO](./packages/react-adapter/DEMO.md) | `RuntimeBasePathProvider`, `useRuntimeBasePath()`, `<StaticImg>`, and `getReactRouterBasename()` for React 18+ and React Router. |
 | **Vue 3 Adapter** | `@build-once-spa/vue` | **Vue 3 apps only** *(skip for React or plain JS)* | [README](./packages/vue-adapter/README.md) · [DEMO](./packages/vue-adapter/DEMO.md) | Vue 3 plugin (`createRuntimeBasePathPlugin`), `useRuntimeBasePath()` composable, `$assetUrl`/`$basePath` helpers, and `getVueRouterBase()` for Vue Router. |
-| **AWS CDK v2 Construct** | `@build-once-spa/cdk-spa-preview` | **Optional — AWS IaC repos only** *(not installed in frontend bundles)* | [README](./packages/cdk-spa-preview/README.md) · [DEMO](./packages/cdk-spa-preview/DEMO.md) | Provisions private versioned S3 (OAC), CloudFront with split CDN cache policies, JS 2.0 subpath SPA router/preview gate/canary splitter, optional Route 53 + ACM, and 14-day preview lifecycle rules. |
+| **AWS CDK v2 Construct** | `@build-once-spa/cdk-spa-preview` | **Standalone — `infra/` in a single frontend repo OR a shared IaC repo** *(any CI runner)* | [README](./packages/cdk-spa-preview/README.md) · [DEMO](./packages/cdk-spa-preview/DEMO.md) | Provisions private versioned S3 (OAC), CloudFront with split CDN cache policies, JS 2.0 subpath SPA router/preview gate/canary splitter, optional Route 53 + ACM, and 14-day preview lifecycle rules. |
 | **CI/CD & Quality CLI** | `@build-once-spa/deploy-cli` | **Optional — CI/CD deploy & live verification** *(devDependency or GitHub workflow)* | [README](./packages/deploy-cli/README.md) · [DEMO](./packages/deploy-cli/DEMO.md) | CI-agnostic `build-once-spa` CLI & library (`stamp`, `plan`, `deploy`, `verify`, `pr-comment`, `check-quality`) with live HTTP + headless Chromium smoke verification. |
 | **Injectable-Registry npm Publisher** | `@build-once-spa/npm-publisher` | **Independent — publishing or syncing multi-package npm libraries only** | [README](./packages/npm-publisher/README.md) · [DEMO](./packages/npm-publisher/DEMO.md) | Registry-injectable `build-once-spa-publish` CLI & library (`plan`, `publish`, `render-npmrc`, consumer dependency sync) for idempotent topological publishing to npmjs, GitHub Packages, Verdaccio, Artifactory, or CodeArtifact. |
 | **Reusable GitHub Workflows** | `.github/workflows/{spa-preview-release,npm-publish}.yml` | **Optional — GitHub Actions callers only** | [`deploy-cli`](./packages/deploy-cli/README.md#reusable-github-actions-workflow-spa-preview-releaseyml) · [`npm-publisher`](./packages/npm-publisher/README.md#reusable-github-actions-workflow-npm-publishyml) | Thin `workflow_call` orchestrators delegating SPA preview/release promotion to `deploy-cli` and multi-package publishing to `npm-publisher`. |
@@ -417,8 +466,8 @@ Every package is self-contained and documented with copy-pasteable standalone us
   - **React 18+:** [`@build-once-spa/react`](./packages/react-adapter/README.md) — `RuntimeBasePathProvider`, `useRuntimeBasePath()`, `<StaticImg>`, and `getReactRouterBasename()`.
   - **Vue 3:** [`@build-once-spa/vue`](./packages/vue-adapter/README.md) — `createRuntimeBasePathPlugin()`, `useRuntimeBasePath()`, `$assetUrl`/`$basePath`, and `getVueRouterBase()`.
   - **Vanilla JS / Web Components / Svelte / Lit:** *No framework adapter needed* — call `@build-once-spa/runtime-base-path` directly.
-- **AWS Hosting & Edge Routing (Optional — IaC Repo Only):**
-  - [`@build-once-spa/cdk-spa-preview`](./packages/cdk-spa-preview/README.md) — `BuildOnceSpaConstruct` (private S3 OAC, split CDN cache policies, preview access control, canary routing, Route 53/ACM) and standalone `createViewerRequestFunctionCode()`.
+- **AWS Hosting & Edge Routing (Standalone — Single Frontend Repo `infra/` OR Shared IaC Repo):**
+  - [`@build-once-spa/cdk-spa-preview`](./packages/cdk-spa-preview/README.md) — `BuildOnceSpaConstruct` (private S3 OAC, split CDN cache policies, preview access control, canary routing, Route 53/ACM) and standalone `createViewerRequestFunctionCode()`, deployable via any CI workflow runner (`cdk deploy`).
 - **CI/CD Deployment & Multi-Package Publishing (Independent & Opt-In):**
   - **SPA Deployment & Smoke Verification:** [`@build-once-spa/deploy-cli`](./packages/deploy-cli/README.md) — `build-once-spa` CLI (`check-quality`, `stamp`, `plan`, `deploy`, `verify`, `pr-comment`), programmatic API, and reusable `.github/workflows/spa-preview-release.yml`.
   - **Multi-Package npm Library Publishing:** [`@build-once-spa/npm-publisher`](./packages/npm-publisher/README.md) — `build-once-spa-publish` CLI (`plan`, `publish`, `render-npmrc`), topological registry-injectable publishing (`NPM_REGISTRY_URL`), consumer `.npmrc`/dependency sync (`syncConsumerPackageDependencies`), and reusable `.github/workflows/npm-publish.yml`. *(Completely standalone—no SPA hosting or bundler packages required.)*
