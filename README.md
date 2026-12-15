@@ -46,17 +46,17 @@ An open-source reference architecture and reusable AWS CDK v2 construct for engi
 > [!IMPORTANT]
 > **You do not need all 7 packages.** Several packages solve the same layer for different ecosystems (Webpack vs. Vite, React vs. Vue vs. plain JS) and are **mutually exclusive alternatives**, while infrastructure, CI deployment, and npm publishing are **independent opt-in layers**.
 
-| Your Stack / Goal | Packages to Install | Do **NOT** Install |
+| Your Stack / Goal | Packages to Install | Why / Scope |
 | :--- | :--- | :--- |
-| **React + Webpack 5 SPA** | [`@build-once-spa/runtime-base-path`](./packages/runtime-base-path/README.md) + [`@build-once-spa/react`](./packages/react-adapter/README.md) | `@build-once-spa/vite`, `@build-once-spa/vue` |
-| **React + Vite 4+ SPA** | [`@build-once-spa/vite`](./packages/vite-adapter/README.md) + [`@build-once-spa/react`](./packages/react-adapter/README.md) *(pulls `runtime-base-path` automatically)* | `@build-once-spa/vue` |
-| **Vue 3 + Webpack 5 SPA** | [`@build-once-spa/runtime-base-path`](./packages/runtime-base-path/README.md) + [`@build-once-spa/vue`](./packages/vue-adapter/README.md) | `@build-once-spa/vite`, `@build-once-spa/react` |
-| **Vue 3 + Vite 4+ SPA** | [`@build-once-spa/vite`](./packages/vite-adapter/README.md) + [`@build-once-spa/vue`](./packages/vue-adapter/README.md) *(pulls `runtime-base-path` automatically)* | `@build-once-spa/react` |
-| **Plain JS / Web Components / Svelte / Lit (Webpack or No Bundler)** | [`@build-once-spa/runtime-base-path`](./packages/runtime-base-path/README.md) only *(or `./legacy` for Chromium 53–70 Smart TVs)* | `@build-once-spa/vite`, `@build-once-spa/react`, `@build-once-spa/vue` |
-| **Plain JS / Web Components (Vite)** | [`@build-once-spa/vite`](./packages/vite-adapter/README.md) *(+ `@build-once-spa/runtime-base-path` if using runtime helpers directly)* | `@build-once-spa/react`, `@build-once-spa/vue` |
-| **AWS S3 + CloudFront Hosting (CDK v2)** | [`@build-once-spa/cdk-spa-preview`](./packages/cdk-spa-preview/README.md) *(only in your IaC/CDK repo)* | Any browser/runtime package |
-| **CI/CD SPA Stamping, Deploy & Live Verify** | [`@build-once-spa/deploy-cli`](./packages/deploy-cli/README.md) *(devDependency or `.github/workflows/spa-preview-release.yml`)* | `@build-once-spa/npm-publisher` |
-| **Multi-Package npm Publishing & Consumer Sync** | [`@build-once-spa/npm-publisher`](./packages/npm-publisher/README.md) *(completely independent of SPA hosting/bundlers)* | Any SPA runtime, CDK, or `deploy-cli` package |
+| **React + Webpack 5 SPA** | [`@build-once-spa/runtime-base-path`](./packages/runtime-base-path/README.md) + [`@build-once-spa/react`](./packages/react-adapter/README.md) | Webpack runtime `publicPath` + React Context, `<StaticImg>` & React Router `basename`. |
+| **React + Vite 4+ SPA** | [`@build-once-spa/vite`](./packages/vite-adapter/README.md) + [`@build-once-spa/react`](./packages/react-adapter/README.md) | Vite plugin handles chunks & `<head>` bootstrap *(pulls `runtime-base-path` automatically)*. |
+| **Vue 3 + Webpack 5 SPA** | [`@build-once-spa/runtime-base-path`](./packages/runtime-base-path/README.md) + [`@build-once-spa/vue`](./packages/vue-adapter/README.md) | Webpack runtime `publicPath` + Vue 3 plugin, `$assetUrl` & Vue Router base. |
+| **Vue 3 + Vite 4+ SPA** | [`@build-once-spa/vite`](./packages/vite-adapter/README.md) + [`@build-once-spa/vue`](./packages/vue-adapter/README.md) | Vite plugin handles chunks & `<head>` bootstrap *(pulls `runtime-base-path` automatically)*. |
+| **Plain JS / Web Components / Svelte / Lit (Webpack or No Bundler)** | [`@build-once-spa/runtime-base-path`](./packages/runtime-base-path/README.md) only | Zero-framework core (`./legacy` subpath adds ES2017 support for Chromium 53–70 Smart TVs). |
+| **Plain JS / Web Components (Vite)** | [`@build-once-spa/vite`](./packages/vite-adapter/README.md) | Vite plugin alone handles subpath chunks & `<base href>` *(add `runtime-base-path` only if calling helpers directly)*. |
+| **AWS S3 + CloudFront Hosting (CDK v2)** | [`@build-once-spa/cdk-spa-preview`](./packages/cdk-spa-preview/README.md) | Infrastructure-only CDK construct (lives in your AWS IaC repo, not in frontend bundles). |
+| **CI/CD SPA Stamping, Deploy & Live Verify** | [`@build-once-spa/deploy-cli`](./packages/deploy-cli/README.md) | Dev/CI tool only—or consume via `.github/workflows/spa-preview-release.yml`. |
+| **Multi-Package npm Publishing & Consumer Sync** | [`@build-once-spa/npm-publisher`](./packages/npm-publisher/README.md) | Completely standalone—works for any multi-package npm library without SPA hosting or bundlers. |
 
 ---
 
