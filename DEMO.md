@@ -67,19 +67,19 @@ Need to evaluate or demo a single package independently? Each package ships its 
 
 | Demo | Packages | Pain Points Addressed *(see [README.md](./README.md))* | Happy Paths Demonstrated | Sad Paths & Guardrails Demonstrated |
 | :--- | :--- | :--- | :--- | :--- |
-| **[Demo 1](#demo-1--runtime-base-path-subpath-deep-links--missing-asset-guardrails)** | `runtime-base-path`, `cdk-spa-preview` | `Problem 1`, `Problem 2`, `Problem 3` | Root `/` mount, bare-prefix `302`, hard-refreshed `/previews/pr-142/items/99` deep link (identical `commitSha`), async chunks | Missing static asset returns clean `404` (never `index.html`); open-redirect (`//evil.example`, `///evil.example`) & dot-traversal sanitization |
-| **[Demo 2](#demo-2--edge-preview-access-gating--tv-friendly-cookie-bootstrap)** | `cdk-spa-preview`, `deploy-cli` | `Problem 4`, `TV-P3` | One-time `?preview_token` `302` + `HttpOnly; Secure` cookie bootstrap -> unlocked deep link; public `/` & `/releases/*` stay open | Missing token -> edge `403` (`no-store`); wrong token -> edge `403` (`no-store`), zero S3 origin hits |
-| **[Demo 3](#demo-3--cache-safe-canary-progressive-rollout-at-root-)** | `cdk-spa-preview` | `Problem 4`, `TV-P4` | Transparent root `/` serving `/releases/v2.5.0-rc1` (`?release=canary`), deterministic IP split, sticky cookie, zero-rebuild rollback | Canary never hijacks `/previews/*` or `/releases/*`; CloudFront `HtmlEntryCachePolicy` prevents stable/canary CDN cache cross-pollution |
-| **[Demo 4](#demo-4--ci-agnostic-deploy-plans-live-smoke-verification--quality-gates)** | `deploy-cli` | `Problem 1`, `Problem 2`, `Problem 5` | `check-quality` pass, zero-credential split-cache `plan`, 3-probe/4-probe live `verify` pass, 15-line `workflow_call` | `verify` catches SHA mismatch (`ok: false`); `check-quality` rejects incomplete PR templates; CDK config rejects partial custom-domain params |
-| **[Demo 5](#demo-5--packaged-smart-tv-file-legacy-chromium--cdk-assertions)** | `runtime-base-path`, `cdk-spa-preview` | `TV-P1`, `TV-P2` | Packaged `file://` relative `./` assets & `#/` redirects, ES2017 legacy bundle (`dist-legacy/`), CloudFormation security assertions | Prevents TV OS root-filesystem `/` crashes, Chromium 53–70 `globalThis` boot crashes, and S3/CloudFront security drift |
-| **[Demo 6](#demo-6--vite-build-once-plugin--react--vue-framework-adapters)** | `vite`, `react`, `vue` | `Problem 1`, `Problem 3`, `TV-P1` | `buildOnceSpaVitePlugin()` runtime chunk URLs + `<head>` bootstrap; React `<StaticImg>` / Router `basename`; Vue `$assetUrl` / `createWebHistory(base)` | Rejects unsafe `resolverGlobalName` code injection; safe default fallback outside React Provider / Vue Plugin; idempotent asset prefixing |
-| **[Demo 7](#demo-7--injectable-registry-topological-npm-publishing--consumer-sync)** | `npm-publisher` | `Problem 6` | Secret-free scoped `render-npmrc`, Kahn topological `plan` across 7 packages, idempotent `skip-existing`, consumer dependency sync | Rejects circular package dependencies, unbuilt `dist/` entries, non-HTTP(S) registry URLs, and missing consumer registry versions |
+| **[Demo 1](#demo-1--runtime-base-path-subpath-deep-links--missing-asset-guardrails)** | `runtime-base-path`, `cdk-spa-preview` | `Problem 1`, `Problem 2` | Root `/` mount, bare-prefix `302`, hard-refreshed `/previews/pr-142/items/99` deep link (identical `commitSha`), async chunks | Missing static asset returns clean `404` (never `index.html`); open-redirect (`//evil.example`, `///evil.example`) & dot-traversal sanitization |
+| **[Demo 2](#demo-2--edge-preview-access-gating--tv-friendly-cookie-bootstrap)** | `cdk-spa-preview`, `deploy-cli` | `Problem 2` | One-time `?preview_token` `302` + `HttpOnly; Secure` cookie bootstrap -> unlocked deep link; public `/` & `/releases/*` stay open | Missing token -> edge `403` (`no-store`); wrong token -> edge `403` (`no-store`), zero S3 origin hits |
+| **[Demo 3](#demo-3--cache-safe-canary-progressive-rollout-at-root-)** | `cdk-spa-preview` | `Problem 3` | Transparent root `/` serving `/releases/v2.5.0-rc1` (`?release=canary`), deterministic IP split, sticky cookie, zero-rebuild rollback | Canary never hijacks `/previews/*` or `/releases/*`; CloudFront `HtmlEntryCachePolicy` prevents stable/canary CDN cache cross-pollution |
+| **[Demo 4](#demo-4--ci-agnostic-deploy-plans-live-smoke-verification--quality-gates)** | `deploy-cli` | `Problem 3`, `Problem 4` | `check-quality` pass, zero-credential split-cache `plan`, 3-probe/4-probe live `verify` pass, 15-line `workflow_call` | `verify` catches SHA mismatch (`ok: false`); `check-quality` rejects incomplete PR templates; CDK config rejects partial custom-domain params |
+| **[Demo 5](#demo-5--packaged-smart-tv-file-legacy-chromium--cdk-assertions)** | `runtime-base-path`, `cdk-spa-preview` | `Problem 1`, `Problem 2` | Packaged `file://` relative `./` assets & `#/` redirects, ES2017 legacy bundle (`dist-legacy/`), CloudFormation security assertions | Prevents TV OS root-filesystem `/` crashes, Chromium 53–70 `globalThis` boot crashes, and S3/CloudFront security drift |
+| **[Demo 6](#demo-6--vite-build-once-plugin--react--vue-framework-adapters)** | `vite`, `react`, `vue` | `Problem 1` | `buildOnceSpaVitePlugin()` runtime chunk URLs + `<head>` bootstrap; React `<StaticImg>` / Router `basename`; Vue `$assetUrl` / `createWebHistory(base)` | Rejects unsafe `resolverGlobalName` code injection; safe default fallback outside React Provider / Vue Plugin; idempotent asset prefixing |
+| **[Demo 7](#demo-7--injectable-registry-topological-npm-publishing--consumer-sync)** | `npm-publisher` | `Problem 5` | Secret-free scoped `render-npmrc`, Kahn topological `plan` across 7 packages, idempotent `skip-existing`, consumer dependency sync | Rejects circular package dependencies, unbuilt `dist/` entries, non-HTTP(S) registry URLs, and missing consumer registry versions |
 
 ---
 
 ## Demo 1 — Runtime Base-Path, Subpath Deep Links & Missing-Asset Guardrails
 
-**Pain Points Solved:** `Problem 1` (per-environment rebuild drift), `Problem 2` (shared-staging collisions), and `Problem 3` (broken subpath deep links, bare prefixes, and lazy Webpack chunks).
+**Pain Points Solved:** `Problem 1` (per-environment rebuild drift, broken subpath deep links & lazy chunks) and `Problem 2` (shared-staging collisions).
 
 ### Happy Paths
 
@@ -137,7 +137,7 @@ Protocol-relative URLs (`//evil.example`, `///evil.example`) and dot-traversal i
 
 ## Demo 2 — Edge Preview Access Gating & TV-Friendly Cookie Bootstrap
 
-**Pain Points Solved:** `Problem 4` (unprotected internal PR previews on public CDN domains) and `TV-P3` (physical Smart TVs in QA labs cannot attach custom HTTP headers from a remote-control browser, while leaving raw secrets in URLs leaks tokens in logs and history).
+**Pain Points Solved:** `Problem 2` (unprotected internal PR previews on public CDN domains & Smart TV QA lab auth friction where physical TVs cannot attach custom HTTP headers).
 
 ### Sad Paths (Blocked at CloudFront Edge, Zero S3 Origin Hits)
 
@@ -191,7 +191,7 @@ The browser follows the `302` automatically with the new cookie; `/previews/pr-1
 
 ## Demo 3 — Cache-Safe Canary Progressive Rollout at Root `/`
 
-**Pain Points Solved:** `Problem 4` & `TV-P4` (reducing big-bang release blast radius while making CDN stable/canary cache cross-pollution structurally impossible).
+**Pain Points Solved:** `Problem 3` (reducing big-bang release blast radius while making CDN stable/canary cache cross-pollution structurally impossible).
 
 ### Happy Paths
 
@@ -226,7 +226,7 @@ When `canary` is configured on `BuildOnceSpaConstruct`, CDK automatically config
 
 ## Demo 4 — CI-Agnostic Deploy Plans, Live Smoke Verification & Quality Gates
 
-**Pain Points Solved:** `Problem 1`, `Problem 2`, and `Problem 5` — packaging the deployment plan, split cache headers, live smoke probes, and PR quality contract into one versioned, unit-tested CLI (`@build-once-spa/deploy-cli`) callable from GitHub Actions (`workflow_call`), GitLab CI, CodeBuild, Jenkins, or a local terminal.
+**Pain Points Solved:** `Problem 3` and `Problem 4` — packaging split cache headers, deployment plans, live smoke probes, and PR quality contracts into one versioned, unit-tested CLI (`@build-once-spa/deploy-cli`) callable from GitHub Actions (`workflow_call`), GitLab CI, CodeBuild, Jenkins, or a local terminal.
 
 ### Happy Paths
 
@@ -381,7 +381,7 @@ Error: Custom domain requires domainName, hostedZoneId, and zoneName together.
 
 ## Demo 5 — Packaged Smart TV (`file://`), Legacy Chromium & CDK Assertions
 
-**Pain Points Solved:** `TV-P1` (packaged `.wgt`/`.ipk` filesystem crashes), `TV-P2` (legacy Chromium 53–70 boot crashes), and silent CloudFormation security regressions.
+**Pain Points Solved:** `Problem 1` (packaged `.wgt`/`.ipk` filesystem crashes & legacy Chromium 53–70 boot crashes) and `Problem 2` (silent CloudFormation security regressions).
 
 ### Happy Paths
 - **Packaged Smart TV Fallback (`isPackagedAppRuntime`):** Under `file:///opt/usr/home/owner/apps_rw/com.example.tv/index.html` (or `app:`, `widget:`, `capacitor:`), `setWebpackPublicPath()` automatically returns `'./'`, `resolveStaticAssetUrl('/images/logo.svg?v=3')` resolves to `'./images/logo.svg?v=3'`, and `resolveAppRedirectUrl('/watch/123?t=45')` switches to hash navigation (`'#/watch/123?t=45'`).
@@ -398,7 +398,7 @@ Error: Custom domain requires domainName, hostedZoneId, and zoneName together.
 ## Demo 6 — Vite Build-Once Plugin & React / Vue Framework Adapters
 
 **Packages:** [`@build-once-spa/vite`](./packages/vite-adapter/DEMO.md) · [`@build-once-spa/react`](./packages/react-adapter/DEMO.md) · [`@build-once-spa/vue`](./packages/vue-adapter/DEMO.md)
-**Pain Points Solved:** `Problem 1` (compile-time `base` lock-in in Vite), `Problem 3` (React/Vue Router `basename` and unbundled `public/` assets on subpaths), and `TV-P1` (`file://` relative asset fallback).
+**Pain Points Solved:** `Problem 1` (compile-time `base` lock-in in Vite, React/Vue Router `basename`, unbundled `public/` assets on subpaths, and `file://` relative asset fallback).
 
 ### Happy Paths
 
@@ -416,7 +416,7 @@ Error: Custom domain requires domainName, hostedZoneId, and zoneName together.
 ## Demo 7 — Injectable-Registry Topological npm Publishing & Consumer Sync
 
 **Package:** [`@build-once-spa/npm-publisher`](./packages/npm-publisher/DEMO.md)
-**Pain Points Solved:** `Problem 6` (hardcoded npm registries, secret leaks in `.npmrc`, out-of-order multi-package publishing, non-idempotent CI retries, and consumer repo drift).
+**Pain Points Solved:** `Problem 5` (hardcoded npm registries, secret leaks in `.npmrc`, out-of-order multi-package publishing, non-idempotent CI retries, and consumer repo drift).
 
 ### Happy Paths
 
