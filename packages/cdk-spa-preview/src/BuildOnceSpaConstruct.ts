@@ -37,6 +37,7 @@ export interface BuildOnceSpaConstructProps {
   readonly priceClass?: cloudfront.PriceClass;
   readonly previewAccessControl?: PreviewAccessControlConfig;
   readonly canary?: CanaryRoutingConfig;
+  readonly additionalBehaviors?: Readonly<Record<string, cloudfront.BehaviorOptions>>;
 }
 
 export class BuildOnceSpaConstruct extends Construct {
@@ -122,6 +123,7 @@ export class BuildOnceSpaConstruct extends Construct {
         '*/index.html': htmlBehavior,
         'version.json': htmlBehavior,
         '*/version.json': htmlBehavior,
+        ...(props.additionalBehaviors ?? {}),
       },
     });
 

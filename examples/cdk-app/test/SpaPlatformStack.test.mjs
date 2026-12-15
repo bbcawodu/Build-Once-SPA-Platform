@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import * as cdk from 'aws-cdk-lib';
+import * as cloudfront from 'aws-cdk-lib/aws-cloudfront';
+import * as origins from 'aws-cdk-lib/aws-cloudfront-origins';
 import { Match, Template } from 'aws-cdk-lib/assertions';
 import { SpaPlatformStack } from '../lib/SpaPlatformStack.ts';
 
@@ -108,6 +110,48 @@ test('SpaPlatformStack enables canary cookie and query-string cache variance whe
           QueryStrings: ['release'],
         },
       }),
+    }),
+  });
+});
+
+test('SpaPlatformStack merges optional additionalBehaviors for API and media origins without displacing SPA entry behaviors', () => {
+  const app = new cdk.App();
+  const stack = new SpaPlatformStack(app, 'UnifiedOriginSpaStack', {
+    spa: {
+      appName: 'openclient-media',
+      environment: 'dev',
+      additionalBehaviors: {
+        '/v1/*': {
+          origin: new origins.HttpOrigin('api.example.com'),
+          viewerProtocolPolicy: cloudfront.ViewerProtocolPolicy.REDIRECT_TO_HTTPS,
+          allowedMethods: cloudfront.AllowedMethods.ALLOW_ALL,
+          cachePolicy: cloudfront.CachePolicy.CACHING_DISABLED,
+          originRequestPolicy: cloudfront.OriginRequestPolicy.ALL_VIEWER_EXCEPT_HOST_HEADER,
+        },
+        '/jellyfin/*': {
+          origin: new origins.HttpOrigin('media.internal.example.com'),
+          viewerProtocolPolicy: cloudfront.ViewerProtocolPolicy.REDIRECT_TO_HTTPS,
+          allowedMethods: cloudfront.AllowedMethods.ALLOW_ALL,
+          cachePolicy: cloudfront.CachePolicy.CACHING_DISABLED,
+          originRequestPolicy: cloudfront.OriginRequestPolicy.ALL_VIEWER,
+        },
+      },
+    },
+  });
+
+  const template = Template.fromStack(stack);
+
+  template.hasResourceProperties('AWS::CloudFront::Distribution', {
+    DistributionConfig: Match.objectLike({
+      CacheBehaviors: Match.arrayWith([
+        Match.objectLike({ PathPattern: 'index.html' }),
+        Match.objectLike({ PathPattern: '/v1/*' }),
+        Match.objectLike({ PathPattern: '/jellyfin/*' }),
+      ]),
+      Origins: Match.arrayWith([
+        Match.objectLike({ DomainName: 'api.example.com' }),
+        Match.objectLike({ DomainName: 'media.internal.example.com' }),
+      ]),
     }),
   });
 });

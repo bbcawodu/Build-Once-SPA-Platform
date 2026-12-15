@@ -1,5 +1,7 @@
 <div align="center">
 
+[<kbd>&nbsp;Codebase Tour&nbsp;</kbd>](./CODEBASE_TOUR.md) [<kbd>&nbsp;Visual Walkthrough & Demo (`DEMO.md`)&nbsp;</kbd>](./DEMO.md) [<kbd>&nbsp;Problems & Solutions&nbsp;</kbd>](#1-problems-solved--design-requirements) [<kbd>&nbsp;Packages&nbsp;</kbd>](#2-packages--drop-in-guide) [<kbd>&nbsp;Architecture&nbsp;</kbd>](#3-architecture-overview) [<kbd>&nbsp;Quick Start&nbsp;</kbd>](#4-quick-start--local-verification)
+
 # Build-Once SPA Platform
 
 **Build-once, deploy-anywhere SPA runtime, AWS CDK v2 hosting construct, CI/CD deploy verifier & injectable-registry npm publisher for React, Vue, Vite, Smart TVs & Enterprise AWS**
@@ -11,8 +13,6 @@
 [![Packages: 7](https://img.shields.io/badge/Packages-7%20%40build--once--spa%2F*-0ea5e9.svg)](#2-packages--drop-in-guide)
 [![Tests: 111 Passing](https://img.shields.io/badge/Tests-109%20Unit%2FInt%20%2B%202%20CDK-22c55e.svg)](#4-quick-start--local-verification)
 [![Coverage Gate](https://img.shields.io/badge/Coverage-96.9%25%20L%20%7C%2088.6%25%20B%20%7C%2092.3%25%20F-10b981.svg)](#4-quick-start--local-verification)
-
-[Codebase Tour](./CODEBASE_TOUR.md) · [Visual Walkthrough & Demo (`DEMO.md`)](./DEMO.md) · [Problems & Solutions](#1-problems-solved--design-requirements) · [Packages](#2-packages--drop-in-guide) · [Architecture](#3-architecture-overview) · [Quick Start](#4-quick-start--local-verification)
 
 </div>
 

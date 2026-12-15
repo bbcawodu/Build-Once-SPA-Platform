@@ -1,10 +1,10 @@
 <div align="center">
 
+[<kbd>&nbsp;Back to README&nbsp;</kbd>](./README.md) [<kbd>&nbsp;Demo Walkthrough&nbsp;</kbd>](./DEMO.md)
+
 # Codebase Tour — `build-once-spa-platform`
 
 **10-minute guided map for new engineers: from runtime base-path boot to CloudFront JS 2.0 routing, CI verification, and topological npm publishing.**
-
-[Back to README](./README.md) · [Demo Walkthrough](./DEMO.md)
 
 </div>
 

@@ -1,5 +1,7 @@
 <div align="center">
 
+[<kbd>&nbsp;Package README&nbsp;</kbd>](./README.md) [<kbd>&nbsp;Happy Paths&nbsp;</kbd>](#happy-paths) [<kbd>&nbsp;Sad Paths & Guardrails&nbsp;</kbd>](#sad-paths--guardrails) [<kbd>&nbsp;Interactive Runbook&nbsp;</kbd>](#interactive-local-runbook) [<kbd>&nbsp;Full Platform Demo&nbsp;</kbd>](../../DEMO.md)
+
 # `@build-once-spa/deploy-cli` — Visual Walkthrough & Demo
 
 **PR quality contract enforcement, `version.json` stamping, split-cache S3/CloudFront plans & live HTTP/Chromium post-deploy verification**
@@ -7,8 +9,6 @@
 [![Package README](https://img.shields.io/badge/Docs-Package%20README-0ea5e9.svg)](./README.md)
 [![Platform Demo](https://img.shields.io/badge/Platform-Full%20DEMO.md-6366f1.svg)](../../DEMO.md)
 [![Zero Dependencies](https://img.shields.io/badge/Dependencies-0-22c55e.svg)](./README.md#installation)
-
-[Package README](./README.md) · [Happy Paths](#happy-paths) · [Sad Paths & Guardrails](#sad-paths--guardrails) · [Interactive Runbook](#interactive-local-runbook) · [Full Platform Demo](../../DEMO.md)
 
 </div>
 

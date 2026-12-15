@@ -1,5 +1,7 @@
 <div align="center">
 
+[<kbd>&nbsp;Package Walkthrough (`DEMO.md`)&nbsp;</kbd>](./DEMO.md) [<kbd>&nbsp;AWS Architecture&nbsp;</kbd>](#provisioned-aws-architecture) [<kbd>&nbsp;Usage Guide&nbsp;</kbd>](#standalone-usage-guide) [<kbd>&nbsp;Props Reference&nbsp;</kbd>](#configuration-reference-buildoncespaconstructprops) [<kbd>&nbsp;Platform Root&nbsp;</kbd>](../../README.md)
+
 # `@build-once-spa/cdk-spa-preview`
 
 **Part of the [Build-Once SPA Platform](../../README.md) — AWS CDK v2 L3 construct (`BuildOnceSpaConstruct`) & CloudFront Functions JS 2.0 subpath SPA router**
@@ -7,8 +9,6 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](../../LICENSE)
 [![AWS CDK v2](https://img.shields.io/badge/AWS%20CDK-%5E2.150.0-FF9900.svg?logo=amazonaws&logoColor=white)](https://docs.aws.amazon.com/cdk/v2/guide/home.html)
 [![TypeScript Strict](https://img.shields.io/badge/TypeScript-Strict-3178C6.svg?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
-
-[Package Walkthrough (`DEMO.md`)](./DEMO.md) · [AWS Architecture](#provisioned-aws-architecture) · [Usage Guide](#standalone-usage-guide) · [Props Reference](#configuration-reference-buildoncespaconstructprops) · [Platform Root](../../README.md)
 
 </div>
 

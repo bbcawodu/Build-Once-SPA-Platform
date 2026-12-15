@@ -1,5 +1,7 @@
 <div align="center">
 
+[<kbd>&nbsp;Package Walkthrough (`DEMO.md`)&nbsp;</kbd>](./DEMO.md) [<kbd>&nbsp;Usage Guide&nbsp;</kbd>](#standalone-usage-guide) [<kbd>&nbsp;API Reference&nbsp;</kbd>](#api-reference) [<kbd>&nbsp;Runnable Starter&nbsp;</kbd>](../../examples/react-webpack) [<kbd>&nbsp;Platform Root&nbsp;</kbd>](../../README.md)
+
 # `@build-once-spa/react`
 
 **Part of the [Build-Once SPA Platform](../../README.md) — React 18+ Context, `useRuntimeBasePath()`, `<StaticImg>` & React Router `basename` helpers**
@@ -7,8 +9,6 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](../../LICENSE)
 [![Peer: React >= 18](https://img.shields.io/badge/React-%3E%3D18.0.0-61DAFB.svg?logo=react&logoColor=black)](https://react.dev/)
 [![TypeScript Strict](https://img.shields.io/badge/TypeScript-Strict-3178C6.svg?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
-
-[Package Walkthrough (`DEMO.md`)](./DEMO.md) · [Usage Guide](#standalone-usage-guide) · [API Reference](#api-reference) · [Runnable Starter](../../examples/react-webpack) · [Platform Root](../../README.md)
 
 </div>
 
