@@ -12,7 +12,7 @@
 [![Tests: 111 Passing](https://img.shields.io/badge/Tests-109%20Unit%2FInt%20%2B%202%20CDK-22c55e.svg)](#4-quick-start--local-verification)
 [![Coverage Gate](https://img.shields.io/badge/Coverage-96.9%25%20L%20%7C%2088.6%25%20B%20%7C%2092.3%25%20F-10b981.svg)](#4-quick-start--local-verification)
 
-[Visual Walkthrough & Demo (`DEMO.md`)](./DEMO.md) · [Problems & Solutions](#1-problems-solved--design-requirements) · [Packages](#2-packages--drop-in-guide) · [Architecture](#3-architecture-overview) · [Quick Start](#4-quick-start--local-verification)
+[Codebase Tour](./CODEBASE_TOUR.md) · [Visual Walkthrough & Demo (`DEMO.md`)](./DEMO.md) · [Problems & Solutions](#1-problems-solved--design-requirements) · [Packages](#2-packages--drop-in-guide) · [Architecture](#3-architecture-overview) · [Quick Start](#4-quick-start--local-verification)
 
 </div>
 
