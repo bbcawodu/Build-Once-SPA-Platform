@@ -2,7 +2,7 @@
 
 # Build-Once SPA Platform
 
-**Build-once, deploy-anywhere SPA runtime, AWS CDK v2 hosting construct, CI/CD deploy verifier & injectable-registry npm publisher for React, Vue, Vite, Smart TVs & Enterprise AWS**
+**Build-once, deploy-anywhere SPA platform for general constrained-app parity—spanning Smart TVs, Healthcare/HIPAA portals, embedded kiosks, and regulated enterprise AWS**
 
 [![CI](https://github.com/bbcawodu/Build-Once-SPA-Platform/actions/workflows/ci.yml/badge.svg)](https://github.com/bbcawodu/Build-Once-SPA-Platform/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
@@ -16,10 +16,22 @@
 
 </div>
 
-An open-source, modular platform for teams that need Vercel-grade per-PR HTTPS previews, subpath-safe single-build promotion, Smart TV packaged-app parity, and multi-package npm publishing—natively inside their own AWS account and CI runners.
+An open-source, modular platform engineered for **general constrained-app parity**—letting teams compile a single immutable SPA artifact once and promote it identically across restricted runtimes, subpath mounts, and zero-SaaS AWS environments. Whether shipping **Smart TV / embedded living-room apps** (Tizen `.wgt`, webOS `.ipk`, legacy Chromium, OEM-pinned paths) or **Healthcare / HIPAA clinical portals** (private AWS residency, EHR/reverse-proxy subpaths, audited SHA traceability, locked-down clinical workstations), every layer eliminates environment-specific rebuilds and third-party hosting lock-in.
 
 > [!TIP]
-> **Adopt only what you need.** Every problem area below maps directly to standalone `@build-once-spa/*` packages. Want verified screenshots, HTTP captures, and CLI outputs first? See **[`DEMO.md`](./DEMO.md)**.
+> **Adopt only what you need.** Every constrained-environment failure mode below maps directly to standalone `@build-once-spa/*` packages. Want verified screenshots, HTTP captures, and CLI outputs first? See **[`DEMO.md`](./DEMO.md)**.
+
+<details>
+<summary><b>Constrained-App Parity Matrix: Smart TV vs. Healthcare Applications</b></summary>
+
+| Constraint Dimension | Smart TV & Embedded Clients | Healthcare & Regulated Clinical Apps | Platform Primitive Solving Both |
+| :--- | :--- | :--- | :--- |
+| **Runtime & Container** | Packaged `file://` containers (Tizen `.wgt` / webOS `.ipk`), legacy Chromium 53–70 lacking `globalThis`, low-RAM SoCs | Locked-down hospital workstations, clinical kiosks, embedded EHR WebViews, reverse-proxy hospital subpaths (`/ehr/portal/`) | `@build-once-spa/runtime-base-path` (`./legacy` ES2017, `file://` + `#/` fallback) + `@build-once-spa/vite` / `react` / `vue` |
+| **Data Residency & Hosting** | Studio DRM/EME contracts, regional WAF/geo-blocking, custom TLS ciphers; SaaS hosts (Vercel/Netlify) blocked | HIPAA / PHI compliance & BAA boundaries; zero third-party SaaS hosting allowed; strict preview access control | `@build-once-spa/cdk-spa-preview` (private versioned S3 `BLOCK_ALL`, CloudFront OAC, `403` preview gate, 14-day expiry) |
+| **Release Parity & Auditability** | Identical bits from PR preview → QA TV → OEM-pinned `/releases/<tag>/` without rebuilding | Validated build-once promotion across dev → clinical UAT → prod with SHA-pinned `version.json` audit trails & instant rollback | `@build-once-spa/cdk-spa-preview` + `@build-once-spa/deploy-cli` (`stamp`, `verify --browser`, deterministic canary split) |
+| **Supply-Chain & Registry Control** | Private internal SDKs & component packages across Verdaccio / GitHub Packages / AWS CodeArtifact | Air-gapped or VPC-bound enterprise artifact registries (AWS CodeArtifact / Artifactory) with strict manifest & dependency hygiene | `@build-once-spa/npm-publisher` + `CodeArtifactRegistryConstruct` |
+
+</details>
 
 <details>
 <summary><b>Table of Contents</b></summary>
@@ -39,37 +51,39 @@ An open-source, modular platform for teams that need Vercel-grade per-PR HTTPS p
 
 Every package in this monorepo exists to solve a specific operational failure mode, aligned to established industry standards. Start at whichever problem matches your current need:
 
-### Problem 1 — Rebuilding Per Environment Breaks QA Parity, Subpath Deep Links & Smart TV Boot
-- **Real-World Cost:** Standard Webpack/Vite SPAs freeze `PUBLIC_URL`/`base` at compile time, forcing separate builds for `dev`, `stg`, `prd`, and OEM-pinned releases. Hard-refreshing a subpath (`/previews/pr-142/items/99`), loading `public/` assets, or running inside a packaged Smart TV container (`file://` on Tizen `.wgt` / webOS `.ipk` or legacy Chromium 53–70 lacking `globalThis`) breaks chunks, routes, and redirects.
-- **Standard & Requirement:** [Twelve-Factor Factor V](https://12factor.net/build-release-run) & [Webpack Runtime Public Path](https://webpack.js.org/guides/public-path/#on-the-fly) — compile **once** per commit SHA, resolve the mount prefix dynamically at boot (`override` > `window.__BUILD_ONCE_BASE_PATH__` > `<meta>` > `mountPatterns` > `'/'`), sanitize open redirects (`//evil.example`), fall back to `./` and `#/` on `file://` TV containers, and ship an ES2017 `./legacy` build.
-- **Drop-In Packages *(standalone — works on AWS, Akamai, Nginx, Cloudflare, or packaged TVs)*:**
+### Problem 1 — Rebuilding Per Environment Breaks Constrained-App Parity, Subpath Deep Links & Legacy Boot
+- **Real-World Cost:** Standard Webpack/Vite SPAs freeze `PUBLIC_URL`/`base` at compile time, forcing separate builds per mount path or environment. That breaks **general constrained-app parity**:
+  - **Smart TVs & Embedded Clients:** Hard-refreshing a preview subpath (`/previews/pr-142/items/99`), loading `public/` assets, or booting inside a packaged `file://` container (Tizen `.wgt`, webOS `.ipk`) or legacy Chromium 53–70 (missing `globalThis`) breaks chunks, routes, and redirects.
+  - **Healthcare & Clinical Portals:** Rebuilding an artifact between UAT and production invalidates compliance/validation sign-off, while reverse-proxied hospital subpaths (`/ehr/intake/`, `/previews/pr-142/`) and older locked-down clinical workstation browsers break hard-coded root paths.
+- **Standard & Requirement:** [Twelve-Factor Factor V](https://12factor.net/build-release-run) & [Webpack Runtime Public Path](https://webpack.js.org/guides/public-path/#on-the-fly) — compile **once** per commit SHA, resolve the mount prefix dynamically at boot (`override` > `window.__BUILD_ONCE_BASE_PATH__` > `<meta>` > `mountPatterns` > `'/'`), sanitize open redirects (`//evil.example`), fall back to `./` and `#/` on `file://` containers, and ship an ES2017 `./legacy` build.
+- **Drop-In Packages *(standalone — works on AWS, Akamai, Nginx, Cloudflare, hospital reverse proxies, or packaged TVs)*:**
   - **Pick 1 bundler:** [`@build-once-spa/runtime-base-path`](./packages/runtime-base-path/README.md) *(Webpack / Plain JS / ES2017 `./legacy`)* **OR** [`@build-once-spa/vite`](./packages/vite-adapter/README.md) *(Vite 4+ `experimental.renderBuiltUrl` + `<head>` bootstrap)*.
   - **Optional UI adapter *(pick 0 or 1)*:** [`@build-once-spa/react`](./packages/react-adapter/README.md) *(React Router + `<StaticImg>`)* **OR** [`@build-once-spa/vue`](./packages/vue-adapter/README.md) *(Vue Router + `$assetUrl`)* **OR** *none for plain JS / Web Components*.
 
-### Problem 2 — Shared Lower Environments Collide, Previews Leak & SaaS Hosts Are Blocked
-- **Real-World Cost:** Without isolated per-PR HTTPS URLs, teams overwrite shared `dev`/`stg` buckets and miss HTTPS-only DRM/EME/CORS bugs. Smart TV streaming orgs and regulated enterprise/HIPAA teams cannot route builds through Vercel/Netlify, yet DIY S3/CloudFront setups expose internal previews publicly, break bare prefixes (`/previews/pr-142`), and accumulate unbounded preview storage.
-- **Standard & Requirement:** [Vercel](https://vercel.com/docs/deployments/preview-deployments) / [Netlify Previews](https://docs.netlify.com/site-deploys/deploy-previews/) + [CloudFront OAC & Functions](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/cloudfront-functions.html) — keep 100% of hosting inside your AWS account (private versioned S3 `BLOCK_ALL` + CloudFront OAC + optional Route 53/ACM), rewrite subpath deep links & bare `302`s in a JS 2.0 CloudFront Function, auto-expire `previews/` after 14 days via S3 Lifecycle, and optionally gate `/previews/*` (`403 no-store`, IP allowlist, header/cookie, or TV-friendly `?preview_token` one-time cookie bootstrap).
-- **Drop-In Package *(standalone — drop into `infra/` inside a single frontend repo or a shared IaC repo, run via any CI runner)*:** [`@build-once-spa/cdk-spa-preview`](./packages/cdk-spa-preview/README.md) (`BuildOnceSpaConstruct` or standalone `createViewerRequestFunctionCode()`).
+### Problem 2 — Shared Lower Environments Collide, Previews Leak & Third-Party SaaS Hosts Are Blocked
+- **Real-World Cost:** Without isolated per-PR HTTPS URLs, teams overwrite shared `dev`/`stg` buckets and miss HTTPS-only bugs (DRM/EME on Smart TVs; WebAuthn/OAuth/CSP/CORS in healthcare portals). Both **Smart TV streaming orgs** (studio DRM & enterprise CDN/WAF contracts) and **Healthcare/HIPAA teams** (BAA/PHI data residency & security boundaries) cannot route builds through Vercel or Netlify—yet DIY S3/CloudFront setups expose internal previews publicly, break bare prefixes (`/previews/pr-142`), and accumulate unbounded preview storage.
+- **Standard & Requirement:** [Vercel](https://vercel.com/docs/deployments/preview-deployments) / [Netlify Previews](https://docs.netlify.com/site-deploys/deploy-previews/) + [CloudFront OAC & Functions](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/cloudfront-functions.html) — keep 100% of hosting inside your AWS account (private versioned S3 `BLOCK_ALL` + CloudFront OAC + optional Route 53/ACM), rewrite subpath deep links & bare `302`s in a JS 2.0 CloudFront Function, auto-expire `previews/` after 14 days via S3 Lifecycle, and optionally gate `/previews/*` (`403 no-store`, IP allowlist, corporate/VPN header/cookie, or remote-control/kiosk-friendly `?preview_token` one-time cookie bootstrap).
+- **Drop-In Package *(standalone — drop into `infra/` inside a single frontend repo or a shared IaC repo, run via any CI runner)*:** [`@build-once-spa/cdk-spa-preview`](./packages/cdk-spa-preview/README.md) (`BuildOnceSpaConstruct`, `CodeArtifactRegistryConstruct`, or standalone `createViewerRequestFunctionCode()`).
 
 ### Problem 3 — Stale `index.html`, Deleted-Chunk Outages & Canary Cache Poisoning
-- **Real-World Cost:** Uniform CDN TTLs either cache `index.html` too long (serving stale HTML requesting deleted JS chunks) or under-cache hashed assets. Rolling out a risky TV/web release at 100% blasts every user at once, while naive percentage canary routing lets CloudFront cache canary HTML and serve it to stable users.
+- **Real-World Cost:** Uniform CDN TTLs either cache `index.html` too long (serving stale HTML requesting deleted JS chunks) or under-cache hashed assets. Pushing a risky release at 100% blasts every **living-room Smart TV** or **live clinical workstation** simultaneously, while naive percentage canary routing lets CloudFront cache canary HTML and leak it to stable users.
 - **Standard & Requirement:** [RFC 8246 (`Cache-Control: immutable`)](https://www.rfc-editor.org/rfc/rfc8246) — enforce split CDN caching (`max-age=31536000, immutable` for hashed assets vs. `60–300s, must-revalidate` for `index.html` and `version.json`), deterministic `0–100%` IP/cookie/`?release=canary` root splitting with automatic CloudFront cache-key variance, and instant zero-rebuild rollbacks via immutable `/releases/<tag>/` prefixes.
 - **Drop-In Packages:** [`@build-once-spa/cdk-spa-preview`](./packages/cdk-spa-preview/README.md) *(split CloudFront policies & canary router)* + [`@build-once-spa/deploy-cli`](./packages/deploy-cli/README.md) *(split-cache S3 sync headers & targeted invalidations)*.
 
-### Problem 4 — Opaque CI Pipelines & Unverified Deployments
-- **Real-World Cost:** Embedding AWS sync/invalidation/smoke logic in provider-locked CI YAML prevents local verification and lets broken edge rewrites, SHA drift, or missing PR quality checklists reach production silently.
-- **Requirement:** Versioned, CI-agnostic CLI (`check-quality`, `stamp`, `plan`, `deploy`, `verify --browser`, `pr-comment`) plus a zero-install local CloudFront + S3 edge simulator (`npm run dev:edge`) executing the exact JS 2.0 CloudFront Function locally.
+### Problem 4 — Opaque CI Pipelines, Unverified Deployments & Compliance Drift
+- **Real-World Cost:** Embedding AWS sync/invalidation/smoke logic in provider-locked CI YAML prevents local verification and lets broken edge rewrites, SHA drift, or missing governance/audit checks reach production silently—unacceptable for both high-scale **Smart TV releases** and audited **Healthcare deployments**.
+- **Requirement:** Versioned, CI-agnostic CLI (`check-quality`, `lint`, `coverage-gate`, `stamp`, `plan`, `deploy`, `verify --browser`, `pr-comment`) proving deployed commit SHA parity (`version.json`) and live browser boot—plus a zero-install local CloudFront + S3 edge simulator (`npm run dev:edge`) executing the exact JS 2.0 CloudFront Function locally.
 - **Drop-In Package *(standalone — works against any existing S3/CloudFront bucket from any CI runner)*:** [`@build-once-spa/deploy-cli`](./packages/deploy-cli/README.md) *(+ optional GitHub Actions `.github/workflows/spa-preview-release.yml`)*.
 
-### Problem 5 — Hardcoded npm Registries, Out-of-Order Publishing & Consumer Drift
-- **Real-World Cost:** Publishing granular component/SDK packages manually fails on out-of-order internal dependencies, breaks CI retries when a version already exists, leaks `.npmrc` tokens, and couples repos to one registry instead of switching cleanly across npmjs, GitHub Packages, Verdaccio, Artifactory, or AWS CodeArtifact.
-- **Requirement:** Injectable-registry CLI & library that validates manifests and built `dist/` outputs, topologically sorts packages (with cycle detection), rewrites `file:` deps to semver, skips already-published versions idempotently, renders secret-free `${ENV_VAR}` `.npmrc` files, and syncs consumer dependencies.
+### Problem 5 — Hardcoded npm Registries, Out-of-Order Publishing & Enterprise Supply-Chain Drift
+- **Real-World Cost:** Publishing granular component/SDK packages manually fails on out-of-order internal dependencies, breaks CI retries when a version already exists, leaks `.npmrc` tokens, and couples repos to one registry instead of switching cleanly across npmjs, GitHub Packages, Verdaccio, Artifactory, or VPC-isolated **AWS CodeArtifact** required in regulated healthcare and enterprise environments.
+- **Requirement:** Injectable-registry CLI & library that validates manifests and built `dist/` outputs, topologically sorts packages (with cycle detection), rewrites `file:` deps to semver, skips already-published versions idempotently, renders secret-free `${ENV_VAR}` `.npmrc` files, and pairs optionally with IaC-provisioned least-privilege **AWS CodeArtifact** (`CodeArtifactRegistryConstruct`).
 - **Drop-In Package *(100% standalone — zero dependency on SPA bundlers or AWS)*:** [`@build-once-spa/npm-publisher`](./packages/npm-publisher/README.md) *(+ optional GitHub Actions `.github/workflows/npm-publish.yml`)*.
 
 <details>
 <summary><b>Engineering Trade-Offs: Why AWS-Native vs. Vercel/Netlify & Why CloudFront Functions vs. Lambda@Edge?</b></summary>
 
-- **Why AWS-Native instead of Vercel/Netlify:** Smart TV and regulated enterprise AWS orgs frequently cannot route traffic through third-party edge clouds due to enterprise CDN/WAF/geo-blocking contracts, studio DRM / HIPAA data residency, legacy TV TLS cipher requirements, and per-seat SaaS pricing. Private S3 + CloudFront OAC keeps 100% of data inside your AWS account for pennies per month.
+- **Why AWS-Native instead of Vercel/Netlify:** Constrained applications—especially **Smart TV streaming platforms** (studio DRM/EME, enterprise CDN/WAF/geo-blocking contracts, legacy TV TLS cipher suites) and **Healthcare / HIPAA systems** (BAA data residency, private S3 encryption/access logs, VPC/IP-restricted clinical previews)—frequently cannot route builds or traffic through third-party edge SaaS clouds. Private S3 + CloudFront OAC keeps 100% of assets and audit logs inside your AWS account for pennies per month.
 - **Why CloudFront Functions (JS 2.0) instead of Lambda@Edge:** URI rewrites, bare-prefix `302`s, token cookie bootstrap, and FNV-1a canary hashing require zero network I/O. CloudFront Functions run at sub-millisecond latency with zero cold starts at ~1/6th the cost of Lambda@Edge—and run identically locally via `tools/local-edge-server/server.mjs`.
 
 </details>
@@ -82,7 +96,7 @@ Each package owns one focused responsibility and includes its own standalone **`
 
 | Package | Problem Solved | When to Install *(Pick Only What You Need)* | Docs & Walkthrough |
 | :--- | :--- | :--- | :--- |
-| **`@build-once-spa/runtime-base-path`** | Problem 1 | **Webpack 5, Plain JS, Web Components, or legacy Smart TVs (`./legacy`)** *(pulled in automatically by `vite`, `react`, `vue`)* | [README](./packages/runtime-base-path/README.md) · [DEMO](./packages/runtime-base-path/DEMO.md) |
+| **`@build-once-spa/runtime-base-path`** | Problem 1 | **Webpack 5, Plain JS, Web Components, Smart TVs, clinical kiosks, or legacy browsers (`./legacy`)** *(pulled in automatically by `vite`, `react`, `vue`)* | [README](./packages/runtime-base-path/README.md) · [DEMO](./packages/runtime-base-path/DEMO.md) |
 | **`@build-once-spa/vite`** | Problem 1 | **Vite 4+ apps only** *(replaces Webpack's `setWebpackPublicPath` entry split)* | [README](./packages/vite-adapter/README.md) · [DEMO](./packages/vite-adapter/DEMO.md) |
 | **`@build-once-spa/react`** | Problem 1 | **React 18+ apps only** *(optional; skip for Vue or plain JS)* | [README](./packages/react-adapter/README.md) · [DEMO](./packages/react-adapter/DEMO.md) |
 | **`@build-once-spa/vue`** | Problem 1 | **Vue 3 apps only** *(optional; skip for React or plain JS)* | [README](./packages/vue-adapter/README.md) · [DEMO](./packages/vue-adapter/DEMO.md) |
@@ -110,7 +124,7 @@ flowchart TD
     VERIFY["Problem 4: @build-once-spa/deploy-cli verify (SHA parity + bare 302 + deep-link 200 + headless Chromium)"]
 
     subgraph APP["Problem 1: Client Runtime Boot (Pick Your Bundler + Optional UI Adapter)"]
-        BOOT["resolveBasePath() + file:// Smart TV Fallback (@build-once-spa/runtime-base-path)"]
+        BOOT["resolveBasePath() + file:// & Subpath Parity (@build-once-spa/runtime-base-path)"]
         BUNDLER["Webpack: setWebpackPublicPath() OR Vite: buildOnceSpaVitePlugin() (@build-once-spa/vite)"]
         UI["Optional: React (@build-once-spa/react) OR Vue (@build-once-spa/vue) OR Plain JS (none)"]
         BOOT --> BUNDLER --> UI
