@@ -1,0 +1,41 @@
+storage: /tmp/openclient-verdaccio/storage
+plugins: /tmp/openclient-verdaccio/plugins
+
+auth:
+  htpasswd:
+    file: /tmp/openclient-verdaccio/htpasswd
+    max_users: 100
+
+uplinks:
+  npmjs:
+    url: https://registry.npmjs.org/
+
+packages:
+  '@build-once-spa/*':
+    access: $all
+    publish: $all
+    unpublish: $all
+  '@openclient/*':
+    access: $all
+    publish: $all
+    unpublish: $all
+  'shared-browser-client-components':
+    access: $all
+    publish: $all
+    unpublish: $all
+  '**':
+    access: $all
+    publish: $authenticated
+    proxy: npmjs
+
+server:
+  keepAliveTimeout: 60
+
+middlewares:
+  audit:
+    enabled: false
+
+log:
+  type: stdout
+  format: pretty
+  level: warn
