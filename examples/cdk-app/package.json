@@ -10,7 +10,7 @@
     "deploy": "cdk deploy",
     "typecheck": "tsc --noEmit",
     "test:config": "node --test test/parseStackConfig.test.mjs",
-    "test:cdk": "node --test test/SpaPlatformStack.test.mjs"
+    "test:cdk": "node --test test/SpaPlatformStack.test.mjs test/CodeArtifactRegistryConstruct.test.mjs"
   },
   "dependencies": {
     "@build-once-spa/cdk-spa-preview": "0.1.0",

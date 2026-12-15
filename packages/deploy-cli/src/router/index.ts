@@ -1,7 +1,9 @@
 import { createFailedResponse } from '../constants/responses.ts';
 import {
   checkQualityController,
+  coverageGateController,
   helpController,
+  lintController,
   planOrDeployController,
   prCommentController,
   stampController,
@@ -48,6 +50,8 @@ const COMMAND_CONTROLLERS: Record<string, CliController> = {
   verify: verifyController,
   'pr-comment': prCommentController,
   'check-quality': checkQualityController,
+  lint: lintController,
+  'coverage-gate': coverageGateController,
 };
 
 export function applyCliMiddleware(

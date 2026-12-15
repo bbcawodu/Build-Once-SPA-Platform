@@ -23,6 +23,14 @@
     "build": "tsc",
     "test": "node --test src/__tests__/*.test.mjs"
   },
+  "peerDependencies": {
+    "typescript": ">=5.0.0"
+  },
+  "peerDependenciesMeta": {
+    "typescript": {
+      "optional": true
+    }
+  },
   "publishConfig": {
     "access": "public"
   },

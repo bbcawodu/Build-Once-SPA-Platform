@@ -8,7 +8,9 @@ Commands:
   deploy         (same flags as plan; executes AWS CLI steps unless --dry-run is set)
   verify         --url <url> [--expected-sha <sha>] [--deep-link <path>] [--preview-token <token>] [--browser] [--browser-engine <auto|playwright|chrome>] [--expect-selector <css>] [--expect-text <text>]
   pr-comment     --preview-url <url> --manifest-url <url> --sha <sha> [--retention-days <n>] [--verified]
-  check-quality  [--root <repoDir>]`;
+  check-quality  [--root <repoDir>]
+  lint           [--root <repoDir>] [--no-frameworks]
+  coverage-gate  --tests <glob1,glob2> [--root <repoDir>] [--min-lines 80] [--min-branches 75] [--min-funcs 80] [--include <globs>] [--exclude <globs>]`;
 
 export function createSuccessfulResponse<T>(
   message: string,

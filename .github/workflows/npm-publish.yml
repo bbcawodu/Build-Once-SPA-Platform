@@ -38,6 +38,11 @@ on:
         required: false
         type: boolean
         default: true
+      provenance:
+        description: 'Emit SLSA provenance via GitHub OIDC Trusted Publishing (for npmjs.org)'
+        required: false
+        type: boolean
+        default: false
       node_version:
         description: 'Node.js version'
         required: false
@@ -57,6 +62,10 @@ jobs:
   publish:
     name: Plan & Publish Packages
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+      packages: write
     defaults:
       run:
         working-directory: ${{ inputs.working_directory }}
@@ -87,9 +96,13 @@ jobs:
           if [ "${{ inputs.dry_run }}" = "true" ]; then
             DRY_ARGS="--dry-run"
           fi
+          PROVENANCE_ARGS=""
+          if [ "${{ inputs.provenance }}" = "true" ]; then
+            PROVENANCE_ARGS="--provenance"
+          fi
           npx build-once-spa-publish publish \
             --packages-dir "${{ inputs.packages_dir }}" \
             --registry "${{ inputs.registry_url }}" \
             --tag "${{ inputs.tag }}" \
             --access "${{ inputs.access }}" \
-            $SCOPE_ARGS $DRY_ARGS
+            $SCOPE_ARGS $PROVENANCE_ARGS $DRY_ARGS

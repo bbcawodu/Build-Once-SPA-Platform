@@ -4,3 +4,5 @@ export { planOrDeployController } from './planOrDeployController.ts';
 export { verifyController } from './verifyController.ts';
 export { prCommentController } from './prCommentController.ts';
 export { checkQualityController } from './checkQualityController.ts';
+export { lintController } from './lintController.ts';
+export { coverageGateController } from './coverageGateController.ts';

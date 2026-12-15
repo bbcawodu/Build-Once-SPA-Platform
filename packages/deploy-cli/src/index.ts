@@ -46,6 +46,21 @@ export type {
 } from './qualityContract.ts';
 
 export {
+  checkSemanticReadability,
+  expandSimpleGlob,
+  parseCoverageTotals,
+  runCoverageGate,
+  runRfcLint,
+} from './governance/index.ts';
+export type {
+  CoverageGateOptions,
+  CoverageGateReport,
+  ParsedCoverageTotals,
+  RfcLintOptions,
+  RfcLintReport,
+} from './governance/index.ts';
+
+export {
   CLI_USAGE_TEXT,
   createFailedResponse,
   createSuccessfulResponse,

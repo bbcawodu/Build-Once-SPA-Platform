@@ -1,0 +1,29 @@
+import { createSuccessfulResponse } from '../constants/index.ts';
+import type {
+  CliCommandEventWithDeps,
+  CliResponseEnvelope,
+} from '../types/index.ts';
+import { getOptionalFlag } from './flagUtils.ts';
+
+export async function lintController(
+  event: CliCommandEventWithDeps,
+): Promise<CliResponseEnvelope> {
+  const rootDir = getOptionalFlag(event.flags, 'root') ?? event.cwd;
+  const noFrameworks = Boolean(event.flags['no-frameworks']);
+  const report = await event.dependencies.runRfcLint({ rootDir, noFrameworks });
+
+  if (!report.ok) {
+    return {
+      statusCode: 422,
+      ok: false,
+      body: {
+        code: 422,
+        type: 'RFC Lint Failed',
+        message: `RFC-001 AST lint failed (${report.violations.length} violations).`,
+        data: report,
+      },
+    };
+  }
+
+  return createSuccessfulResponse('RFC-001 AST lint passed', report, 200);
+}

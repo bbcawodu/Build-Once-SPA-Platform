@@ -55,9 +55,15 @@ jobs:
           npm test
           npm run test:cdk
 
-      - name: Dry-run package tarballs (npm pack --dry-run)
+      - name: Dry-run topological publish plan (npm-publisher + npm pack)
         if: ${{ inputs.dry_run }}
         run: |
+          node packages/npm-publisher/bin/cli.mjs publish \
+            --packages-dir packages \
+            --scope @build-once-spa \
+            --registry "${{ inputs.registry == 'github' && 'https://npm.pkg.github.com/' || 'https://registry.npmjs.org/' }}" \
+            --skip-registry-check \
+            --dry-run
           for pkg in packages/*; do
             echo "=== Packing ${pkg} ==="
             npm pack --dry-run --workspace="./${pkg}"
@@ -75,3 +81,4 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           NODE_AUTH_TOKEN: ${{ inputs.registry == 'github' && secrets.GITHUB_TOKEN || secrets.NPM_TOKEN }}
           NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
+          NPM_CONFIG_PROVENANCE: ${{ inputs.registry == 'npm' && 'true' || 'false' }}

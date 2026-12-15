@@ -28,8 +28,9 @@
     "test:integration": "node --test tests/integration/*.test.mjs",
     "test:cdk": "npm run test:cdk --workspace=@build-once-spa/example-cdk-app",
     "typecheck:tools": "tsc -p tools/tsconfig.json --noEmit",
-    "typecheck": "npm run typecheck --workspaces --if-present && npm run typecheck:tools",
-    "build": "npm run build -w @build-once-spa/runtime-base-path -w @build-once-spa/cdk-spa-preview -w @build-once-spa/deploy-cli -w @build-once-spa/npm-publisher && npm run build -w @build-once-spa/react -w @build-once-spa/vue -w @build-once-spa/vite && npm run build -w @build-once-spa/example-react-webpack -w @build-once-spa/example-vue-webpack"
+    "typecheck": "npm run build:packages && npm run typecheck --workspaces --if-present && npm run typecheck:tools",
+    "build:packages": "npm run build -w @build-once-spa/runtime-base-path -w @build-once-spa/cdk-spa-preview -w @build-once-spa/deploy-cli -w @build-once-spa/npm-publisher && npm run build -w @build-once-spa/react -w @build-once-spa/vue -w @build-once-spa/vite",
+    "build": "npm run build:packages && npm run build -w @build-once-spa/example-react-webpack -w @build-once-spa/example-vue-webpack"
   },
   "license": "MIT"
 }
