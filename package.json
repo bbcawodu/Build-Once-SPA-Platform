@@ -13,7 +13,9 @@
   "scripts": {
     "dev:edge": "node tools/local-edge-server/server.ts",
     "quality:check": "node packages/deploy-cli/bin/cli.mjs check-quality --root .",
+    "lint": "node tools/lint-rfc001.ts .",
     "release:check": "node tools/check-publish-readiness.ts",
+    "test:coverage": "node --test --experimental-test-coverage packages/runtime-base-path/src/__tests__/*.test.mjs packages/vite-adapter/src/__tests__/*.test.mjs packages/cdk-spa-preview/src/__tests__/*.test.mjs packages/deploy-cli/src/__tests__/*.test.mjs packages/npm-publisher/src/__tests__/*.test.mjs",
     "changeset": "npx --yes @changesets/cli",
     "version-packages": "npx --yes @changesets/cli version",
     "release": "npm run build && npx --yes @changesets/cli publish",

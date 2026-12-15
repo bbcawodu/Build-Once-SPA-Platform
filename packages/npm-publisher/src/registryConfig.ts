@@ -85,7 +85,7 @@ export async function checkPackageVersionExists(options: {
 }): Promise<{ exists: boolean; status: number }> {
   const { name, version, registry, authToken } = options;
   const fetchFn: FetchLike =
-    options.fetchImpl ?? (globalThis.fetch as unknown as FetchLike);
+    options.fetchImpl ?? ((u, init) => globalThis.fetch(u, init));
   const encodedName = encodeURIComponent(name).replace('%2F', '%2f');
   const url = `${registry.registryUrl}${encodedName}`;
   const headers: Record<string, string> = {

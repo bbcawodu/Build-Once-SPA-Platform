@@ -15,13 +15,13 @@ async function main() {
 
   if (typeof response.rawText === 'string') {
     console.log(response.rawText);
-  } else if (response.ok && response.data !== undefined) {
-    console.log(JSON.stringify(response.data, null, 2));
+  } else if (response.ok && response.body?.data !== undefined) {
+    console.log(JSON.stringify(response.body.data, null, 2));
   } else if (!response.ok) {
-    if (response.data !== undefined) {
-      console.log(JSON.stringify(response.data, null, 2));
+    if (response.body?.data !== undefined) {
+      console.log(JSON.stringify(response.body.data, null, 2));
     } else {
-      console.error(response.message ?? 'Publish command failed.');
+      console.error(response.body?.message ?? 'Publish command failed.');
     }
     process.exitCode = 1;
   }

@@ -4,11 +4,17 @@ import { buildPublishPlan } from './publishPlanner.ts';
 import { createRegistryConfig, renderNpmrc } from './registryConfig.ts';
 import type { CommandRunner, FetchLike } from './types.ts';
 
+export interface PublishCliEnvelopeBody {
+  readonly code: number;
+  readonly type: string;
+  readonly message: string;
+  readonly data?: unknown;
+}
+
 export interface PublishCliResponse {
   readonly ok: boolean;
+  readonly body: PublishCliEnvelopeBody;
   readonly rawText?: string;
-  readonly data?: unknown;
-  readonly message?: string;
 }
 
 function parseFlags(argv: ReadonlyArray<string>): Record<string, string | boolean> {
@@ -54,7 +60,12 @@ export async function dispatchPublishCliCommand(
 
   if (command === 'render-npmrc') {
     const cfg = createRegistryConfig(registryOpts);
-    return { ok: true, rawText: renderNpmrc(cfg) };
+    const npmrc = renderNpmrc(cfg);
+    return {
+      ok: true,
+      rawText: npmrc,
+      body: { code: 200, type: 'NPMRC_RENDERED', message: 'Rendered .npmrc', data: { npmrc } },
+    };
   }
 
   if (command === 'plan' || command === 'publish') {
@@ -68,35 +79,59 @@ export async function dispatchPublishCliCommand(
     });
 
     if (command === 'plan') {
-      return { ok: plan.ok, data: plan };
+      return {
+        ok: plan.ok,
+        body: {
+          code: plan.ok ? 200 : 422,
+          type: plan.ok ? 'PUBLISH_PLAN_READY' : 'PUBLISH_PLAN_INVALID',
+          message: plan.ok ? 'Publish plan validated' : 'One or more packages failed validation',
+          data: plan,
+        },
+      };
     }
 
     const report = await executePublishPlan(plan, {
       dryRun: Boolean(flags['dry-run']),
       runner: context.runner,
     });
-    return { ok: report.ok, data: report };
+    return {
+      ok: report.ok,
+      body: {
+        code: report.ok ? 200 : 500,
+        type: report.ok ? 'PUBLISH_COMPLETED' : 'PUBLISH_FAILED',
+        message: report.ok ? 'Publish completed' : 'Publish execution failed',
+        data: report,
+      },
+    };
   }
 
+  const isHelp = command === 'help' || command === '--help';
+  const helpText = [
+    'Usage: build-once-spa-publish <command> [options]',
+    '',
+    'Commands:',
+    '  plan          Discover, topologically sort, validate, and diff packages against an injected npm registry',
+    '  publish       Execute an idempotent topological npm publish against an injected npm registry',
+    '  render-npmrc  Emit a scoped .npmrc referencing an injectable registry URL & token env variable',
+    '',
+    'Options:',
+    '  --packages-dir <dir>     Package root or multi-package directory (default: .)',
+    '  --registry <url>         Injectable npm registry URL (or NPM_REGISTRY_URL)',
+    '  --scope <@scope>         Optional npm scope routing (e.g. @openclient)',
+    '  --tag <dist-tag>         npm dist-tag (default: latest)',
+    '  --access <mode>          public | restricted (default: public)',
+    '  --auth-token-env <NAME>  Env var holding registry token (default: NPM_TOKEN)',
+    '  --dry-run                Run npm publish --dry-run',
+    '  --skip-registry-check    Plan without querying remote registry metadata',
+  ].join('\n');
+
   return {
-    ok: command === 'help' || command === '--help',
-    rawText: [
-      'Usage: build-once-spa-publish <command> [options]',
-      '',
-      'Commands:',
-      '  plan          Discover, topologically sort, validate, and diff packages against an injected npm registry',
-      '  publish       Execute an idempotent topological npm publish against an injected npm registry',
-      '  render-npmrc  Emit a scoped .npmrc referencing an injectable registry URL & token env variable',
-      '',
-      'Options:',
-      '  --packages-dir <dir>     Package root or multi-package directory (default: .)',
-      '  --registry <url>         Injectable npm registry URL (or NPM_REGISTRY_URL)',
-      '  --scope <@scope>         Optional npm scope routing (e.g. @openclient)',
-      '  --tag <dist-tag>         npm dist-tag (default: latest)',
-      '  --access <mode>          public | restricted (default: public)',
-      '  --auth-token-env <NAME>  Env var holding registry token (default: NPM_TOKEN)',
-      '  --dry-run                Run npm publish --dry-run',
-      '  --skip-registry-check    Plan without querying remote registry metadata',
-    ].join('\n'),
+    ok: isHelp,
+    rawText: helpText,
+    body: {
+      code: isHelp ? 200 : 400,
+      type: isHelp ? 'CLI_HELP' : 'UNKNOWN_COMMAND',
+      message: isHelp ? 'CLI usage' : `Unknown command: ${command}`,
+    },
   };
 }
