@@ -12,13 +12,14 @@ An open-source reference architecture and reusable AWS CDK v2 construct for engi
 
 ## Real-World Problems This Package Solves
 
-Before defining requirements, here are the five concrete operational problems frontend, Smart TV, and enterprise AWS teams hit with standard React/Vue SPA deployments:
+Before defining requirements, here are the six concrete operational problems frontend, Smart TV, and enterprise AWS teams hit with standard React/Vue SPA deployments and multi-package component libraries:
 
 1. **Problem 1 — Rebuilding Per Environment Breaks QA-to-Production Parity & Multi-OEM Certification:** Standard Webpack SPAs freeze `PUBLIC_URL` at compile time. Rebuilding separately for `dev`, `stg`, `prd`, and partner subpaths means the bytes QA verified are never byte-for-byte what ship to production—and when Smart TV OEMs (Samsung Tizen, LG WebOS, Hisense VIDAA) approve releases on different days, teams cannot safely pin multiple certified versions side-by-side from one artifact.
 2. **Problem 2 — Shared Lower Environments Cause Collisions & "Works on Localhost" Blind Spots:** Without cheap, isolated HTTPS URLs per pull request, engineers overwrite one another on shared `dev`/`stg` buckets and fall back to local dev servers—missing real-device bugs that only appear over deployed HTTPS (Widevine/PlayReady DRM/EME, Smart TV MSE/memory limits, CORS/CSP, and CDN cache behavior).
 3. **Problem 3 — Subpath Mounts & Packaged Smart TV Containers Break Deep Links, Lazy Chunks & Static Assets:** Mounting a build under `/previews/pr-142/` breaks relative `./` chunk fetches on nested deep-link refreshes (`/previews/pr-142/items/99`), breaks bare prefix visits (`/previews/pr-142`), and breaks `public/` assets and redirects. Running the same bundle inside a packaged Smart TV container (`file://` on Tizen `.wgt` / WebOS `.ipk`) breaks root-relative `/` paths against the device filesystem and fails on older TV WebViews lacking `globalThis`.
 4. **Problem 4 — SaaS Hosting Restrictions & Fragile Hand-Rolled AWS Setups:** Smart TV and regulated AWS organizations cannot route production or pre-release builds through Vercel/Netlify due to enterprise CDN/WAF contracts, legacy TV TLS constraints, and studio DRM/HIPAA data residency—yet DIY S3/CloudFront setups routinely suffer from publicly exposed internal previews, unbounded stale preview folders, stale `index.html` fetching deleted JS chunks, or canary HTML cross-polluting stable CDN cache.
 5. **Problem 5 — Edge Routing Changes Cannot Be Verified Before Cloud Deployment:** CloudFront Function rewrites, preview token gates, and canary traffic splits are typically opaque until deployed to AWS, turning simple routing changes into slow deploy-and-pray cycles.
+6. **Problem 6 — Hardcoded npm Registries, Out-of-Order Multi-Package Publishing & Consumer Drift:** Modular SPA architectures split UI components and domain libraries across many scoped packages (`@org/core`, `@org/atoms`, `@org/components`). Publishing them manually fails on out-of-order internal dependencies, breaks CI retries when a version already exists, leaks hardcoded registry URLs or tokens in `.npmrc`, and leaves downstream app composers out of sync with the target registry (npmjs, GitHub Packages, Verdaccio, Artifactory, or AWS CodeArtifact).
 
 ---
 
@@ -45,6 +46,10 @@ Each requirement below maps directly to the real-world problems above:
 ### 5. Zero-Install Local Edge Parity & Automated Verification *(Solves Problem 5)*
 - **Requirement:** Execute the exact CloudFront Functions JS 2.0 routing, preview gating, and canary split logic locally over HTTP (`npm run dev:edge`), backed by automated unit tests (`npm run test:unit`) and live local-instance HTTP integration tests (`npm run test:integration`).
 - **What It Solves:** Lets engineers verify bare-prefix `302`s, subpath deep-link hard refreshes, `403` preview gates, cookie bootstrap flows, and canary splits in milliseconds on `localhost` before deploying a single CDK change to AWS.
+
+### 6. Registry-Injectable, Idempotent Topological Package Publishing *(Solves Problem 6)*
+- **Requirement:** Provide a standalone publisher CLI & library (`@build-once-spa/npm-publisher`) that accepts any injectable npm registry URL (`NPM_REGISTRY_URL` / `--registry`), renders secret-free scoped `.npmrc` files (`${ENV_VAR}` placeholders), discovers and topologically sorts multi-package workspaces, rewrites local `file:` dependencies to semver ranges, skips already-published versions idempotently, and syncs downstream consumer dependencies.
+- **What It Solves:** Enables teams to publish granular component and platform libraries cleanly to npmjs, GitHub Packages, Verdaccio, Artifactory, or AWS CodeArtifact without hardcoded registries, dependency ordering failures, or manual `.npmrc` drift.
 
 ---
 
@@ -116,16 +121,20 @@ Standard React/Vue Webpack SPAs bake `PUBLIC_URL` (or `base`) into bundles at **
 - **Concern:** Managed SaaS hosts provide excellent PR previews for standard web apps, but Smart TV and regulated enterprise AWS organizations frequently cannot adopt them due to enterprise CDN/WAF/geo-blocking contracts (CloudFront/Akamai), legacy TV TLS cipher requirements, studio DRM / HIPAA / Infosec data-residency boundaries prohibiting third-party edge clouds, and per-seat/per-bandwidth SaaS pricing.
 - **Fix:** Every resource stays inside the organization's own AWS account using private versioned S3 (`BLOCK_ALL`, `S3_MANAGED`, `enforceSSL: true`), CloudFront OAC, ACM, Route 53, and GitHub Actions OIDC—keeping hundreds of ephemeral PR previews to pennies per month.
 
-### Package Responsibilities
+### Package Responsibilities & Standalone Guides
 
-| Layer | Package | Responsibility |
-| :--- | :--- | :--- |
-| **Core Runtime** | `@build-once-spa/runtime-base-path` | Dynamically resolves the active mount prefix at boot (`resolveBasePath`), sets Webpack's `__webpack_public_path__` before async chunks load, and normalizes static asset, external script, and auth redirect URLs. |
-| **React Adapter** | `@build-once-spa/react` | Exposes `RuntimeBasePathProvider`, `useRuntimeBasePath()`, and router `basename` integration for React + React Router. |
-| **Vue 3 Adapter** | `@build-once-spa/vue` | Exposes a Vue 3 plugin (`createRuntimeBasePathPlugin`), `useRuntimeBasePath()` composable, and Vue Router base-path helper. |
-| **AWS CDK v2 Construct** | `@build-once-spa/cdk-spa-preview` | Provisions a versioned S3 bucket (OAC), CloudFront distribution with split CDN cache policies (1-year immutable hashed assets vs. short-TTL `index.html`), subpath-aware SPA deep-link routing via a CloudFront Function, optional Route 53 + ACM custom domain, and 14-day S3 lifecycle cleanup for ephemeral `previews/` prefixes. |
-| **CI/CD & Quality CLI** | `@build-once-spa/deploy-cli` | CI-agnostic CLI & library (`stamp`, `plan`, `deploy`, `verify`, `pr-comment`, `check-quality`) that enforces `version.json` provenance, split-cache S3/CloudFront promotion, live post-deploy smoke verification, and PR quality contracts across GitHub Actions, GitLab CI, CodeBuild, or local terminals. |
-| **Reusable GitHub Workflow** | `.github/workflows/spa-preview-release.yml` (`workflow_call`) | Thin reusable GitHub Actions orchestrator delegating all deploy and verification logic to `@build-once-spa/deploy-cli` so consuming repos adopt the full pipeline in ~12 lines of YAML. |
+Each package in `packages/*` owns one clearly isolated responsibility and can be installed and used independently. Open any package's dedicated **`README.md`** for full installation, standalone usage examples, API/CLI tables, and troubleshooting:
+
+| Layer | Package | Standalone Guide | Responsibility |
+| :--- | :--- | :--- | :--- |
+| **Core Runtime** | `@build-once-spa/runtime-base-path` | [`packages/runtime-base-path/README.md`](./packages/runtime-base-path/README.md) | Zero-dependency runtime base-path resolution (`resolveBasePath`), Webpack `__webpack_public_path__`, asset/redirect normalization, packaged Smart TV (`file://`) fallback, and ES2017 `./legacy` target. |
+| **React Adapter** | `@build-once-spa/react` | [`packages/react-adapter/README.md`](./packages/react-adapter/README.md) | `RuntimeBasePathProvider`, `useRuntimeBasePath()`, `<StaticImg>`, and `getReactRouterBasename()` for React 18+ and React Router. |
+| **Vue 3 Adapter** | `@build-once-spa/vue` | [`packages/vue-adapter/README.md`](./packages/vue-adapter/README.md) | Vue 3 plugin (`createRuntimeBasePathPlugin`), `useRuntimeBasePath()` composable, `$assetUrl`/`$basePath` helpers, and `getVueRouterBase()` for Vue Router. |
+| **Vite Adapter** | `@build-once-spa/vite` | [`packages/vite-adapter/README.md`](./packages/vite-adapter/README.md) | Drop-in Vite plugin (`buildOnceSpaVitePlugin`) wiring `base: './'`, `experimental.renderBuiltUrl`, and synchronous `<head>` runtime base-path bootstrap injection. |
+| **AWS CDK v2 Construct** | `@build-once-spa/cdk-spa-preview` | [`packages/cdk-spa-preview/README.md`](./packages/cdk-spa-preview/README.md) | Provisions private versioned S3 (OAC), CloudFront with split CDN cache policies, JS 2.0 subpath SPA router/preview gate/canary splitter, optional Route 53 + ACM, and 14-day preview lifecycle rules. |
+| **CI/CD & Quality CLI** | `@build-once-spa/deploy-cli` | [`packages/deploy-cli/README.md`](./packages/deploy-cli/README.md) | CI-agnostic `build-once-spa` CLI & library (`stamp`, `plan`, `deploy`, `verify`, `pr-comment`, `check-quality`) with live HTTP + headless Chromium smoke verification. |
+| **Injectable-Registry npm Publisher** | `@build-once-spa/npm-publisher` | [`packages/npm-publisher/README.md`](./packages/npm-publisher/README.md) | Registry-injectable `build-once-spa-publish` CLI & library (`plan`, `publish`, `render-npmrc`, consumer dependency sync) for idempotent topological publishing to npmjs, GitHub Packages, Verdaccio, Artifactory, or CodeArtifact. |
+| **Reusable GitHub Workflows** | `.github/workflows/{spa-preview-release,npm-publish}.yml` | [`deploy-cli`](./packages/deploy-cli/README.md#reusable-github-actions-workflow-spa-preview-releaseyml) · [`npm-publisher`](./packages/npm-publisher/README.md#reusable-github-actions-workflow-npm-publishyml) | Thin `workflow_call` orchestrators delegating SPA preview/release promotion to `deploy-cli` and multi-package publishing to `npm-publisher`. |
 
 ---
 
@@ -156,6 +165,14 @@ flowchart TD
         ASSETS["4. Static Asset & Redirect URL Normalization"]
     end
 
+    subgraph PUB["Multi-Package Publishing (@build-once-spa/npm-publisher)"]
+        NPUB["build-once-spa-publish (Topological Sort + Validation + Idempotent Publish)"]
+        REG["Injected npm Registry (npmjs / GitHub Packages / Verdaccio / Artifactory / CodeArtifact)"]
+        SYNC["Consumer Dependency Sync + Scoped .npmrc"]
+        NPUB --> REG --> SYNC
+    end
+
+    SYNC --> CI
     CI --> PR
     CI --> REL
     CI --> ROOT
@@ -215,7 +232,7 @@ All automated tests and the local CloudFront + S3 edge simulator use **Node's bu
 ### 1. Run Automated Unit & Integration Test Suites
 
 ```bash
-# Run everything (27 unit tests + 5 live HTTP & headless Chromium integration tests)
+# Run everything (41 unit & live HTTP/Chromium integration tests; plus npm run test:cdk for 2 CDK template tests)
 npm test
 
 # Or run each layer independently
@@ -328,93 +345,42 @@ Beyond standard web SPA hosting, Smart TV living-room fleets and regulated enter
 
 ---
 
-## Consuming the CI/CD & Quality Contract
+## Consuming Each Package Independently
 
-All deployment and quality-gate logic is abstracted into **`@build-once-spa/deploy-cli`** so it is versioned, unit-tested, and CI-provider-agnostic.
+Every package is self-contained and documented with copy-pasteable standalone usage instructions, configuration tables, and troubleshooting:
 
-### Option A — GitHub Actions Reusable Workflow (`workflow_call`)
-
-Consuming React or Vue repositories adopt the entire build-once, PR preview, smoke verification, and release promotion pipeline in ~15 lines of YAML:
-
-```yaml
-name: SPA Preview & Release
-on:
-  pull_request:
-  push:
-    branches: [main]
-
-jobs:
-  spa:
-    uses: bbcawodu/Build-Once-SPA-Platform/.github/workflows/spa-preview-release.yml@main
-    with:
-      app_name: my-portal
-      build_command: npm run build
-      dist_dir: dist
-      spa_bucket_name: ${{ vars.SPA_BUCKET_NAME }}
-      cloudfront_distribution_id: ${{ vars.CLOUDFRONT_DISTRIBUTION_ID }}
-      spa_site_url: ${{ vars.SPA_SITE_URL }}
-    secrets: inherit
-```
-
-### Option B — Any CI System or Local Terminal (`@build-once-spa/deploy-cli`)
-
-Teams on GitLab CI, AWS CodeBuild, Jenkins, or local release scripts invoke the exact same commands directly:
-
-```bash
-# 1. Enforce repo PR quality contract
-node packages/deploy-cli/bin/cli.mjs check-quality --root .
-
-# 2. Stamp version.json provenance manifest into compiled dist/
-node packages/deploy-cli/bin/cli.mjs stamp --dist dist --sha "$GIT_SHA" --ref main
-
-# 3. Preview exact AWS S3 + CloudFront commands without credentials (--dry-run / plan)
-node packages/deploy-cli/bin/cli.mjs plan \
-  --mode preview --dist dist --bucket my-bucket --pr 142 --site-url https://portal.example.com
-
-# 4. Run live HTTP + optional headless Chromium smoke verification against CloudFront OR localhost
-node packages/deploy-cli/bin/cli.mjs verify \
-  --url http://127.0.0.1:4173/previews/pr-142/ --expected-sha 1111aaaa \
-  --browser --expect-selector "#diagnostics" --expect-text "/previews/pr-142"
-```
+- **Runtime & Bundlers:**
+  - [`@build-once-spa/runtime-base-path`](./packages/runtime-base-path/README.md) — Webpack async bootstrap (`setWebpackPublicPath`), `resolveBasePath`, asset/redirect helpers, packaged `file://` TV fallback, and ES2017 `./legacy` entry.
+  - [`@build-once-spa/vite`](./packages/vite-adapter/README.md) — `buildOnceSpaVitePlugin()` (`experimental.renderBuiltUrl` + synchronous `<head>` bootstrap) and `createViteRuntimeBootstrapScript()`.
+  - [`@build-once-spa/react`](./packages/react-adapter/README.md) — `RuntimeBasePathProvider`, `useRuntimeBasePath()`, `<StaticImg>`, and `getReactRouterBasename()`.
+  - [`@build-once-spa/vue`](./packages/vue-adapter/README.md) — `createRuntimeBasePathPlugin()`, `useRuntimeBasePath()`, `$assetUrl`/`$basePath`, and `getVueRouterBase()`.
+- **AWS Hosting & Edge Routing:**
+  - [`@build-once-spa/cdk-spa-preview`](./packages/cdk-spa-preview/README.md) — `BuildOnceSpaConstruct` (private S3 OAC, split CDN cache policies, preview access control, canary routing, Route 53/ACM) and standalone `createViewerRequestFunctionCode()`.
+- **CI/CD Deployment, Verification & Multi-Package Publishing:**
+  - [`@build-once-spa/deploy-cli`](./packages/deploy-cli/README.md) — `build-once-spa` CLI (`check-quality`, `stamp`, `plan`, `deploy`, `verify`, `pr-comment`), programmatic API, and reusable `.github/workflows/spa-preview-release.yml`.
+  - [`@build-once-spa/npm-publisher`](./packages/npm-publisher/README.md) — `build-once-spa-publish` CLI (`plan`, `publish`, `render-npmrc`), topological registry-injectable publishing (`NPM_REGISTRY_URL`), consumer `.npmrc`/dependency sync (`syncConsumerPackageDependencies`), and reusable `.github/workflows/npm-publish.yml`.
 
 ---
 
-## Vite Integration (`@build-once-spa/vite`)
+## Publishing & Release Management (Changesets & Injectable Registry)
 
-For Vite-based React or Vue apps, drop `buildOnceSpaVitePlugin()` into `vite.config.ts`:
-
-```ts
-import { defineConfig } from 'vite';
-import react from '@vitejs/plugin-react';
-import { buildOnceSpaVitePlugin } from '@build-once-spa/vite';
-
-export default defineConfig({
-  plugins: [react(), buildOnceSpaVitePlugin()],
-});
-```
-
-What the plugin configures automatically:
-- Sets `base: './'` and wires `experimental.renderBuiltUrl` so dynamic JS chunks/assets resolve at runtime via `window.__BUILD_ONCE_RESOLVE_ASSET__`, while CSS `url(...)` stays relative to the stylesheet directory.
-- Injects a tiny ES5/ES2017-safe synchronous script at the top of `<head>` (`head-prepend`) that resolves `window.__BUILD_ONCE_BASE_PATH__`, injects `<base href="<resolvedBasePath>/">` for hosted HTTP/HTTPS deep links, and automatically falls back to `./` without `<base href="/">` on packaged Smart TV (`file://`) containers.
-
----
-
-## Publishing & Release Management (Changesets)
-
-All six packages under `packages/*` are configured with Changesets (`.changeset/config.json`), explicit `files` whitelists, `exports` maps, and public npm / GitHub Packages metadata:
+All **7 packages** under `packages/*` are configured with Changesets (`.changeset/config.json`), explicit `files` whitelists, `exports` maps, and public npm / GitHub Packages metadata—and can also be published topologically to any private or public registry using [`@build-once-spa/npm-publisher`](./packages/npm-publisher/README.md):
 
 ```bash
 # Record a semantic version bump & changelog entry on a feature branch
 npm run changeset
 
-# Validate publish metadata & Changesets integrity locally (also runs in CI)
+# Validate publish metadata & Changesets integrity locally across all 7 packages (also runs in CI)
 npm run release:check
 
 # Bump versions & changelogs locally (or let .github/workflows/release.yml open a Release PR)
 npm run version-packages
+
+# Plan or dry-run topological publishing to any injected registry via @build-once-spa/npm-publisher
+npx build-once-spa-publish plan --packages-dir packages --scope @build-once-spa --skip-registry-check
 ```
 
-Trigger **`.github/workflows/release.yml`** manually via `workflow_dispatch` with `registry: npm | github` and `dry_run: true` to verify every package tarball (`npm pack --dry-run`) before publishing.
+Trigger **`.github/workflows/release.yml`** manually via `workflow_dispatch` with `registry: npm | github` and `dry_run: true` to verify every package tarball (`npm pack --dry-run`) before publishing, or call **`.github/workflows/npm-publish.yml`** from downstream component repositories (see [`packages/npm-publisher/README.md`](./packages/npm-publisher/README.md#reusable-github-actions-workflow-npm-publishyml)).
 
 ---
 
