@@ -8,6 +8,7 @@ import type { verifyLiveDeployment } from '../verifyDeployment.ts';
 
 export type CliFlags = Record<string, string | boolean>;
 
+/** Injectable domain service table supplied to CLI controllers via middleware for testability. */
 export interface CliServices {
   stampVersionManifest: typeof stampVersionManifest;
   buildDeployPlan: typeof buildDeployPlan;
@@ -19,6 +20,7 @@ export interface CliServices {
 
 export type CliDependencies = CliServices;
 
+/** Parsed CLI invocation payload before dependency injection middleware attaches services. */
 export interface CliCommandEvent {
   command: string;
   flags: CliFlags;
@@ -26,10 +28,12 @@ export interface CliCommandEvent {
   dependencies?: CliDependencies;
 }
 
+/** CLI invocation payload guaranteed to carry injected domain services for controller execution. */
 export interface CliCommandEventWithDeps extends CliCommandEvent {
   dependencies: CliDependencies;
 }
 
+/** Structured JSON body serialized by the CLI response envelope. */
 export interface CliResponseBody<T = unknown> {
   code: number;
   type: string;
@@ -37,6 +41,7 @@ export interface CliResponseBody<T = unknown> {
   data?: T;
 }
 
+/** Uniform HTTP-style CLI execution result separating exit status, raw output, and structured payload. */
 export interface CliResponseEnvelope<T = unknown> {
   statusCode: number;
   ok: boolean;

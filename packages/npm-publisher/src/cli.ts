@@ -4,6 +4,7 @@ import { buildPublishPlan } from './publishPlanner.ts';
 import { createRegistryConfig, renderNpmrc } from './registryConfig.ts';
 import type { CommandRunner, FetchLike } from './types.ts';
 
+/** Structured JSON status body returned inside every npm-publisher CLI envelope. */
 export interface PublishCliEnvelopeBody {
   readonly code: number;
   readonly type: string;
@@ -11,6 +12,7 @@ export interface PublishCliEnvelopeBody {
   readonly data?: unknown;
 }
 
+/** Uniform CLI command result carrying success state, structured payload, and optional text output. */
 export interface PublishCliResponse {
   readonly ok: boolean;
   readonly body: PublishCliEnvelopeBody;

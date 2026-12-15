@@ -1,3 +1,4 @@
+/** Minimal Chrome DevTools Protocol client surface for headless browser smoke probes. */
 export interface CdpSession {
   send: (
     method: string,
@@ -17,6 +18,7 @@ function connectWebSocket(wsUrl: string, timeoutMs: number): Promise<WebSocket> 
       () => reject(new Error('CDP WebSocket connect timeout')),
       timeoutMs,
     );
+
     ws.addEventListener('open', () => {
       clearTimeout(timer);
       resolve(ws);
@@ -49,10 +51,11 @@ export async function createCdpSession(
     number,
     { resolve: (val: Record<string, unknown>) => void; reject: (err: Error) => void }
   >();
+  let nextId = 1;
+
   const consoleErrors: string[] = [];
   const pageErrors: string[] = [];
   const failedResponses: Array<{ url: string; status: number }> = [];
-  let nextId = 1;
   let loadResolve: (() => void) | undefined;
   const loadPromise = new Promise<void>((resolve) => {
     loadResolve = resolve;
@@ -100,6 +103,7 @@ export async function createCdpSession(
         pending.delete(id);
         reject(new Error(`CDP timeout waiting for ${method}`));
       }, timeoutMs);
+
       pending.set(id, {
         resolve: (val) => {
           clearTimeout(timer);

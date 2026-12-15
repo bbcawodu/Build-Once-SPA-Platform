@@ -3,6 +3,7 @@ import { Construct } from 'constructs';
 import { BuildOnceSpaConstruct } from '@build-once-spa/cdk-spa-preview';
 import type { BuildOnceSpaConstructProps } from '@build-once-spa/cdk-spa-preview';
 
+/** CDK stack properties binding a deployable stack to its `BuildOnceSpaConstruct` config. */
 export interface SpaPlatformStackProps extends cdk.StackProps {
   readonly spa: BuildOnceSpaConstructProps;
 }

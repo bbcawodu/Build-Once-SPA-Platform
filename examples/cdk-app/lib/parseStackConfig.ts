@@ -5,6 +5,7 @@ import type {
   PreviewAccessControlConfig,
 } from '@build-once-spa/cdk-spa-preview';
 
+/** Raw CDK CLI `-c key=value` context inputs parsed into typed SPA construct properties. */
 export interface StackContextInput {
   appName?: string;
   env?: string;

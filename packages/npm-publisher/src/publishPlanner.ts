@@ -1,8 +1,8 @@
 import {
   discoverPublishablePackages,
   topologicalSortPackages,
-  validatePackageForPublish,
 } from './packageGraph.ts';
+import { validatePackageForPublish } from './packageValidation.ts';
 import {
   checkPackageVersionExists,
   createRegistryConfig,
@@ -15,6 +15,7 @@ import type {
   PublishPlanEntry,
 } from './types.ts';
 
+/** Discovery, registry-override, and lookup inputs for building an idempotent publish plan. */
 export interface BuildPublishPlanOptions extends CreateRegistryConfigOptions {
   packagesDir: string;
   skipRegistryCheck?: boolean;

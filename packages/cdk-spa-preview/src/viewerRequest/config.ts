@@ -52,6 +52,7 @@ export function normalizeViewerRequestConfig(
   const normalizedCanaryPath = canary
     ? normalizeReleasePath(canary.canaryReleasePath)
     : '';
+
   const canaryConfig =
     canary && normalizedCanaryPath
       ? {

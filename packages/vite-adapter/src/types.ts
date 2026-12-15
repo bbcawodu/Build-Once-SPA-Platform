@@ -3,6 +3,7 @@ import type {
   ResolveBasePathOptions,
 } from '@build-once-spa/runtime-base-path';
 
+/** Structural subset of Vite's `experimental.renderBuiltUrl` context passed during build emit. */
 export interface ViteRenderBuiltUrlContext {
   hostId: string;
   hostType: 'js' | 'css' | 'html';
@@ -15,6 +16,7 @@ export type ViteRenderBuiltUrlResult =
   | { relative?: boolean; runtime?: string }
   | undefined;
 
+/** Minimal Vite HTML tag descriptor injected by `transformIndexHtml` for bootstrap scripts. */
 export interface ViteHtmlTagDescriptor {
   tag: string;
   attrs?: Record<string, string | boolean | undefined>;
@@ -22,6 +24,7 @@ export interface ViteHtmlTagDescriptor {
   injectTo?: 'head' | 'body' | 'head-prepend' | 'body-prepend';
 }
 
+/** Zero-dependency Vite plugin contract implemented by `buildOnceSpaVitePlugin`. */
 export interface VitePluginLike {
   name: string;
   enforce?: 'pre' | 'post';
@@ -40,6 +43,7 @@ export interface VitePluginLike {
   };
 }
 
+/** Configuration options for the build-once Vite plugin's runtime asset resolver and `<base>` tag. */
 export interface BuildOnceVitePluginOptions {
   /** Mount prefix patterns matched at runtime against `window.location.pathname`. */
   mountPatterns?: readonly BasePathPattern[];
@@ -55,6 +59,7 @@ export interface BuildOnceVitePluginOptions {
   packagedProtocols?: readonly string[];
 }
 
+/** Options for registering the global runtime asset resolver function expected by Vite chunks. */
 export interface InstallViteAssetResolverOptions extends ResolveBasePathOptions {
   /** Global function name assigned on the runtime global. Defaults to `'__BUILD_ONCE_RESOLVE_ASSET__'`. */
   resolverGlobalName?: string;

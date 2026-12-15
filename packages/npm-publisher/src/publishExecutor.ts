@@ -32,6 +32,7 @@ export const defaultCommandRunner: CommandRunner = async (command, args, options
   }
 };
 
+/** Execution controls allowing dry-run publishing and injected subprocess runners for tests. */
 export interface ExecutePublishPlanOptions {
   dryRun?: boolean;
   runner?: CommandRunner;

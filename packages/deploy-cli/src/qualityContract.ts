@@ -12,6 +12,7 @@ export const REQUIRED_PR_TEMPLATE_SECTIONS: readonly string[] = Object.freeze([
   'Operational Readiness Checklist',
 ]);
 
+/** Deployment metadata rendered into an idempotent GitHub PR preview status comment. */
 export interface RenderPrCommentInput {
   previewUrl: string;
   manifestUrl: string;
@@ -41,6 +42,7 @@ export function renderPrPreviewComment(input: RenderPrCommentInput): string {
   ].join('\n');
 }
 
+/** Outcome of checking `.github/PULL_REQUEST_TEMPLATE.md` against mandatory review sections. */
 export interface PrTemplateValidationResult {
   ok: boolean;
   missingSections: string[];

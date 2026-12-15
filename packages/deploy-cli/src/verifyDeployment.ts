@@ -8,6 +8,7 @@ import {
   checkVersionManifest,
 } from './verify/index.ts';
 
+/** Target URL and assertion toggles for post-deploy HTTP and optional browser smoke verification. */
 export interface VerifyDeploymentOptions {
   url: string;
   expectedSha?: string;
@@ -17,12 +18,14 @@ export interface VerifyDeploymentOptions {
   browserSmoke?: boolean | Omit<BrowserSmokeOptions, 'url'>;
 }
 
+/** Individual named pass/fail probe outcome included in deployment and browser smoke reports. */
 export interface VerificationCheckResult {
   name: string;
   ok: boolean;
   detail: string;
 }
 
+/** Aggregated live-deployment verification report including the fetched `version.json` manifest. */
 export interface VerificationReport {
   ok: boolean;
   targetUrl: string;
@@ -38,6 +41,7 @@ export async function verifyLiveDeployment(
     ? parsed.pathname
     : `${parsed.pathname}/`;
   const targetUrl = `${parsed.origin}${normalizedPath}`;
+
   const isSubpathMount = normalizedPath !== '/';
   const shouldCheckBareRedirect = options.checkBareRedirect ?? isSubpathMount;
   const deepLinkSegment = (options.deepLinkPath ?? 'items/99').replace(/^\/+/, '');

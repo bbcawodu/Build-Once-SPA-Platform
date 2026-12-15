@@ -13,6 +13,7 @@ import type {
   RuntimeBasePathSnapshot,
 } from '@build-once-spa/runtime-base-path';
 
+/** Reactive-free Vue 3 injected runtime base-path API exposing asset and redirect URL builders. */
 export interface VueRuntimeBasePath extends RuntimeBasePathSnapshot {
   /** Resolves a local static asset path (e.g. `/images/logo.svg`) under the active mount prefix. */
   assetUrl: (assetPath: string) => string;

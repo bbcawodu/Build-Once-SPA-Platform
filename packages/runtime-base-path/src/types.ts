@@ -1,13 +1,16 @@
 export type BasePathPattern = string | RegExp;
 
+/** Minimal DOM `<meta>` element contract read when resolving injected base-path overrides. */
 export interface MetaElementLike {
   getAttribute(name: string): string | null;
 }
 
+/** Minimal `document` surface required to query `<meta>` base-path tags in browser or SSR mocks. */
 export interface DocumentLike {
   querySelector(selector: string): MetaElementLike | null;
 }
 
+/** Structural subset of `globalThis`/`window` inspected for runtime base-path resolution. */
 export interface GlobalRuntimeLike {
   __BUILD_ONCE_BASE_PATH__?: string;
   __webpack_public_path__?: string;
@@ -19,6 +22,7 @@ export interface GlobalRuntimeLike {
   document?: DocumentLike;
 }
 
+/** Precedence and environment inputs controlling runtime subpath base-path resolution. */
 export interface ResolveBasePathOptions {
   /** Explicit override; highest precedence (useful for SSR or tests). */
   override?: string;
@@ -39,21 +43,25 @@ export interface ResolveBasePathOptions {
   runtimeGlobal?: GlobalRuntimeLike;
 }
 
+/** Resolution options extended with a precomputed `basePath` for Webpack public-path binding. */
 export interface WebpackPublicPathOptions extends ResolveBasePathOptions {
   /** Optional explicit base path (skips `resolveBasePath` when provided). */
   basePath?: string;
 }
 
+/** Resolution options for prefixing local static asset paths under the active mount prefix. */
 export interface StaticAssetOptions extends ResolveBasePathOptions {
   /** Optional pre-resolved base path to avoid re-resolving on each call. */
   basePath?: string;
 }
 
+/** Asset resolution options extended with an optional `origin` for full-page redirect URLs. */
 export interface AppRedirectOptions extends StaticAssetOptions {
   /** Optional origin (e.g. `https://app.example.com`) to produce an absolute URL. */
   origin?: string;
 }
 
+/** Immutable snapshot of all derived runtime URLs (`basePath`, `publicPath`, `routerBasename`). */
 export interface RuntimeBasePathSnapshot {
   /** Normalized base path without trailing slash (or `'/'` for root mount). */
   basePath: string;

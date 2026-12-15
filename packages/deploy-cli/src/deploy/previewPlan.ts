@@ -1,5 +1,6 @@
 import type { AwsCommandStep } from '../deployPlan.ts';
 
+/** Generated AWS S3 upload commands, CloudFront invalidation paths, and preview URLs for a PR. */
 export interface PreviewPlanResult {
   steps: AwsCommandStep[];
   invalidationPaths: string[];

@@ -10,8 +10,8 @@ export {
 export {
   discoverPublishablePackages,
   topologicalSortPackages,
-  validatePackageForPublish,
 } from './packageGraph.ts';
+export { validatePackageForPublish } from './packageValidation.ts';
 export {
   buildPublishPlan,
   rewriteFileDepsForPublish,

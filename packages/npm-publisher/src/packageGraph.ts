@@ -49,6 +49,7 @@ export async function discoverPublishablePackages(
       const internalDependencies = Object.keys(allDeps)
         .filter((dep) => dep !== name && knownNames.has(dep))
         .sort();
+
       return Object.freeze({
         name,
         version,
@@ -114,35 +115,4 @@ export function topologicalSortPackages(
   }
 
   return sorted;
-}
-
-export async function validatePackageForPublish(
-  pkg: DiscoveredPackage,
-): Promise<string[]> {
-  const errors: string[] = [];
-  if (!pkg.name) errors.push('Missing package "name".');
-  if (!/^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$/.test(pkg.version)) {
-    errors.push(`Invalid semver version "${pkg.version}".`);
-  }
-  if (!pkg.manifest.license) errors.push('Missing "license" field.');
-  if (!pkg.manifest.main && !pkg.manifest.exports) {
-    errors.push('Package must declare "main" or "exports".');
-  }
-  if (pkg.manifest.main) {
-    const entryPath = path.resolve(pkg.dir, pkg.manifest.main);
-    try {
-      await fs.access(entryPath);
-    } catch {
-      errors.push(`Declared main entry does not exist: ${pkg.manifest.main}`);
-    }
-  }
-  if (pkg.manifest.types) {
-    const typesPath = path.resolve(pkg.dir, pkg.manifest.types);
-    try {
-      await fs.access(typesPath);
-    } catch {
-      errors.push(`Declared types entry does not exist: ${pkg.manifest.types}`);
-    }
-  }
-  return errors;
 }

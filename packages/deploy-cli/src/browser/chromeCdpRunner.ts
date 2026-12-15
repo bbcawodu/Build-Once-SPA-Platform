@@ -32,6 +32,7 @@ function waitForDevToolsEndpoint(
       () => reject(new Error(`Timed out starting headless Chrome (${timeoutMs}ms)`)),
       timeoutMs,
     );
+
     proc.stderr?.on('data', (chunk: Buffer) => {
       stderrBuf += chunk.toString('utf8');
       const match = stderrBuf.match(/DevTools listening on (ws:\/\/127\.0\.0\.1:(\d+)\/[^\s]+)/);

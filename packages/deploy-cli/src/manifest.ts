@@ -1,6 +1,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 
+/** Stamped `version.json` artifact schema identifying a deployed SPA build at runtime. */
 export interface VersionManifest {
   releaseId: string;
   commitSha: string;
@@ -9,6 +10,7 @@ export interface VersionManifest {
   appName?: string;
 }
 
+/** Build metadata inputs validated and normalized before stamping `version.json`. */
 export interface CreateManifestInput {
   commitSha: string;
   ref: string;

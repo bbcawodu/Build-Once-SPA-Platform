@@ -3,6 +3,7 @@ import { buildPreviewSteps, buildReleaseSteps } from './deploy/index.ts';
 
 export type DeployMode = 'preview' | 'release';
 
+/** Input parameters describing the target bucket, artifact directory, and preview/release mode. */
 export interface DeployPlanOptions {
   mode: DeployMode;
   distDir: string;
@@ -15,12 +16,14 @@ export interface DeployPlanOptions {
   releasePrefix?: string;
 }
 
+/** Single argv-based AWS CLI invocation avoiding shell interpolation during S3/CloudFront deploys. */
 export interface AwsCommandStep {
   description: string;
   command: 'aws';
   args: string[];
 }
 
+/** Complete ordered deployment plan containing upload steps, cache invalidations, and live URLs. */
 export interface DeployPlan {
   mode: DeployMode;
   targetUrl?: string;

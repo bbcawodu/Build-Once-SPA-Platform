@@ -14,6 +14,7 @@ export async function planOrDeployController(
   const mode = getRequiredFlag(event.flags, 'mode');
   const distDir = getRequiredFlag(event.flags, 'dist');
   const bucketName = getRequiredFlag(event.flags, 'bucket');
+
   if (!mode || !distDir || !bucketName) {
     return createFailedResponse(
       'Invalid Request',

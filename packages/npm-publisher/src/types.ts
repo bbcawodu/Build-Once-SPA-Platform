@@ -1,3 +1,4 @@
+/** Normalized, immutable npm registry endpoint and publish policy settings. */
 export interface NpmRegistryConfig {
   readonly registryUrl: string;
   readonly scope: string | null;
@@ -7,6 +8,7 @@ export interface NpmRegistryConfig {
   readonly provenance: boolean;
 }
 
+/** Caller overrides and optional env map resolved into an `NpmRegistryConfig`. */
 export interface CreateRegistryConfigOptions {
   registryUrl?: string;
   scope?: string | null;
@@ -17,6 +19,7 @@ export interface CreateRegistryConfigOptions {
   env?: Readonly<Record<string, string | undefined>>;
 }
 
+/** Subset of `package.json` fields inspected during discovery, dependency rewriting, and validation. */
 export interface PackageManifestLike {
   name?: string;
   version?: string;
@@ -31,6 +34,7 @@ export interface PackageManifestLike {
   publishConfig?: { access?: string; registry?: string; tag?: string };
 }
 
+/** Publishable workspace package discovered on disk along with its internal graph dependencies. */
 export interface DiscoveredPackage {
   readonly name: string;
   readonly version: string;
@@ -42,6 +46,7 @@ export interface DiscoveredPackage {
 
 export type PublishAction = 'publish' | 'skip-existing' | 'invalid';
 
+/** Per-package topological publish decision (`publish`, `skip-existing`, or `invalid`) with diagnostics. */
 export interface PublishPlanEntry {
   readonly name: string;
   readonly version: string;
@@ -52,6 +57,7 @@ export interface PublishPlanEntry {
   readonly validationErrors: ReadonlyArray<string>;
 }
 
+/** Complete validated, topologically ordered publish plan targeting a configured npm registry. */
 export interface PublishPlan {
   readonly ok: boolean;
   readonly registry: NpmRegistryConfig;
@@ -64,6 +70,7 @@ export interface PublishPlan {
   };
 }
 
+/** Captured exit code and stdio streams returned by a subprocess command runner. */
 export interface CommandRunnerResult {
   readonly ok: boolean;
   readonly code: number;
@@ -82,6 +89,7 @@ export type FetchLike = (
   init?: { headers?: Record<string, string> },
 ) => Promise<{ status: number; ok: boolean; json(): Promise<unknown> }>;
 
+/** Execution outcome for a single package processed during `executePublishPlan`. */
 export interface PublishResultEntry {
   readonly name: string;
   readonly version: string;
@@ -90,6 +98,7 @@ export interface PublishResultEntry {
   readonly reason?: string;
 }
 
+/** Aggregated publish run report summarizing every package outcome and dry-run status. */
 export interface PublishReport {
   readonly ok: boolean;
   readonly dryRun: boolean;
@@ -97,6 +106,7 @@ export interface PublishReport {
   readonly results: ReadonlyArray<PublishResultEntry>;
 }
 
+/** Generated consumer `dependencies` map, scoped `.npmrc`, and any versions absent on the registry. */
 export interface ConsumerDependencySyncReport {
   readonly ok: boolean;
   readonly registryUrl: string;

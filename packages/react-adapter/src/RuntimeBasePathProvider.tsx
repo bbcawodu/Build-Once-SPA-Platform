@@ -12,6 +12,7 @@ import type {
   RuntimeBasePathSnapshot,
 } from '@build-once-spa/runtime-base-path';
 
+/** React Context value exposing the active runtime base-path snapshot and URL builders. */
 export interface RuntimeBasePathContextValue extends RuntimeBasePathSnapshot {
   /** Resolves a local static asset path (e.g. `/images/logo.svg`) under the active mount prefix. */
   assetUrl: (assetPath: string) => string;
@@ -32,6 +33,7 @@ const RuntimeBasePathContext = createContext<RuntimeBasePathContextValue>({
     }),
 });
 
+/** Props for `RuntimeBasePathProvider`, optionally overriding base-path resolution rules. */
 export interface RuntimeBasePathProviderProps {
   /** Optional resolution configuration (custom mount patterns, override, meta tag). */
   options?: ResolveBasePathOptions;

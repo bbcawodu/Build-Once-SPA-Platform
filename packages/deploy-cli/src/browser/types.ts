@@ -2,6 +2,7 @@ import type { VerificationCheckResult } from '../verifyDeployment.ts';
 
 export type BrowserSmokeEngine = 'auto' | 'playwright' | 'chrome';
 
+/** Captured DOM, console, exception, and failed-network telemetry from a headless browser run. */
 export interface BrowserSmokeObservation {
   engine: 'playwright' | 'chrome' | 'custom';
   finalUrl: string;
@@ -13,6 +14,7 @@ export interface BrowserSmokeObservation {
   failedResponses: Array<{ url: string; status: number }>;
 }
 
+/** Normalized smoke-probe inputs passed into Playwright or Chrome CDP browser runners. */
 export interface ResolvedBrowserSmokeInput {
   targetUrl: string;
   expectSelector?: string;
@@ -24,6 +26,7 @@ export type BrowserSmokeRunner = (
   options: ResolvedBrowserSmokeInput,
 ) => Promise<BrowserSmokeObservation>;
 
+/** Caller-facing configuration for live headless Chromium verification of a deployed SPA route. */
 export interface BrowserSmokeOptions {
   /** Target URL to load in headless Chromium (e.g. a hard-refreshed PR preview deep link). */
   url: string;
@@ -45,6 +48,7 @@ export interface BrowserSmokeOptions {
   runner?: BrowserSmokeRunner;
 }
 
+/** Structured pass/fail verdict and per-check details emitted by `runBrowserSmoke`. */
 export interface BrowserSmokeReport {
   ok: boolean;
   engine: string;

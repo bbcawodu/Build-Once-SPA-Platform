@@ -9,6 +9,7 @@ import type {
   FetchLike,
 } from './types.ts';
 
+/** Configuration for pinning published package versions (or local `file:` overrides) in consumer repos. */
 export interface SyncConsumerDependenciesOptions extends CreateRegistryConfigOptions {
   packages: ReadonlyArray<{ name: string; version: string; localPath?: string }>;
   mode?: 'registry' | 'local-file';

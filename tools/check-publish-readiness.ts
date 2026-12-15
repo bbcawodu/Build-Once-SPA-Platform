@@ -55,6 +55,7 @@ async function main(): Promise<void> {
     if (pkg.publishConfig?.access !== 'public') {
       errors.push(`${dir}: publishConfig.access must be "public"`);
     }
+
     if (pkg.repository?.directory !== `packages/${dir}`) {
       errors.push(`${dir}: repository.directory must be "packages/${dir}"`);
     }

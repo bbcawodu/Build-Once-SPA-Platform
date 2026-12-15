@@ -10,6 +10,7 @@ export function getSafeRuntimeGlobal(
   if (explicitGlobal) {
     return explicitGlobal;
   }
+
   if (typeof globalThis !== 'undefined') {
     return globalThis as unknown as GlobalRuntimeLike;
   }
@@ -19,5 +20,6 @@ export function getSafeRuntimeGlobal(
   if (typeof self !== 'undefined') {
     return self as unknown as GlobalRuntimeLike;
   }
+
   return {};
 }

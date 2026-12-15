@@ -10,6 +10,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import ts from 'typescript';
+import { checkSemanticReadability } from './rfc-readability-checks.ts';
 
 const SKIP_DIRS = new Set([
   'node_modules', 'dist', 'dist-lib', 'dist-legacy', 'dist-packages',
@@ -53,13 +54,16 @@ function lintFile(filePath: string, rootDir: string, noFrameworks: boolean): str
 
   const inPlatform = rel.includes('/platform/') || rel.startsWith('platform/');
   const inSelectors = rel.includes('/selectors/') || rel.includes('/store/');
+  const isTest = rel.includes('__tests__') || rel.startsWith('tests/') || rel.includes('.test.');
   const allowCast = isAllowedCastFile(rel);
 
   function visit(node: ts.Node): void {
     const line = sf.getLineAndCharacterOfPosition(node.getStart(sf)).line + 1;
+
     if (node.kind === ts.SyntaxKind.AnyKeyword) {
       violations.push(`${rel}:${line}: explicit any keyword is forbidden (RFC-001)`);
     }
+
     if (
       ts.isAsExpression(node) &&
       ts.isAsExpression(node.expression) &&
@@ -68,6 +72,7 @@ function lintFile(filePath: string, rootDir: string, noFrameworks: boolean): str
     ) {
       violations.push(`${rel}:${line}: double cast \`as unknown as\` outside quarantined boundary`);
     }
+
     if (
       noFrameworks &&
       ts.isImportDeclaration(node) &&
@@ -76,6 +81,7 @@ function lintFile(filePath: string, rootDir: string, noFrameworks: boolean): str
     ) {
       violations.push(`${rel}:${line}: forbidden framework import "${node.moduleSpecifier.text}"`);
     }
+
     if (
       !inPlatform &&
       ts.isPropertyAccessExpression(node) &&
@@ -85,6 +91,7 @@ function lintFile(filePath: string, rootDir: string, noFrameworks: boolean): str
     ) {
       violations.push(`${rel}:${line}: navigator.userAgent access outside platform/ (RFC-001 §4.1)`);
     }
+
     if (
       !inSelectors &&
       ts.isPropertyAccessExpression(node) &&
@@ -95,10 +102,16 @@ function lintFile(filePath: string, rootDir: string, noFrameworks: boolean): str
     ) {
       violations.push(`${rel}:${line}: direct store.getState().* read outside selectors/ (RFC-001 §7.3)`);
     }
+
     ts.forEachChild(node, visit);
   }
 
   visit(sf);
+
+  if (!isTest) {
+    violations.push(...checkSemanticReadability(sf, text, rel));
+  }
+
   return violations;
 }
 

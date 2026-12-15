@@ -1,5 +1,6 @@
 import type { AwsCommandStep } from '../deployPlan.ts';
 
+/** Generated immutable-release plus root-promotion AWS steps, invalidations, and target URLs. */
 export interface ReleasePlanResult {
   steps: AwsCommandStep[];
   invalidationPaths: string[];

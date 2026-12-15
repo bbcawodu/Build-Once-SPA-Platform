@@ -7,6 +7,7 @@ import {
 } from '../../packages/cdk-spa-preview/src/viewerRequestSource.ts';
 import type { CfValueEntry } from './httpParsers.ts';
 
+/** Rewritten request or short-circuit HTTP response returned by the simulated CloudFront Function. */
 export interface EdgeResult {
   statusCode?: number;
   uri?: string;
@@ -15,6 +16,7 @@ export interface EdgeResult {
   cookies?: Record<string, { value: string; attributes?: string }>;
 }
 
+/** CloudFront Functions v2.0 `viewer-request` event payload constructed from an incoming HTTP request. */
 export interface EdgeEvent {
   viewer: { ip: string };
   request: {
@@ -26,6 +28,7 @@ export interface EdgeEvent {
   };
 }
 
+/** Edge simulator configuration pairing CloudFront router options with local artifact directories. */
 export interface LocalEdgeServerOptions extends ViewerRequestFunctionOptions {
   stableRoot?: string;
   previewRoot?: string;
@@ -51,12 +54,14 @@ export function sendEdgeResponse(res: http.ServerResponse, result: EdgeResult): 
       headers[k] = v.value;
     }
   }
+
   if (result.cookies) {
     const setCookies = Object.entries(result.cookies).map(
       ([name, c]) => `${name}=${c.value}${c.attributes ? `; ${c.attributes}` : ''}`,
     );
     if (setCookies.length > 0) headers['set-cookie'] = setCookies;
   }
+
   res.writeHead(result.statusCode ?? 200, headers);
   res.end(result.body ?? '');
 }

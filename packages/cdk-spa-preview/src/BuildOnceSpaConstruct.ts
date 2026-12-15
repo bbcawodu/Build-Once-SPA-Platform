@@ -16,6 +16,7 @@ import type {
   PreviewAccessControlConfig,
 } from './viewerRequestSource.ts';
 
+/** Route 53 hosted-zone and optional ACM certificate bindings for a custom SPA domain. */
 export interface CustomDomainConfig {
   readonly domainName: string;
   readonly hostedZoneId: string;
@@ -23,6 +24,7 @@ export interface CustomDomainConfig {
   readonly certificateArn?: string;
 }
 
+/** Configuration boundary for provisioning an S3 + CloudFront build-once SPA stack. */
 export interface BuildOnceSpaConstructProps {
   readonly appName: string;
   readonly environment: string;

@@ -39,6 +39,7 @@ export function createRegistryConfig(
   const scope = normalizeScope(
     options.scope !== undefined ? options.scope : env['NPM_PUBLISH_SCOPE'] ?? null,
   );
+
   const authTokenEnv = String(options.authTokenEnv || 'NPM_TOKEN').trim() || 'NPM_TOKEN';
   const access = options.access === 'restricted' ? 'restricted' : 'public';
   const tag = String(options.tag || env['NPM_PUBLISH_TAG'] || 'latest').trim() || 'latest';
@@ -62,6 +63,7 @@ export function renderNpmrc(config: NpmRegistryConfig): string {
   const parsed = new URL(config.registryUrl);
   const hostAndPath = `//${parsed.host}${parsed.pathname}`;
   const lines: string[] = [];
+
   if (config.scope) {
     lines.push(`${config.scope}:registry=${config.registryUrl}`);
   } else {
@@ -69,6 +71,7 @@ export function renderNpmrc(config: NpmRegistryConfig): string {
   }
   lines.push(`${hostAndPath}:_authToken=\${${config.authTokenEnv}}`);
   lines.push('always-auth=true');
+
   return `${lines.join('\n')}\n`;
 }
 
@@ -104,6 +107,7 @@ export async function checkPackageVersionExists(options: {
       `Registry lookup failed for ${name} at ${url}: HTTP ${res.status}`,
     );
   }
+
   const body = (await res.json()) as { versions?: Record<string, unknown> };
   const exists = Boolean(
     body && typeof body.versions === 'object' && body.versions !== null && version in body.versions,

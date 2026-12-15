@@ -1,3 +1,4 @@
+/** Parsed CLI arguments controlling port, artifact root, preview token, and canary simulation. */
 export interface LocalEdgeCliArgs {
   port: number;
   dist?: string;
@@ -45,6 +46,7 @@ export function printStartupBanner(cli: LocalEdgeCliArgs): void {
   console.log(`  PR preview mount: http://127.0.0.1:${cli.port}/previews/pr-142/`);
   console.log(`  PR deep link:     http://127.0.0.1:${cli.port}/previews/pr-142/items/99`);
   console.log(`  Release mount:    http://127.0.0.1:${cli.port}/releases/v2.4.0/`);
+
   if (cli.previewToken) {
     console.log(`  Preview gating:   ENABLED (?preview_token=${cli.previewToken})`);
   }

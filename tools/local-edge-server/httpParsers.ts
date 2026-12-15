@@ -1,11 +1,13 @@
 import type http from 'node:http';
 import path from 'node:path';
 
+/** CloudFront Functions header, cookie, and querystring entry shape. */
 export interface CfValueEntry {
   value: string;
   multiValue?: Array<{ value: string }>;
 }
 
+/** Local directory roots used by the edge simulator to map rewritten URIs onto disk files. */
 export interface DiskMappingOptions {
   stableRoot: string;
   previewRoot: string;
@@ -14,6 +16,7 @@ export interface DiskMappingOptions {
   hasCanary: boolean;
 }
 
+/** Static MIME Content-Type lookup table keyed by lowercase file extension for the local S3 simulator. */
 export const CONTENT_TYPES: Readonly<Record<string, string>> = Object.freeze({
   '.html': 'text/html; charset=utf-8',
   '.js': 'application/javascript; charset=utf-8',
@@ -27,8 +30,9 @@ export const CONTENT_TYPES: Readonly<Record<string, string>> = Object.freeze({
 });
 
 export function parseCookies(cookieHeader: string | undefined): Record<string, CfValueEntry> {
+  if (!cookieHeader) return {};
+
   const result: Record<string, CfValueEntry> = {};
-  if (!cookieHeader) return result;
   for (const part of cookieHeader.split(';')) {
     const idx = part.indexOf('=');
     if (idx === -1) continue;
@@ -78,6 +82,7 @@ export function resolveCacheControl(rewrittenUri: string): string {
   if (rewrittenUri.endsWith('/version.json') || rewrittenUri === '/version.json') {
     return 'public, max-age=60, must-revalidate';
   }
+
   if (rewrittenUri.startsWith('/previews/')) {
     return 'public, max-age=1800';
   }
@@ -99,6 +104,7 @@ export function mapUriToDisk(
     const rel = segments.slice(2).join('/');
     return { baseDir: previewRoot, filePath: path.resolve(previewRoot, rel) };
   }
+
   if (segments.length >= 2 && segments[0] === 'releases') {
     const prefix = `/${segments[0]}/${segments[1]}`;
     const baseDir = prefix === canaryReleasePath ? canaryRoot : stableRoot;

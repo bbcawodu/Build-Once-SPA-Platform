@@ -59,8 +59,10 @@ export async function checkBareSubpathRedirect({
     redirect: 'manual',
     headers: requestHeaders,
   });
+
   const location = res.headers.get('location') ?? '';
   const ok = res.status === 302 && location === normalizedPath;
+
   return {
     name: 'bare-subpath-redirect',
     ok,
@@ -99,6 +101,7 @@ export async function checkVersionManifest({
           .toLowerCase()
           .startsWith(expectedSha.trim().toLowerCase())
       : true;
+
     return {
       manifest,
       check: {
