@@ -1,8 +1,29 @@
+<div align="center">
+
 # `@build-once-spa/react`
 
-> **React 18+ Context provider, `useRuntimeBasePath()` hook, `<StaticImg>` component, and React Router `basename` helper for build-once, subpath-safe SPAs.**
+**Part of the [Build-Once SPA Platform](../../README.md) — React 18+ Context, `useRuntimeBasePath()`, `<StaticImg>` & React Router `basename` helpers**
 
-Peer dependency: `react >= 18.0.0`. Depends on [`@build-once-spa/runtime-base-path`](../runtime-base-path/README.md).
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](../../LICENSE)
+[![Peer: React >= 18](https://img.shields.io/badge/React-%3E%3D18.0.0-61DAFB.svg?logo=react&logoColor=black)](https://react.dev/)
+[![TypeScript Strict](https://img.shields.io/badge/TypeScript-Strict-3178C6.svg?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
+
+[Package Walkthrough (`DEMO.md`)](./DEMO.md) · [Usage Guide](#standalone-usage-guide) · [API Reference](#api-reference) · [Runnable Starter](../../examples/react-webpack) · [Platform Root](../../README.md)
+
+</div>
+
+> [!IMPORTANT]
+> For Webpack builds, always call `setWebpackPublicPath()` from [`@build-once-spa/runtime-base-path`](../runtime-base-path/README.md) synchronously before dynamically importing `./bootstrap`. For Vite builds, add [`@build-once-spa/vite`](../vite-adapter/README.md) in `vite.config.ts`.
+
+<details>
+<summary><b>Table of Contents</b></summary>
+
+- [Real-World Problems This Package Solves](#real-world-problems-this-package-solves)
+- [Installation](#installation)
+- [Standalone Usage Guide](#standalone-usage-guide)
+- [API Reference](#api-reference)
+
+</details>
 
 ---
 

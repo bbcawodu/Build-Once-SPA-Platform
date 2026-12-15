@@ -1,12 +1,42 @@
-# Build-Once SPA Platform (React + Vue + AWS CDK)
+<div align="center">
+
+# Build-Once SPA Platform
+
+**Build-once, deploy-anywhere SPA architecture, AWS CDK v2 construct, CI/CD deploy verifier & injectable-registry npm publisher for React, Vue, Vite, Smart TVs & Enterprise AWS**
 
 [![CI](https://github.com/bbcawodu/Build-Once-SPA-Platform/actions/workflows/ci.yml/badge.svg)](https://github.com/bbcawodu/Build-Once-SPA-Platform/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
+[![Node >= 22.18](https://img.shields.io/badge/Node-%3E%3D22.18-339933.svg?logo=node.js&logoColor=white)](https://nodejs.org/)
+[![TypeScript Strict](https://img.shields.io/badge/TypeScript-Strict-3178C6.svg?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
+[![Packages: 7](https://img.shields.io/badge/Packages-7%20%40build--once--spa%2F*-0ea5e9.svg)](#package-responsibilities--standalone-guides)
+[![Tests: 43 Passing](https://img.shields.io/badge/Tests-41%20Unit%2FE2E%20%2B%202%20CDK-22c55e.svg)](#local-testing--local-instance-verification)
 
-> **Build-once, deploy-anywhere SPA architecture with isolated per-PR HTTPS previews, subpath-safe deep linking, and immutable release promotion — natively on AWS S3, CloudFront, and Route 53.**
+[Visual Walkthrough & Demo (`DEMO.md`)](./DEMO.md) · [Architecture](#architecture-overview) · [7 Package Guides](#package-responsibilities--standalone-guides) · [Local Edge Testing](#local-testing--local-instance-verification) · [Smart TV Features](#smart-tv--enterprise-production-features)
+
+</div>
 
 An open-source reference architecture and reusable AWS CDK v2 construct for engineering organizations that cannot rely on third-party SaaS hosting (multi-OEM streaming/Smart TV portals, regulated enterprise VPCs, white-label/multi-tenant SPAs, and biomedical research portals deployed across independent institutional domains and subpaths).
 
-**Want to see it in action without installing anything?** See the **[Visual Walkthrough & Demo Guide (`DEMO.md`)](./DEMO.md)** for verified screenshots covering happy and sad paths, HTTP header captures, `deploy-cli` outputs, and step-by-step demo instructions.
+> [!TIP]
+> **Want to see every package in action without installing anything?** Open the **[Visual Walkthrough & Demo Guide (`DEMO.md`)](./DEMO.md)** for verified screenshots covering happy and sad paths, HTTP header captures, `deploy-cli` & `npm-publisher` outputs, and individual walkthroughs for all 7 packages.
+
+<details>
+<summary><b>Table of Contents</b></summary>
+
+- [Real-World Problems This Platform Solves](#real-world-problems-this-package-solves)
+- [Design Requirements](#design-requirements)
+- [Industry Reference Standards](#industry-reference-standards)
+- [Engineering Concerns & Fixes](#engineering-concerns--fixes)
+- [Package Responsibilities & Standalone Guides](#package-responsibilities--standalone-guides)
+- [Architecture Overview](#architecture-overview)
+- [Repository Layout](#repository-layout)
+- [Local Testing & Local Instance Verification](#local-testing--local-instance-verification)
+- [Smart TV & Enterprise Production Features](#smart-tv--enterprise-production-features)
+- [Consuming Each Package Independently](#consuming-each-package-independently)
+- [Publishing & Release Management](#publishing--release-management-changesets--injectable-registry)
+- [License](#license)
+
+</details>
 
 ---
 
@@ -131,15 +161,15 @@ Standard React/Vue Webpack SPAs bake `PUBLIC_URL` (or `base`) into bundles at **
 
 Each package in `packages/*` owns one clearly isolated responsibility and can be installed and used independently. Open any package's dedicated **`README.md`** for full installation, standalone usage examples, API/CLI tables, and troubleshooting:
 
-| Layer | Package | Standalone Guide | Responsibility |
+| Layer | Package | Guide & Walkthrough | Responsibility |
 | :--- | :--- | :--- | :--- |
-| **Core Runtime** | `@build-once-spa/runtime-base-path` | [`packages/runtime-base-path/README.md`](./packages/runtime-base-path/README.md) | Zero-dependency runtime base-path resolution (`resolveBasePath`), Webpack `__webpack_public_path__`, asset/redirect normalization, packaged Smart TV (`file://`) fallback, and ES2017 `./legacy` target. |
-| **React Adapter** | `@build-once-spa/react` | [`packages/react-adapter/README.md`](./packages/react-adapter/README.md) | `RuntimeBasePathProvider`, `useRuntimeBasePath()`, `<StaticImg>`, and `getReactRouterBasename()` for React 18+ and React Router. |
-| **Vue 3 Adapter** | `@build-once-spa/vue` | [`packages/vue-adapter/README.md`](./packages/vue-adapter/README.md) | Vue 3 plugin (`createRuntimeBasePathPlugin`), `useRuntimeBasePath()` composable, `$assetUrl`/`$basePath` helpers, and `getVueRouterBase()` for Vue Router. |
-| **Vite Adapter** | `@build-once-spa/vite` | [`packages/vite-adapter/README.md`](./packages/vite-adapter/README.md) | Drop-in Vite plugin (`buildOnceSpaVitePlugin`) wiring `base: './'`, `experimental.renderBuiltUrl`, and synchronous `<head>` runtime base-path bootstrap injection. |
-| **AWS CDK v2 Construct** | `@build-once-spa/cdk-spa-preview` | [`packages/cdk-spa-preview/README.md`](./packages/cdk-spa-preview/README.md) | Provisions private versioned S3 (OAC), CloudFront with split CDN cache policies, JS 2.0 subpath SPA router/preview gate/canary splitter, optional Route 53 + ACM, and 14-day preview lifecycle rules. |
-| **CI/CD & Quality CLI** | `@build-once-spa/deploy-cli` | [`packages/deploy-cli/README.md`](./packages/deploy-cli/README.md) | CI-agnostic `build-once-spa` CLI & library (`stamp`, `plan`, `deploy`, `verify`, `pr-comment`, `check-quality`) with live HTTP + headless Chromium smoke verification. |
-| **Injectable-Registry npm Publisher** | `@build-once-spa/npm-publisher` | [`packages/npm-publisher/README.md`](./packages/npm-publisher/README.md) | Registry-injectable `build-once-spa-publish` CLI & library (`plan`, `publish`, `render-npmrc`, consumer dependency sync) for idempotent topological publishing to npmjs, GitHub Packages, Verdaccio, Artifactory, or CodeArtifact. |
+| **Core Runtime** | `@build-once-spa/runtime-base-path` | [README](./packages/runtime-base-path/README.md) · [DEMO](./packages/runtime-base-path/DEMO.md) | Zero-dependency runtime base-path resolution (`resolveBasePath`), Webpack `__webpack_public_path__`, asset/redirect normalization, packaged Smart TV (`file://`) fallback, and ES2017 `./legacy` target. |
+| **React Adapter** | `@build-once-spa/react` | [README](./packages/react-adapter/README.md) · [DEMO](./packages/react-adapter/DEMO.md) | `RuntimeBasePathProvider`, `useRuntimeBasePath()`, `<StaticImg>`, and `getReactRouterBasename()` for React 18+ and React Router. |
+| **Vue 3 Adapter** | `@build-once-spa/vue` | [README](./packages/vue-adapter/README.md) · [DEMO](./packages/vue-adapter/DEMO.md) | Vue 3 plugin (`createRuntimeBasePathPlugin`), `useRuntimeBasePath()` composable, `$assetUrl`/`$basePath` helpers, and `getVueRouterBase()` for Vue Router. |
+| **Vite Adapter** | `@build-once-spa/vite` | [README](./packages/vite-adapter/README.md) · [DEMO](./packages/vite-adapter/DEMO.md) | Drop-in Vite plugin (`buildOnceSpaVitePlugin`) wiring `base: './'`, `experimental.renderBuiltUrl`, and synchronous `<head>` runtime base-path bootstrap injection. |
+| **AWS CDK v2 Construct** | `@build-once-spa/cdk-spa-preview` | [README](./packages/cdk-spa-preview/README.md) · [DEMO](./packages/cdk-spa-preview/DEMO.md) | Provisions private versioned S3 (OAC), CloudFront with split CDN cache policies, JS 2.0 subpath SPA router/preview gate/canary splitter, optional Route 53 + ACM, and 14-day preview lifecycle rules. |
+| **CI/CD & Quality CLI** | `@build-once-spa/deploy-cli` | [README](./packages/deploy-cli/README.md) · [DEMO](./packages/deploy-cli/DEMO.md) | CI-agnostic `build-once-spa` CLI & library (`stamp`, `plan`, `deploy`, `verify`, `pr-comment`, `check-quality`) with live HTTP + headless Chromium smoke verification. |
+| **Injectable-Registry npm Publisher** | `@build-once-spa/npm-publisher` | [README](./packages/npm-publisher/README.md) · [DEMO](./packages/npm-publisher/DEMO.md) | Registry-injectable `build-once-spa-publish` CLI & library (`plan`, `publish`, `render-npmrc`, consumer dependency sync) for idempotent topological publishing to npmjs, GitHub Packages, Verdaccio, Artifactory, or CodeArtifact. |
 | **Reusable GitHub Workflows** | `.github/workflows/{spa-preview-release,npm-publish}.yml` | [`deploy-cli`](./packages/deploy-cli/README.md#reusable-github-actions-workflow-spa-preview-releaseyml) · [`npm-publisher`](./packages/npm-publisher/README.md#reusable-github-actions-workflow-npm-publishyml) | Thin `workflow_call` orchestrators delegating SPA preview/release promotion to `deploy-cli` and multi-package publishing to `npm-publisher`. |
 
 ---

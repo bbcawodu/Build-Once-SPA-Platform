@@ -1,8 +1,29 @@
+<div align="center">
+
 # `@build-once-spa/vue`
 
-> **Vue 3 plugin, `useRuntimeBasePath()` composable, `$assetUrl`/`$basePath` template helpers, and Vue Router `getVueRouterBase()` helper for build-once, subpath-safe SPAs.**
+**Part of the [Build-Once SPA Platform](../../README.md) — Vue 3 plugin, `useRuntimeBasePath()` composable, `$assetUrl`/`$basePath` helpers & Vue Router base**
 
-Peer dependency: `vue >= 3.3.0`. Depends on [`@build-once-spa/runtime-base-path`](../runtime-base-path/README.md).
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](../../LICENSE)
+[![Peer: Vue >= 3.3](https://img.shields.io/badge/Vue-%3E%3D3.3.0-4FC08D.svg?logo=vue.js&logoColor=white)](https://vuejs.org/)
+[![TypeScript Strict](https://img.shields.io/badge/TypeScript-Strict-3178C6.svg?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
+
+[Package Walkthrough (`DEMO.md`)](./DEMO.md) · [Usage Guide](#standalone-usage-guide) · [API Reference](#api-reference) · [Runnable Starter](../../examples/vue-webpack) · [Platform Root](../../README.md)
+
+</div>
+
+> [!TIP]
+> `useRuntimeBasePath()` falls back cleanly to a live snapshot even when called outside `createRuntimeBasePathPlugin()`, making isolated component tests effortless.
+
+<details>
+<summary><b>Table of Contents</b></summary>
+
+- [Real-World Problems This Package Solves](#real-world-problems-this-package-solves)
+- [Installation](#installation)
+- [Standalone Usage Guide](#standalone-usage-guide)
+- [API Reference](#api-reference)
+
+</details>
 
 ---
 

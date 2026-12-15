@@ -1,8 +1,31 @@
+<div align="center">
+
 # `@build-once-spa/runtime-base-path`
 
-> **Zero-dependency TypeScript core for runtime base-path resolution, dynamic Webpack `__webpack_public_path__` initialization, subpath-safe asset/redirect URLs, and packaged Smart TV (`file://`) fallbacks.**
+**Part of the [Build-Once SPA Platform](../../README.md) — Zero-dependency runtime base-path resolver, Webpack publicPath initializer & Smart TV `file://` fallback**
 
-Framework-agnostic (works with plain JS/TS, Web Components, React, Vue, Svelte, or Lit). Ships both a modern **ES2022** entry (`.`) and a legacy **ES2017** entry (`./legacy`) for older Smart TV WebViews (Chromium 53–70).
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](../../LICENSE)
+[![Zero Dependencies](https://img.shields.io/badge/Dependencies-0-22c55e.svg)](#installation)
+[![Targets: ES2022 + ES2017 Legacy](https://img.shields.io/badge/Targets-ES2022%20%2B%20ES2017%20Legacy-0ea5e9.svg)](#installation)
+[![TypeScript Strict](https://img.shields.io/badge/TypeScript-Strict-3178C6.svg?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
+
+[Package Walkthrough (`DEMO.md`)](./DEMO.md) · [Resolution Precedence](#resolution-precedence) · [Usage Guide](#standalone-usage-guide) · [API Reference](#api-reference) · [Platform Root](../../README.md)
+
+</div>
+
+> [!IMPORTANT]
+> Framework-agnostic (works with plain JS/TS, Web Components, React, Vue, Svelte, or Lit). Ships both a modern **ES2022** entry (`.`) and a legacy **ES2017** entry (`./legacy`) for older Smart TV WebViews (Chromium 53–70).
+
+<details>
+<summary><b>Table of Contents</b></summary>
+
+- [Real-World Problems This Package Solves](#real-world-problems-this-package-solves)
+- [Resolution Precedence](#resolution-precedence)
+- [Installation](#installation)
+- [Standalone Usage Guide](#standalone-usage-guide)
+- [API Reference](#api-reference)
+
+</details>
 
 ---
 

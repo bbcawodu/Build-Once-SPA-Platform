@@ -1,8 +1,34 @@
+<div align="center">
+
 # `@build-once-spa/npm-publisher`
 
-> **Registry-injectable, idempotent, topological npm package publisher, `.npmrc` renderer, and consumer dependency integrator for multi-package component libraries and SPA platforms.**
+**Part of the [Build-Once SPA Platform](../../README.md) — Registry-injectable, idempotent, topological npm package publisher, `.npmrc` renderer & consumer dependency sync CLI**
 
-Zero external runtime dependencies (Node.js `>= 22.18.0`). Works identically with **npmjs**, **GitHub Packages**, **Verdaccio**, **JFrog Artifactory**, **AWS CodeArtifact**, or any standard npm-compatible registry—both via the `build-once-spa-publish` CLI and as a typed programmatic library.
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](../../LICENSE)
+[![Node >= 22.18](https://img.shields.io/badge/Node-%3E%3D22.18-339933.svg?logo=node.js&logoColor=white)](https://nodejs.org/)
+[![Zero Dependencies](https://img.shields.io/badge/Dependencies-0-22c55e.svg)](#installation)
+[![TypeScript Strict](https://img.shields.io/badge/TypeScript-Strict-3178C6.svg?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
+
+[Package Walkthrough (`DEMO.md`)](./DEMO.md) · [CLI Usage](#standalone-cli-usage-build-once-spa-publish) · [Programmatic API](#programmatic-typescript--esm-api) · [Reusable Workflow](#reusable-github-actions-workflow-npm-publishyml) · [Platform Root](../../README.md)
+
+</div>
+
+> [!NOTE]
+> Works identically with **npmjs**, **GitHub Packages**, **Verdaccio**, **JFrog Artifactory**, **AWS CodeArtifact**, or any standard npm-compatible registry—both via the `build-once-spa-publish` CLI and as a typed programmatic library.
+
+<details>
+<summary><b>Table of Contents</b></summary>
+
+- [Real-World Problems This Package Solves](#real-world-problems-this-package-solves)
+- [Architecture & Publishing Pipeline](#architecture--publishing-pipeline)
+- [Installation](#installation)
+- [Injectable Registry Configuration](#injectable-registry-configuration)
+- [Standalone CLI Usage (`build-once-spa-publish`)](#standalone-cli-usage-build-once-spa-publish)
+- [Programmatic TypeScript / ESM API](#programmatic-typescript--esm-api)
+- [Reusable GitHub Actions Workflow (`npm-publish.yml`)](#reusable-github-actions-workflow-npm-publishyml)
+- [Troubleshooting](#troubleshooting)
+
+</details>
 
 ---
 
@@ -66,6 +92,7 @@ Every CLI command and programmatic API accepts a registry URL via `--registry <u
 | **JFrog Artifactory** | `https://artifactory.example.com/artifactory/api/npm/npm-local/` | `ARTIFACTORY_NPM_TOKEN` | `restricted` |
 | **AWS CodeArtifact** | `https://my-domain-123456.d.codeartifact.us-east-1.amazonaws.com/npm/my-repo/` | `CODEARTIFACT_AUTH_TOKEN` | `restricted` |
 
+> [!IMPORTANT]
 > **Security invariant:** `renderNpmrc()` never writes raw secrets to disk. It emits `${<authTokenEnv>}` placeholders (for example `//npm.pkg.github.com/:_authToken=${GITHUB_TOKEN}`), and `executePublishPlan()` writes the temporary `.npmrc` inside `os.tmpdir()` and deletes it inside a `finally` block.
 
 ---
@@ -287,10 +314,15 @@ jobs:
 
 ## Troubleshooting
 
+<details>
+<summary><b>Common Publishing & Registry Issues</b></summary>
+
 - **`Declared main entry does not exist`**: Run your package build/prepare step (`npm run build` / `npm run packages:prepare`) before calling `plan` or `publish`.
 - **`Circular dependency detected among packages`**: Inspect `internalDependencies` between the reported package names and extract shared types/utilities into a lower-tier package.
 - **`Registry lookup failed ... HTTP 401/403`**: Verify `--auth-token-env` matches the exported environment variable name (e.g., `GITHUB_TOKEN` for GitHub Packages) and that the token has `read:packages` / `write:packages` scopes.
 - **Testing locally without external registries**: Start Verdaccio (`npx verdaccio --listen 4873`), pass `--registry http://127.0.0.1:4873/`, or run with `--skip-registry-check --dry-run`.
+
+</details>
 
 ---
 

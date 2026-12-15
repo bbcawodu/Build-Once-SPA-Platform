@@ -1,8 +1,30 @@
+<div align="center">
+
 # `@build-once-spa/cdk-spa-preview`
 
-> **Reusable AWS CDK v2 L3 construct (`BuildOnceSpaConstruct`) and CloudFront Functions JS 2.0 router (`createViewerRequestFunctionCode`) for build-once SPAs on private S3 + CloudFront OAC with subpath-safe PR previews, access gating, and cache-safe canary rollouts.**
+**Part of the [Build-Once SPA Platform](../../README.md) — AWS CDK v2 L3 construct (`BuildOnceSpaConstruct`) & CloudFront Functions JS 2.0 subpath SPA router**
 
-Peer dependencies: `aws-cdk-lib ^2.150.0`, `constructs ^10.0.0`.
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](../../LICENSE)
+[![AWS CDK v2](https://img.shields.io/badge/AWS%20CDK-%5E2.150.0-FF9900.svg?logo=amazonaws&logoColor=white)](https://docs.aws.amazon.com/cdk/v2/guide/home.html)
+[![TypeScript Strict](https://img.shields.io/badge/TypeScript-Strict-3178C6.svg?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
+
+[Package Walkthrough (`DEMO.md`)](./DEMO.md) · [AWS Architecture](#provisioned-aws-architecture) · [Usage Guide](#standalone-usage-guide) · [Props Reference](#configuration-reference-buildoncespaconstructprops) · [Platform Root](../../README.md)
+
+</div>
+
+> [!IMPORTANT]
+> Provisions 100% inside your AWS account: private versioned S3 (`BLOCK_ALL`, SSE-S3, `enforceSSL`), CloudFront OAC, split cache policies, edge preview gating, cache-safe canary splitting, and 14-day preview lifecycle expiration.
+
+<details>
+<summary><b>Table of Contents</b></summary>
+
+- [Real-World Problems This Package Solves](#real-world-problems-this-package-solves)
+- [Provisioned AWS Architecture](#provisioned-aws-architecture)
+- [Installation](#installation)
+- [Standalone Usage Guide](#standalone-usage-guide)
+- [Configuration Reference (`BuildOnceSpaConstructProps`)](#configuration-reference-buildoncespaconstructprops)
+
+</details>
 
 ---
 

@@ -1,8 +1,32 @@
+<div align="center">
+
 # `@build-once-spa/deploy-cli`
 
-> **CI-provider-agnostic CLI (`build-once-spa`) and typed TypeScript library for `version.json` provenance stamping, split-cache S3/CloudFront deployment planning & execution, live HTTP + headless Chromium post-deploy verification, and PR quality-contract enforcement.**
+**Part of the [Build-Once SPA Platform](../../README.md) — CI-agnostic `build-once-spa` CLI for manifest stamping, split-cache S3/CloudFront plans, live HTTP/Chromium smoke verification & PR quality gates**
 
-Zero external runtime dependencies (Node.js `>= 22.18.0`; optional AWS CLI for live `deploy` execution and optional local Chromium/Playwright for `--browser` smoke verification).
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](../../LICENSE)
+[![Node >= 22.18](https://img.shields.io/badge/Node-%3E%3D22.18-339933.svg?logo=node.js&logoColor=white)](https://nodejs.org/)
+[![Zero Dependencies](https://img.shields.io/badge/Dependencies-0-22c55e.svg)](#installation)
+[![TypeScript Strict](https://img.shields.io/badge/TypeScript-Strict-3178C6.svg?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
+
+[Package Walkthrough (`DEMO.md`)](./DEMO.md) · [CLI Usage](#standalone-cli-usage-build-once-spa) · [Programmatic API](#programmatic-typescript--esm-api) · [Reusable Workflow](#reusable-github-actions-workflow-spa-preview-releaseyml) · [Platform Root](../../README.md)
+
+</div>
+
+> [!NOTE]
+> Zero external runtime dependencies on Node.js `>= 22.18.0`. Optional AWS CLI is needed only for live `deploy` execution; optional local Chromium or Playwright enables `--browser` headless smoke checks.
+
+<details>
+<summary><b>Table of Contents</b></summary>
+
+- [Real-World Problems This Package Solves](#real-world-problems-this-package-solves)
+- [Pipeline Flow](#pipeline-flow)
+- [Installation](#installation)
+- [Standalone CLI Usage (`build-once-spa`)](#standalone-cli-usage-build-once-spa)
+- [Programmatic TypeScript / ESM API](#programmatic-typescript--esm-api)
+- [Reusable GitHub Actions Workflow (`spa-preview-release.yml`)](#reusable-github-actions-workflow-spa-preview-releaseyml)
+
+</details>
 
 ---
 

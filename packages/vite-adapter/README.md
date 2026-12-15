@@ -1,8 +1,30 @@
+<div align="center">
+
 # `@build-once-spa/vite`
 
-> **Drop-in Vite plugin (`experimental.renderBuiltUrl` + synchronous `<head>` runtime bootstrap) enabling build-once, subpath-safe SPAs for S3/CloudFront previews and packaged Smart TV containers.**
+**Part of the [Build-Once SPA Platform](../../README.md) — Drop-in Vite plugin (`experimental.renderBuiltUrl` + synchronous `<head>` runtime bootstrap)**
 
-Peer dependency: `vite >= 4.0.0`. Built on [`@build-once-spa/runtime-base-path`](../runtime-base-path/README.md).
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](../../LICENSE)
+[![Peer: Vite >= 4](https://img.shields.io/badge/Vite-%3E%3D4.0.0-646CFF.svg?logo=vite&logoColor=white)](https://vite.dev/)
+[![TypeScript Strict](https://img.shields.io/badge/TypeScript-Strict-3178C6.svg?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
+
+[Package Walkthrough (`DEMO.md`)](./DEMO.md) · [How It Works](#how-it-works) · [Usage Guide](#standalone-usage-guide) · [API Reference](#api-reference) · [Platform Root](../../README.md)
+
+</div>
+
+> [!NOTE]
+> Built on [`@build-once-spa/runtime-base-path`](../runtime-base-path/README.md). Works with React, Vue, Svelte, or zero-framework Web Component Vite apps.
+
+<details>
+<summary><b>Table of Contents</b></summary>
+
+- [Real-World Problems This Package Solves](#real-world-problems-this-package-solves)
+- [How It Works](#how-it-works)
+- [Installation](#installation)
+- [Standalone Usage Guide](#standalone-usage-guide)
+- [API Reference](#api-reference)
+
+</details>
 
 ---
 
