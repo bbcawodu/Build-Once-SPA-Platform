@@ -11,7 +11,7 @@
 [![Packages: 7](https://img.shields.io/badge/Packages-7%20%40build--once--spa%2F*-0ea5e9.svg)](#package-responsibilities--standalone-guides)
 [![Tests: 43 Passing](https://img.shields.io/badge/Tests-41%20Unit%2FE2E%20%2B%202%20CDK-22c55e.svg)](#local-testing--local-instance-verification)
 
-[Visual Walkthrough & Demo (`DEMO.md`)](./DEMO.md) · [Architecture](#architecture-overview) · [7 Package Guides](#package-responsibilities--standalone-guides) · [Local Edge Testing](#local-testing--local-instance-verification) · [Smart TV Features](#smart-tv--enterprise-production-features)
+[Visual Walkthrough & Demo (`DEMO.md`)](./DEMO.md) · [Which Packages Do I Need?](#which-packages-do-i-need-pick-only-your-stack) · [Architecture](#architecture-overview) · [7 Package Guides](#package-responsibilities--standalone-guides) · [Local Edge Testing](#local-testing--local-instance-verification)
 
 </div>
 
@@ -23,6 +23,7 @@ An open-source reference architecture and reusable AWS CDK v2 construct for engi
 <details>
 <summary><b>Table of Contents</b></summary>
 
+- [Which Packages Do I Need? (Pick Only Your Stack)](#which-packages-do-i-need-pick-only-your-stack)
 - [Real-World Problems This Platform Solves](#real-world-problems-this-package-solves)
 - [Design Requirements](#design-requirements)
 - [Industry Reference Standards](#industry-reference-standards)
@@ -37,6 +38,25 @@ An open-source reference architecture and reusable AWS CDK v2 construct for engi
 - [License](#license)
 
 </details>
+
+---
+
+## Which Packages Do I Need? (Pick Only Your Stack)
+
+> [!IMPORTANT]
+> **You do not need all 7 packages.** Several packages solve the same layer for different ecosystems (Webpack vs. Vite, React vs. Vue vs. plain JS) and are **mutually exclusive alternatives**, while infrastructure, CI deployment, and npm publishing are **independent opt-in layers**.
+
+| Your Stack / Goal | Packages to Install | Do **NOT** Install |
+| :--- | :--- | :--- |
+| **React + Webpack 5 SPA** | [`@build-once-spa/runtime-base-path`](./packages/runtime-base-path/README.md) + [`@build-once-spa/react`](./packages/react-adapter/README.md) | `@build-once-spa/vite`, `@build-once-spa/vue` |
+| **React + Vite 4+ SPA** | [`@build-once-spa/vite`](./packages/vite-adapter/README.md) + [`@build-once-spa/react`](./packages/react-adapter/README.md) *(pulls `runtime-base-path` automatically)* | `@build-once-spa/vue` |
+| **Vue 3 + Webpack 5 SPA** | [`@build-once-spa/runtime-base-path`](./packages/runtime-base-path/README.md) + [`@build-once-spa/vue`](./packages/vue-adapter/README.md) | `@build-once-spa/vite`, `@build-once-spa/react` |
+| **Vue 3 + Vite 4+ SPA** | [`@build-once-spa/vite`](./packages/vite-adapter/README.md) + [`@build-once-spa/vue`](./packages/vue-adapter/README.md) *(pulls `runtime-base-path` automatically)* | `@build-once-spa/react` |
+| **Plain JS / Web Components / Svelte / Lit (Webpack or No Bundler)** | [`@build-once-spa/runtime-base-path`](./packages/runtime-base-path/README.md) only *(or `./legacy` for Chromium 53–70 Smart TVs)* | `@build-once-spa/vite`, `@build-once-spa/react`, `@build-once-spa/vue` |
+| **Plain JS / Web Components (Vite)** | [`@build-once-spa/vite`](./packages/vite-adapter/README.md) *(+ `@build-once-spa/runtime-base-path` if using runtime helpers directly)* | `@build-once-spa/react`, `@build-once-spa/vue` |
+| **AWS S3 + CloudFront Hosting (CDK v2)** | [`@build-once-spa/cdk-spa-preview`](./packages/cdk-spa-preview/README.md) *(only in your IaC/CDK repo)* | Any browser/runtime package |
+| **CI/CD SPA Stamping, Deploy & Live Verify** | [`@build-once-spa/deploy-cli`](./packages/deploy-cli/README.md) *(devDependency or `.github/workflows/spa-preview-release.yml`)* | `@build-once-spa/npm-publisher` |
+| **Multi-Package npm Publishing & Consumer Sync** | [`@build-once-spa/npm-publisher`](./packages/npm-publisher/README.md) *(completely independent of SPA hosting/bundlers)* | Any SPA runtime, CDK, or `deploy-cli` package |
 
 ---
 
@@ -58,17 +78,19 @@ Before defining requirements, here are the six concrete operational problems fro
 Each requirement below maps directly to the real-world problems above:
 
 ### 1. Build-Once Artifact Immutability *(Solves Problem 1)*
-- **Packages:** [`@build-once-spa/deploy-cli`](./packages/deploy-cli/README.md) · [`@build-once-spa/runtime-base-path`](./packages/runtime-base-path/README.md) · [`@build-once-spa/vite`](./packages/vite-adapter/README.md)
+- **Packages:** [`@build-once-spa/deploy-cli`](./packages/deploy-cli/README.md) *(CI stamping & promotion)* + **pick one bundler runtime:** [`@build-once-spa/runtime-base-path`](./packages/runtime-base-path/README.md) *(Webpack / plain JS)* **OR** [`@build-once-spa/vite`](./packages/vite-adapter/README.md) *(Vite)*
 - **Requirement:** Compile a React, Vue, or vanilla SPA bundle once per commit SHA, stamp a `version.json` provenance manifest (`releaseId`, `commitSha`, `ref`, `builtAt`), and promote those exact bytes across PR previews (`/previews/pr-<N>/`), OEM-pinned releases (`/releases/<tag>/`), and production (`/`) with zero environment-specific rebuilds.
 - **What It Solves:** Guarantees byte-for-byte parity between what QA/devices certified and what runs in production, lets asynchronous OEM releases stay pinned to certified paths side-by-side, and allows on-call/QA to verify the exact running SHA on any device via `version.json`.
 
 ### 2. Isolated Ephemeral HTTPS PR Previews *(Solves Problem 2 & preview sprawl in Problem 4)*
-- **Packages:** [`@build-once-spa/cdk-spa-preview`](./packages/cdk-spa-preview/README.md) · [`@build-once-spa/deploy-cli`](./packages/deploy-cli/README.md)
+- **Packages:** [`@build-once-spa/cdk-spa-preview`](./packages/cdk-spa-preview/README.md) *(AWS S3 lifecycle & CloudFront)* + [`@build-once-spa/deploy-cli`](./packages/deploy-cli/README.md) *(PR upload & sticky comment)*
 - **Requirement:** Automatically deploy every pull request to a live, isolated HTTPS URL (`/previews/pr-<number>/`) posted as a sticky comment on the PR, backed by an S3 Lifecycle Rule that automatically expires preview objects and noncurrent versions after 14 days (configurable).
 - **What It Solves:** Eliminates shared-staging collisions, enables physical Smart TVs and QA engineers to test real HTTPS PR builds (including DRM/EME and CORS/CSP) in parallel without touching `dev`/`stg`, and prevents forgotten PR folders from accumulating S3 costs.
 
 ### 3. Runtime Subpath & Packaged-App Parity *(Solves Problem 3)*
-- **Packages:** [`@build-once-spa/runtime-base-path`](./packages/runtime-base-path/README.md) · [`@build-once-spa/vite`](./packages/vite-adapter/README.md) · [`@build-once-spa/react`](./packages/react-adapter/README.md) · [`@build-once-spa/vue`](./packages/vue-adapter/README.md)
+- **Packages:**
+  - **Bundler (pick one):** [`@build-once-spa/runtime-base-path`](./packages/runtime-base-path/README.md) *(Webpack / plain JS / Web Components)* **OR** [`@build-once-spa/vite`](./packages/vite-adapter/README.md) *(Vite 4+)*
+  - **UI Framework Adapter (optional — pick zero or one):** [`@build-once-spa/react`](./packages/react-adapter/README.md) *(React only)* **OR** [`@build-once-spa/vue`](./packages/vue-adapter/README.md) *(Vue 3 only)* **OR** *none for plain JS / Web Components*
 - **Requirement:** Resolve the active mount prefix dynamically at boot (`resolveBasePath()`), configure Webpack's `__webpack_public_path__` before async imports execute (`setWebpackPublicPath()`) or Vite's `experimental.renderBuiltUrl` (`buildOnceSpaVitePlugin()`), normalize static assets and redirects (`resolveStaticAssetUrl()`, `resolveAppRedirectUrl()`), fall back to relative `./` assets and hash redirects on packaged TV protocols (`file:`, `app:`, `widget:`), and ship an ES2017 legacy target (`@build-once-spa/runtime-base-path/legacy`) without assuming `globalThis`.
 - **What It Solves:** Ensures one compiled bundle handles hard-refreshed subpath deep links, lazy chunks, unbundled `public/` assets, open-redirect sanitization, legacy Smart TV Chromium 53–70 WebViews, and packaged `.wgt`/`.ipk` containers identically.
 
@@ -106,7 +128,10 @@ This architecture combines four established industry standards inside an AWS-nat
 ### 3. Runtime Asset Base-Path Resolution — [Webpack Runtime Public Path (`__webpack_public_path__`)](https://webpack.js.org/guides/public-path/#on-the-fly)
 - **Standard:** Webpack supports overriding its chunk base URL at runtime via the free variable `__webpack_public_path__` (`__webpack_require__.p`) instead of freezing `output.publicPath` at build time—provided the assignment runs before any static imports or dynamic chunks evaluate.
 - **Where Raw Webpack Usage Falls Short:** Setting `__webpack_public_path__` alone does not prevent hoisted ES imports from firing too early, nor does it handle React/Vue Router `basename`, unbundled `public/` assets, full-page redirects, open-redirect sanitization, legacy TV WebViews missing `globalThis`, or packaged `file://` TV containers.
-- **How This Repo Implements It ([`@build-once-spa/runtime-base-path`](./packages/runtime-base-path/README.md) · [`@build-once-spa/vite`](./packages/vite-adapter/README.md) · [`@build-once-spa/react`](./packages/react-adapter/README.md) · [`@build-once-spa/vue`](./packages/vue-adapter/README.md)):** `@build-once-spa/runtime-base-path` enforces the Webpack async entry bootstrap pattern (`setWebpackPublicPath()` before `import('./bootstrap')`), deterministic `resolveBasePath()` precedence, `resolveStaticAssetUrl()` / `resolveAppRedirectUrl()`, packaged `file://`/`app://` `./` fallback, and a legacy ES2017 build target (`tsconfig.legacy.json`); `@build-once-spa/vite` provides the equivalent `experimental.renderBuiltUrl` + `<head>` bootstrap for Vite; and `@build-once-spa/react` / `@build-once-spa/vue` wire router `basename` and static asset helpers.
+- **How This Repo Implements It (pick your bundler & optional framework):**
+  - **Webpack / Plain JS:** [`@build-once-spa/runtime-base-path`](./packages/runtime-base-path/README.md) enforces the async entry bootstrap (`setWebpackPublicPath()` before `import('./bootstrap')`), deterministic `resolveBasePath()` precedence, `resolveStaticAssetUrl()` / `resolveAppRedirectUrl()`, packaged `file://` `./` fallback, and ES2017 `./legacy`.
+  - **Vite *(alternative to Webpack bootstrap)*:** [`@build-once-spa/vite`](./packages/vite-adapter/README.md) provides the equivalent `experimental.renderBuiltUrl` + synchronous `<head>` bootstrap without needing an async entry split.
+  - **Optional UI Adapters *(use at most one)*:** [`@build-once-spa/react`](./packages/react-adapter/README.md) for React Router + `<StaticImg>`, **OR** [`@build-once-spa/vue`](./packages/vue-adapter/README.md) for Vue Router + `$assetUrl`, **OR** neither for plain JS / Web Components.
 
 ### 4. Edge SPA Routing & Immutable HTTP Caching — [AWS CloudFront OAC + CloudFront Functions](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/cloudfront-functions.html) & [RFC 8246 (`Cache-Control: immutable`)](https://www.rfc-editor.org/rfc/rfc8246)
 - **Standard:** Serve static SPAs from a private S3 bucket locked down via CloudFront Origin Access Control (OAC), run sub-millisecond viewer-request URI rewrites in CloudFront Functions (JS 2.0) rather than heavier origin/Lambda@Edge hops, and pair `Cache-Control: public, max-age=31536000, immutable` (RFC 8246) on content-hashed assets with short, revalidated TTLs on mutable HTML entrypoints.
@@ -121,23 +146,23 @@ Standard React/Vue Webpack SPAs bake `PUBLIC_URL` (or `base`) into bundles at **
 
 ### 1. Compile-Time `PUBLIC_URL` Breaks Artifact Immutability & Multi-OEM Parity
 - **Concern:** Rebuilding separately for `dev`, `stg`, `prd`, and partner subpaths violates Twelve-Factor Factor V: the exact bytes QA certified on a TV device are not byte-for-byte what ship to production, and asynchronous OEM approvals (e.g., Hisense, Tizen, and WebOS certifying different releases on different days) force teams to juggle divergent builds.
-- **Fix ([`@build-once-spa/deploy-cli`](./packages/deploy-cli/README.md) · [`@build-once-spa/runtime-base-path`](./packages/runtime-base-path/README.md) · [`@build-once-spa/vite`](./packages/vite-adapter/README.md)):** CI builds **once** per commit SHA (`.github/workflows/spa-preview-release.yml` -> `@build-once-spa/deploy-cli`), stamps a `version.json` provenance manifest, and promotes that exact artifact unchanged to `/previews/pr-<N>/`, `/releases/<tag>/`, and `/`. At boot, `resolveBasePath()` (`@build-once-spa/runtime-base-path`) dynamically detects the active mount prefix using deterministic precedence (`override` > `window.__BUILD_ONCE_BASE_PATH__` > `<meta name="app-base-path">` > `mountPatterns` > `defaultBasePath`).
+- **Fix ([`@build-once-spa/deploy-cli`](./packages/deploy-cli/README.md) + pick one: [`@build-once-spa/runtime-base-path`](./packages/runtime-base-path/README.md) *for Webpack/JS* OR [`@build-once-spa/vite`](./packages/vite-adapter/README.md) *for Vite*):** CI builds **once** per commit SHA (`.github/workflows/spa-preview-release.yml` -> `@build-once-spa/deploy-cli`), stamps a `version.json` provenance manifest, and promotes that exact artifact unchanged to `/previews/pr-<N>/`, `/releases/<tag>/`, and `/`. At boot, `resolveBasePath()` dynamically detects the active mount prefix using deterministic precedence (`override` > `window.__BUILD_ONCE_BASE_PATH__` > `<meta name="app-base-path">` > `mountPatterns` > `defaultBasePath`).
 
 ### 2. Subpath Deep Links, Lazy Chunks & Bare Prefixes Break Relative Loading
 - **Concern:** Three failure modes hit SPAs mounted under subpaths such as `/previews/pr-142`:
   1. Hard-refreshing `/previews/pr-142/items/99` causes relative `./assets/chunk.js` requests to resolve against `/previews/pr-142/items/` (`404`).
   2. Visiting bare `/previews/pr-142` (no trailing slash) resolves `./assets/...` against `/previews/` (`404`).
   3. Global CloudFront custom error pages rewrite every `404` to root `/index.html`, loading the production app instead of the PR preview.
-- **Fix ([`@build-once-spa/runtime-base-path`](./packages/runtime-base-path/README.md) · [`@build-once-spa/vite`](./packages/vite-adapter/README.md) · [`@build-once-spa/cdk-spa-preview`](./packages/cdk-spa-preview/README.md) · [`@build-once-spa/react`](./packages/react-adapter/README.md) · [`@build-once-spa/vue`](./packages/vue-adapter/README.md)):**
-  - Webpack apps call `setWebpackPublicPath()` (`@build-once-spa/runtime-base-path`) synchronously **before** dynamically running `import('./bootstrap')` (see `examples/react-webpack` & `examples/vue-webpack`), while Vite apps add `buildOnceSpaVitePlugin()` (`@build-once-spa/vite`) so every code-split chunk fetches from `/previews/pr-142/`.
-  - The CloudFront Viewer-Request Function (`@build-once-spa/cdk-spa-preview`) redirects bare mounts (`/previews/pr-142` -> `302 /previews/pr-142/`), passes static files with extensions straight through to S3, and rewrites extensionless subpath deep links to `/<root>/<id>/index.html` while keeping root `/` rewrites isolated to `/index.html`.
-  - React Router (`getReactRouterBasename()` in `@build-once-spa/react`) and Vue Router (`getVueRouterBase()` in `@build-once-spa/vue`) mount directly on the resolved prefix.
+- **Fix (use only the package matching your bundler & UI framework, plus [`@build-once-spa/cdk-spa-preview`](./packages/cdk-spa-preview/README.md) at the edge):**
+  - **Bundler chunk loading (pick one):** Webpack apps call `setWebpackPublicPath()` ([`@build-once-spa/runtime-base-path`](./packages/runtime-base-path/README.md)) synchronously **before** `import('./bootstrap')`; Vite apps instead add `buildOnceSpaVitePlugin()` ([`@build-once-spa/vite`](./packages/vite-adapter/README.md)) in `vite.config.ts`.
+  - **Edge rewrites:** The CloudFront Viewer-Request Function ([`@build-once-spa/cdk-spa-preview`](./packages/cdk-spa-preview/README.md)) redirects bare mounts (`/previews/pr-142` -> `302 /previews/pr-142/`), passes static files with extensions straight through to S3, and rewrites extensionless subpath deep links to `/<root>/<id>/index.html` while keeping root `/` rewrites isolated to `/index.html`.
+  - **Client routing (pick zero or one):** React Router uses `getReactRouterBasename()` ([`@build-once-spa/react`](./packages/react-adapter/README.md)); Vue Router uses `getVueRouterBase()` ([`@build-once-spa/vue`](./packages/vue-adapter/README.md)); plain JS / Web Component routers call `stripBasePath()` directly from [`@build-once-spa/runtime-base-path`](./packages/runtime-base-path/README.md).
 
 ### 3. Unbundled Assets, Open Redirects & Packaged Smart TV Containers (`file://`)
 - **Concern:** Static files in `public/` and full-page redirects (`/login`, `/session-expired`) bypass Webpack's chunk loader and `404` on subpath mounts. In packaged Smart TV containers (Samsung Tizen `.wgt`, LG WebOS `.ipk` running on `file://` or `app://`), root-relative `/images/logo.svg` points to the TV's root filesystem instead of the app bundle, and legacy TV WebViews (Chromium 53–70) lack `globalThis` and modern ES2022 syntax.
-- **Fix ([`@build-once-spa/runtime-base-path`](./packages/runtime-base-path/README.md) · [`@build-once-spa/react`](./packages/react-adapter/README.md) · [`@build-once-spa/vue`](./packages/vue-adapter/README.md) · [`@build-once-spa/vite`](./packages/vite-adapter/README.md)):**
-  - `resolveStaticAssetUrl()` and `resolveAppRedirectUrl()` (`@build-once-spa/runtime-base-path`, wrapped by `<StaticImg>` in `@build-once-spa/react` and `$assetUrl` in `@build-once-spa/vue`) idempotently prefix local assets while leaving external URLs (`https://`, `data:`, `//`) untouched, and `normalizeBasePath()` rejects scheme-qualified and protocol-relative (`//evil.example`) inputs to prevent open redirects.
-  - `isPackagedAppRuntime()` detects `file:`, `app:`, `widget:`, and `capacitor:` protocols and automatically falls back to relative `./` for Webpack `publicPath` / Vite HTML bootstrap and static assets, and hash routes (`#/...`) for internal redirects.
+- **Fix ([`@build-once-spa/runtime-base-path`](./packages/runtime-base-path/README.md) core + optional bundler/framework wrapper):**
+  - `resolveStaticAssetUrl()` and `resolveAppRedirectUrl()` in `@build-once-spa/runtime-base-path` (with optional ergonomics via `<StaticImg>` if using `@build-once-spa/react`, or `$assetUrl` if using `@build-once-spa/vue`) idempotently prefix local assets while leaving external URLs (`https://`, `data:`, `//`) untouched, and `normalizeBasePath()` rejects scheme-qualified and protocol-relative (`//evil.example`) inputs to prevent open redirects.
+  - `isPackagedAppRuntime()` detects `file:`, `app:`, `widget:`, and `capacitor:` protocols and automatically falls back to relative `./` for Webpack `publicPath` (or Vite `<head>` bootstrap in `@build-once-spa/vite`) and static assets, and hash routes (`#/...`) for internal redirects.
   - `getSafeRuntimeGlobal()` avoids assuming `globalThis`, and `@build-once-spa/runtime-base-path/legacy` (`tsconfig.legacy.json`) provides an ES2017 build target for older TV engines.
 
 ### 4. Shared-Staging Collisions, Preview Cost Sprawl & Internal Access Exposure
@@ -161,16 +186,16 @@ Standard React/Vue Webpack SPAs bake `PUBLIC_URL` (or `base`) into bundles at **
 
 Each package in `packages/*` owns one clearly isolated responsibility and can be installed and used independently. Open any package's dedicated **`README.md`** for full installation, standalone usage examples, API/CLI tables, and troubleshooting:
 
-| Layer | Package | Guide & Walkthrough | Responsibility |
-| :--- | :--- | :--- | :--- |
-| **Core Runtime** | `@build-once-spa/runtime-base-path` | [README](./packages/runtime-base-path/README.md) · [DEMO](./packages/runtime-base-path/DEMO.md) | Zero-dependency runtime base-path resolution (`resolveBasePath`), Webpack `__webpack_public_path__`, asset/redirect normalization, packaged Smart TV (`file://`) fallback, and ES2017 `./legacy` target. |
-| **React Adapter** | `@build-once-spa/react` | [README](./packages/react-adapter/README.md) · [DEMO](./packages/react-adapter/DEMO.md) | `RuntimeBasePathProvider`, `useRuntimeBasePath()`, `<StaticImg>`, and `getReactRouterBasename()` for React 18+ and React Router. |
-| **Vue 3 Adapter** | `@build-once-spa/vue` | [README](./packages/vue-adapter/README.md) · [DEMO](./packages/vue-adapter/DEMO.md) | Vue 3 plugin (`createRuntimeBasePathPlugin`), `useRuntimeBasePath()` composable, `$assetUrl`/`$basePath` helpers, and `getVueRouterBase()` for Vue Router. |
-| **Vite Adapter** | `@build-once-spa/vite` | [README](./packages/vite-adapter/README.md) · [DEMO](./packages/vite-adapter/DEMO.md) | Drop-in Vite plugin (`buildOnceSpaVitePlugin`) wiring `base: './'`, `experimental.renderBuiltUrl`, and synchronous `<head>` runtime base-path bootstrap injection. |
-| **AWS CDK v2 Construct** | `@build-once-spa/cdk-spa-preview` | [README](./packages/cdk-spa-preview/README.md) · [DEMO](./packages/cdk-spa-preview/DEMO.md) | Provisions private versioned S3 (OAC), CloudFront with split CDN cache policies, JS 2.0 subpath SPA router/preview gate/canary splitter, optional Route 53 + ACM, and 14-day preview lifecycle rules. |
-| **CI/CD & Quality CLI** | `@build-once-spa/deploy-cli` | [README](./packages/deploy-cli/README.md) · [DEMO](./packages/deploy-cli/DEMO.md) | CI-agnostic `build-once-spa` CLI & library (`stamp`, `plan`, `deploy`, `verify`, `pr-comment`, `check-quality`) with live HTTP + headless Chromium smoke verification. |
-| **Injectable-Registry npm Publisher** | `@build-once-spa/npm-publisher` | [README](./packages/npm-publisher/README.md) · [DEMO](./packages/npm-publisher/DEMO.md) | Registry-injectable `build-once-spa-publish` CLI & library (`plan`, `publish`, `render-npmrc`, consumer dependency sync) for idempotent topological publishing to npmjs, GitHub Packages, Verdaccio, Artifactory, or CodeArtifact. |
-| **Reusable GitHub Workflows** | `.github/workflows/{spa-preview-release,npm-publish}.yml` | [`deploy-cli`](./packages/deploy-cli/README.md#reusable-github-actions-workflow-spa-preview-releaseyml) · [`npm-publisher`](./packages/npm-publisher/README.md#reusable-github-actions-workflow-npm-publishyml) | Thin `workflow_call` orchestrators delegating SPA preview/release promotion to `deploy-cli` and multi-package publishing to `npm-publisher`. |
+| Layer | Package | When You Need It | Guide & Walkthrough | Responsibility |
+| :--- | :--- | :--- | :--- | :--- |
+| **Core Runtime** | `@build-once-spa/runtime-base-path` | **Webpack, plain JS, Web Components, or legacy TVs** *(pulled in automatically by `vite`, `react`, `vue`)* | [README](./packages/runtime-base-path/README.md) · [DEMO](./packages/runtime-base-path/DEMO.md) | Zero-dependency runtime base-path resolution (`resolveBasePath`), Webpack `__webpack_public_path__`, asset/redirect normalization, packaged Smart TV (`file://`) fallback, and ES2017 `./legacy` target. |
+| **Vite Bundler Plugin** | `@build-once-spa/vite` | **Vite 4+ apps only** *(replaces Webpack's `setWebpackPublicPath` entry split)* | [README](./packages/vite-adapter/README.md) · [DEMO](./packages/vite-adapter/DEMO.md) | Drop-in Vite plugin (`buildOnceSpaVitePlugin`) wiring `base: './'`, `experimental.renderBuiltUrl`, and synchronous `<head>` runtime base-path bootstrap injection. |
+| **React Adapter** | `@build-once-spa/react` | **React 18+ apps only** *(skip for Vue or plain JS)* | [README](./packages/react-adapter/README.md) · [DEMO](./packages/react-adapter/DEMO.md) | `RuntimeBasePathProvider`, `useRuntimeBasePath()`, `<StaticImg>`, and `getReactRouterBasename()` for React 18+ and React Router. |
+| **Vue 3 Adapter** | `@build-once-spa/vue` | **Vue 3 apps only** *(skip for React or plain JS)* | [README](./packages/vue-adapter/README.md) · [DEMO](./packages/vue-adapter/DEMO.md) | Vue 3 plugin (`createRuntimeBasePathPlugin`), `useRuntimeBasePath()` composable, `$assetUrl`/`$basePath` helpers, and `getVueRouterBase()` for Vue Router. |
+| **AWS CDK v2 Construct** | `@build-once-spa/cdk-spa-preview` | **Optional — AWS IaC repos only** *(not installed in frontend bundles)* | [README](./packages/cdk-spa-preview/README.md) · [DEMO](./packages/cdk-spa-preview/DEMO.md) | Provisions private versioned S3 (OAC), CloudFront with split CDN cache policies, JS 2.0 subpath SPA router/preview gate/canary splitter, optional Route 53 + ACM, and 14-day preview lifecycle rules. |
+| **CI/CD & Quality CLI** | `@build-once-spa/deploy-cli` | **Optional — CI/CD deploy & live verification** *(devDependency or GitHub workflow)* | [README](./packages/deploy-cli/README.md) · [DEMO](./packages/deploy-cli/DEMO.md) | CI-agnostic `build-once-spa` CLI & library (`stamp`, `plan`, `deploy`, `verify`, `pr-comment`, `check-quality`) with live HTTP + headless Chromium smoke verification. |
+| **Injectable-Registry npm Publisher** | `@build-once-spa/npm-publisher` | **Independent — publishing or syncing multi-package npm libraries only** | [README](./packages/npm-publisher/README.md) · [DEMO](./packages/npm-publisher/DEMO.md) | Registry-injectable `build-once-spa-publish` CLI & library (`plan`, `publish`, `render-npmrc`, consumer dependency sync) for idempotent topological publishing to npmjs, GitHub Packages, Verdaccio, Artifactory, or CodeArtifact. |
+| **Reusable GitHub Workflows** | `.github/workflows/{spa-preview-release,npm-publish}.yml` | **Optional — GitHub Actions callers only** | [`deploy-cli`](./packages/deploy-cli/README.md#reusable-github-actions-workflow-spa-preview-releaseyml) · [`npm-publisher`](./packages/npm-publisher/README.md#reusable-github-actions-workflow-npm-publishyml) | Thin `workflow_call` orchestrators delegating SPA preview/release promotion to `deploy-cli` and multi-package publishing to `npm-publisher`. |
 
 ---
 
@@ -194,10 +219,10 @@ flowchart TD
 
     VERIFY["@build-once-spa/deploy-cli verify (SHA parity + 302 bare redirect + deep-link 200 HTML)"]
 
-    subgraph CLIENT["Browser & Smart TV Runtime Boot (@build-once-spa/runtime-base-path + vite / react / vue)"]
+    subgraph CLIENT["Browser & Smart TV Runtime Boot (Pick Your Bundler + Optional Framework)"]
         BOOT["1. resolveBasePath + Packaged TV file:// Fallback (@build-once-spa/runtime-base-path)"]
-        WP["2. setWebpackPublicPath() or buildOnceSpaVitePlugin() (@build-once-spa/vite)"]
-        ROUTER["3. React Router basename (@build-once-spa/react) / Vue Router base (@build-once-spa/vue)"]
+        WP["2. Webpack: setWebpackPublicPath() OR Vite: buildOnceSpaVitePlugin() (@build-once-spa/vite)"]
+        ROUTER["3. Optional Adapter: React (@build-once-spa/react) OR Vue (@build-once-spa/vue) OR Vanilla JS (none)"]
         ASSETS["4. Static Asset & Redirect URL Normalization (@build-once-spa/runtime-base-path)"]
     end
 
@@ -374,7 +399,7 @@ Beyond standard web SPA hosting, Smart TV living-room fleets and regulated enter
 
 ### Production Features Mapped to Targeted Problems & Owning Packages
 
-- **Hybrid Packaged-App Fallback (`isPackagedAppRuntime`) — [`@build-once-spa/runtime-base-path`](./packages/runtime-base-path/README.md) · [`@build-once-spa/vite`](./packages/vite-adapter/README.md) *(Targets TV-P1)*:** Automatically detects `file:`, `app:`, `widget:`, and `capacitor:` protocols, switching Webpack `publicPath`, Vite's HTML bootstrap, and `resolveStaticAssetUrl()` to relative `./` paths and switching `resolveAppRedirectUrl()` to hash routes (`#/route`) while preserving hosted HTTPS subpath behavior unchanged.
+- **Hybrid Packaged-App Fallback (`isPackagedAppRuntime`) — [`@build-once-spa/runtime-base-path`](./packages/runtime-base-path/README.md) *(Webpack/Plain JS)* OR [`@build-once-spa/vite`](./packages/vite-adapter/README.md) *(Vite)* *(Targets TV-P1)*:** Automatically detects `file:`, `app:`, `widget:`, and `capacitor:` protocols, switching Webpack `publicPath` (or Vite's HTML bootstrap) and `resolveStaticAssetUrl()` to relative `./` paths and switching `resolveAppRedirectUrl()` to hash routes (`#/route`) while preserving hosted HTTPS subpath behavior unchanged.
 - **Legacy TV Engine Support (`@build-once-spa/runtime-base-path/legacy`) — [`@build-once-spa/runtime-base-path`](./packages/runtime-base-path/README.md) *(Targets TV-P2)*:** Uses `getSafeRuntimeGlobal()` (`globalThis` -> `window` -> `self` -> `{}`) instead of assuming `globalThis` exists, and builds a dedicated ES2017 output via `tsconfig.legacy.json` alongside the modern ES2022 bundle so boot logic executes reliably on Chromium 53–70 Smart TV WebViews.
 - **Internal Preview Access Control (`previewAccessControl`) — [`@build-once-spa/cdk-spa-preview`](./packages/cdk-spa-preview/README.md) · [`@build-once-spa/deploy-cli`](./packages/deploy-cli/README.md) *(Targets TV-P3)*:** Gates `/previews/*` at CloudFront edge (`403` + `cache-control: no-store` for unauthorized traffic) while leaving public `/` and `/releases/*` untouched. Supports QA lab IP allowlists, `x-preview-token` headers, cookies, and a TV-friendly one-time query bootstrap (`?preview_token=<token>` -> sets an `HttpOnly; Secure; SameSite=Lax; Path=/previews` cookie and immediately strips the token via `302`), verifiable via `build-once-spa verify --preview-token`.
 - **Deterministic Canary / Progressive Edge Rollouts (`canary`) — [`@build-once-spa/cdk-spa-preview`](./packages/cdk-spa-preview/README.md) *(Targets TV-P4)*:** Splits root `/` traffic (`0–100%`) deterministically by viewer IP (FNV-1a) inside the CloudFront Function with sticky `spa_release_channel=canary|stable` cookies, deterministic QA `?release=canary|stable` overrides, and automatic CloudFront `HtmlEntryCachePolicy` cookie/query-string cache-key variance so canary and stable builds never cross-pollute CDN cache.
@@ -383,18 +408,20 @@ Beyond standard web SPA hosting, Smart TV living-room fleets and regulated enter
 
 ## Consuming Each Package Independently
 
-Every package is self-contained and documented with copy-pasteable standalone usage instructions, configuration tables, and troubleshooting:
+Every package is self-contained and documented with copy-pasteable standalone usage instructions, configuration tables, and troubleshooting. Pick **only** the packages matching your stack:
 
-- **Runtime & Bundlers:**
-  - [`@build-once-spa/runtime-base-path`](./packages/runtime-base-path/README.md) — Webpack async bootstrap (`setWebpackPublicPath`), `resolveBasePath`, asset/redirect helpers, packaged `file://` TV fallback, and ES2017 `./legacy` entry.
-  - [`@build-once-spa/vite`](./packages/vite-adapter/README.md) — `buildOnceSpaVitePlugin()` (`experimental.renderBuiltUrl` + synchronous `<head>` bootstrap) and `createViteRuntimeBootstrapScript()`.
-  - [`@build-once-spa/react`](./packages/react-adapter/README.md) — `RuntimeBasePathProvider`, `useRuntimeBasePath()`, `<StaticImg>`, and `getReactRouterBasename()`.
-  - [`@build-once-spa/vue`](./packages/vue-adapter/README.md) — `createRuntimeBasePathPlugin()`, `useRuntimeBasePath()`, `$assetUrl`/`$basePath`, and `getVueRouterBase()`.
-- **AWS Hosting & Edge Routing:**
+- **Bundler Layer (Pick ONE):**
+  - **Webpack 5 or No Bundler / Plain ESM:** [`@build-once-spa/runtime-base-path`](./packages/runtime-base-path/README.md) — Webpack async bootstrap (`setWebpackPublicPath`), `resolveBasePath`, asset/redirect helpers, packaged `file://` TV fallback, and ES2017 `./legacy` entry.
+  - **Vite 4+:** [`@build-once-spa/vite`](./packages/vite-adapter/README.md) — `buildOnceSpaVitePlugin()` (`experimental.renderBuiltUrl` + synchronous `<head>` bootstrap) and `createViteRuntimeBootstrapScript()`. *(Replaces Webpack's async entry split; depends on `runtime-base-path` automatically.)*
+- **UI Framework Adapter Layer (Optional — Pick ZERO or ONE):**
+  - **React 18+:** [`@build-once-spa/react`](./packages/react-adapter/README.md) — `RuntimeBasePathProvider`, `useRuntimeBasePath()`, `<StaticImg>`, and `getReactRouterBasename()`.
+  - **Vue 3:** [`@build-once-spa/vue`](./packages/vue-adapter/README.md) — `createRuntimeBasePathPlugin()`, `useRuntimeBasePath()`, `$assetUrl`/`$basePath`, and `getVueRouterBase()`.
+  - **Vanilla JS / Web Components / Svelte / Lit:** *No framework adapter needed* — call `@build-once-spa/runtime-base-path` directly.
+- **AWS Hosting & Edge Routing (Optional — IaC Repo Only):**
   - [`@build-once-spa/cdk-spa-preview`](./packages/cdk-spa-preview/README.md) — `BuildOnceSpaConstruct` (private S3 OAC, split CDN cache policies, preview access control, canary routing, Route 53/ACM) and standalone `createViewerRequestFunctionCode()`.
-- **CI/CD Deployment, Verification & Multi-Package Publishing:**
-  - [`@build-once-spa/deploy-cli`](./packages/deploy-cli/README.md) — `build-once-spa` CLI (`check-quality`, `stamp`, `plan`, `deploy`, `verify`, `pr-comment`), programmatic API, and reusable `.github/workflows/spa-preview-release.yml`.
-  - [`@build-once-spa/npm-publisher`](./packages/npm-publisher/README.md) — `build-once-spa-publish` CLI (`plan`, `publish`, `render-npmrc`), topological registry-injectable publishing (`NPM_REGISTRY_URL`), consumer `.npmrc`/dependency sync (`syncConsumerPackageDependencies`), and reusable `.github/workflows/npm-publish.yml`.
+- **CI/CD Deployment & Multi-Package Publishing (Independent & Opt-In):**
+  - **SPA Deployment & Smoke Verification:** [`@build-once-spa/deploy-cli`](./packages/deploy-cli/README.md) — `build-once-spa` CLI (`check-quality`, `stamp`, `plan`, `deploy`, `verify`, `pr-comment`), programmatic API, and reusable `.github/workflows/spa-preview-release.yml`.
+  - **Multi-Package npm Library Publishing:** [`@build-once-spa/npm-publisher`](./packages/npm-publisher/README.md) — `build-once-spa-publish` CLI (`plan`, `publish`, `render-npmrc`), topological registry-injectable publishing (`NPM_REGISTRY_URL`), consumer `.npmrc`/dependency sync (`syncConsumerPackageDependencies`), and reusable `.github/workflows/npm-publish.yml`. *(Completely standalone—no SPA hosting or bundler packages required.)*
 
 ---
 
