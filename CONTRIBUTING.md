@@ -2,17 +2,186 @@
 
 # Contributing to Build-Once SPA Platform
 
-**RFC-001 v2.4 modularity, strict TypeScript, zero-wildcard AWS CDK & clean-checkout verification guidelines**
+**End-to-end onboarding for RFC-001 v2.5 development, strict TypeScript workspaces, `npmjs.org` Org publishing, and zero-wildcard AWS CDK deployments.**
 
-[<kbd>&nbsp;README&nbsp;</kbd>](./README.md) [<kbd>&nbsp;Codebase Tour&nbsp;</kbd>](./CODEBASE_TOUR.md) [<kbd>&nbsp;Demo&nbsp;</kbd>](./DEMO.md) [<kbd>&nbsp;Security Policy&nbsp;</kbd>](./SECURITY.md) [<kbd>&nbsp;Code of Conduct&nbsp;</kbd>](./CODE_OF_CONDUCT.md)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
+[![RFC-001 v2.5](https://img.shields.io/badge/Standard-RFC--001%20v2.5-0ea5e9.svg)](https://github.com/bbcawodu/engineering-rfcs)
+[![Pure npmjs.org](https://img.shields.io/badge/Registry-npmjs.org%20Org%20Publish-cb3837.svg)](#4-npm-publishing-onboarding-build-once-spa-on-npmjsorg)
+[![AWS CDK](https://img.shields.io/badge/AWS%20CDK-Zero--Wildcard%20IAM-FF9900.svg)](#5-aws-onboarding--cdk-deployment)
+
+**Jump to:** &nbsp; [**📖 README →**](./README.md) &nbsp;·&nbsp; [**🧭 Codebase Tour →**](./CODEBASE_TOUR.md) &nbsp;·&nbsp; [**🎬 Visual Demo →**](./DEMO.md) &nbsp;·&nbsp; [**📐 Engineering RFCs ↗**](https://github.com/bbcawodu/engineering-rfcs) &nbsp;·&nbsp; [**🔒 Security Policy →**](./SECURITY.md) &nbsp;·&nbsp; [**🤝 Code of Conduct →**](./CODE_OF_CONDUCT.md)
 
 </div>
 
+> [!IMPORTANT]
+> **Problem-first contribution rule:** Open an issue before introducing new `@build-once-spa/*` packages, changing runtime base-path contracts, or widening AWS IAM permissions so architecture and RFC boundaries stay aligned.
+
 ---
 
-1. Follow `RFC-001 v2.4` (`<= 150 LOC` soft target / `<= 250 LOC` hard ceiling for non-test source files, one exported class per file, barrel `index.ts` in every source subdirectory, §7.5 semantic readability and JSDoc, zero `: any` / `@ts-*`).
-2. Keep `BuildOnceSpaConstruct` and `CodeArtifactRegistryConstruct` free of wildcard IAM actions (`*` / `service:*`) and unguarded public S3 buckets.
-3. Verify locally before opening a PR:
-   ```bash
-   npm run typecheck && npm run lint && npm run build && npm run test:coverage:gate && npm run test:cdk && npm run quality:check
-   ```
+## Key Terms (Formal & Plain Language)
+
+- **Build-Once Artifact Promotion:** Compiling a frontend bundle once and deploying the exact same hashed files across preview, staging, and production origins via runtime base-path resolution rather than rebuilding per environment.
+- **Topological Publish Order (DAG):** Publishing workspace packages strictly from leaves (zero internal dependencies) upward to dependent packages so every `npm publish` resolves valid semver dependencies immediately.
+- **Granular Access Token (GAT):** A scoped `npmjs.org` token restricted to a single npm organization or package list, saved once as a GitHub Organization secret (`NPM_TOKEN`) for automated CI publishing.
+- **Sigstore Provenance (`--provenance`):** Cryptographic attestation signed by GitHub Actions proving a published npm tarball came directly from a specific commit and workflow run.
+- **GitHub OIDC Federation:** Short-lived, tokenless AWS authentication using OpenID Connect (`aws-actions/configure-aws-credentials`) instead of storing static `AWS_ACCESS_KEY_ID` secrets in GitHub.
+- **AWS CDK Bootstrap:** One-time provisioning of the `CDKToolkit` staging bucket and deployment roles required in an AWS account/region before `cdk deploy` can upload assets.
+
+---
+
+## 1. Ecosystem & GitHub Org Topology
+
+This repository is **Layer 0** of the multi-organization workspace:
+
+- Personal RFCs & CS Guides: https://github.com/bbcawodu/engineering-rfcs
+- Platform Org (this repo, `@build-once-spa/*`): https://github.com/build-once-spa/Build-Once-SPA-Platform
+- Client Ecosystem Org (`@openwebclient/*`, Composer, Security Plane): https://github.com/openwebclient
+
+Always land and publish Layer 0 (`@build-once-spa/*`) changes **before** updating downstream Layer 1 (`openwebclient/openwebclient`) or Layer 2 (`best-media-software-system-ever`, `openclient-security-plane`) repositories.
+
+---
+
+## 2. Local Prerequisites & First-Run Setup
+
+Install the pinned toolchain before running any commands:
+
+- **Node.js:** `>= 22.18.0` (pinned in [`.nvmrc`](./.nvmrc) — run `nvm use`)
+- **npm:** `>= 10`
+- **GitHub CLI (`gh`):** authenticated to `github.com` for workflow inspection and PRs
+- **AWS CLI v2 (`aws`):** required only for live AWS CDK deployments (local unit, integration, and synthesized CDK IAM tests run with `$0` cloud spend)
+
+Clone, install, and run the full local verification gate:
+
+```bash
+git clone https://github.com/build-once-spa/Build-Once-SPA-Platform.git
+cd Build-Once-SPA-Platform
+nvm use
+npm ci
+npm run typecheck
+npm run lint
+npm run build
+npm run test:coverage:gate
+npm run test:cdk
+npm run quality:check
+```
+
+---
+
+## 3. Coding & Architecture Standards (`RFC-001 v2.5`)
+
+- **Strict TypeScript (`0 any`):** Never use `: any`, `as any`, `@ts-ignore`, `@ts-expect-error`, or `@ts-nocheck`.
+- **Modularity & Filesystem-to-Package Bijection:** Keep every publishable `@build-once-spa/*` package directly under `packages/<pkg>/`, keep non-test source files `<= 150 LOC` soft target (`<= 250 LOC` hard ceiling), export at most one class per file, and include a barrel `index.ts` in every source subdirectory.
+- **RFC-001 §7.5 Readability & Hygiene:** Place fail-fast guards first, separate logical phases with single blank lines, document exported interfaces/object types with concise intent-level JSDoc, and forbid uncommented empty `catch {}` blocks.
+- **Zero-Wildcard CDK IAM:** Keep `BuildOnceSpaConstruct` and `CodeArtifactRegistryConstruct` free of wildcard IAM actions (`*` / `service:*`), wildcard resources (`*`), and unguarded public S3 buckets.
+- **Cloud-Agnostic Capability Contracts:** Keep vendor-specific deployment stamping inside `@build-once-spa/deploy-cli` (`stamp-static --platform <id>`) rather than inline CI scripts.
+- **Pre-Publish Safety:** Never commit `.env`, `.DS_Store`, `cdk.out/`, credentials, or hardcoded workstation paths.
+
+---
+
+## 4. npm Publishing Onboarding (`@build-once-spa/*` on `npmjs.org`)
+
+All 7 `@build-once-spa/*` packages publish directly to public `npmjs.org` via `.github/workflows/publish-packages.yml` on every push to `main` (skipping versions that are already live).
+
+### A. One-Time Org Maintainer Setup
+
+1. Create or verify the npm organization scope:
+   - https://www.npmjs.com/org/create (org name: `build-once-spa`)
+2. Create a Granular Access Token on npmjs:
+   - https://www.npmjs.com/settings/~/tokens/new
+   - **Token name:** `github-org-build-once-spa-publish`
+   - **Packages and scopes -> Permissions:** `Read and write`
+   - **Packages and scopes -> Select packages:** Select organizations -> `build-once-spa`
+   - **Organizations -> Permissions:** `No access`
+   - **Bypass two-factor authentication (2FA):** Checked (required for headless GitHub Actions publishing)
+3. Save the token once as a GitHub Organization Actions secret:
+   - https://github.com/organizations/build-once-spa/settings/secrets/actions
+   - **Secret name:** `NPM_TOKEN`
+   - **Repository access:** All repositories (or explicitly select `Build-Once-SPA-Platform`)
+
+### B. Day-to-Day Release Workflow
+
+1. Bump versions in each changed `packages/*/package.json` (and matching internal `@build-once-spa/*` dependency ranges).
+2. Validate publish readiness and run a topological dry-run locally:
+
+```bash
+npm run release:check
+npm run publish:packages -- --dry-run
+```
+
+3. Merge your PR into `main`. GitHub Actions automatically builds, runs all checks, writes a temporary `0600` `.npmrc`, publishes every unpublished `@build-once-spa/*` package in topological DAG order with `--provenance`, and skips already-published versions.
+
+### C. Local Registry Testing (Optional Verdaccio Loop)
+
+Test full tarball installation locally without touching `npmjs.org`:
+
+```bash
+# Terminal 1: start local Verdaccio on 127.0.0.1:4873
+npm run registry:local
+
+# Terminal 2: publish all workspace packages to local Verdaccio
+NPM_REGISTRY_URL=http://127.0.0.1:4873 npm run publish:packages
+```
+
+Never commit auth tokens into `.npmrc` files.
+
+---
+
+## 5. AWS Onboarding & CDK Deployment
+
+Local CDK IAM policy assertions (`npm run test:cdk`) require **zero AWS credentials**. Complete the steps below only when deploying live AWS preview infrastructure (`examples/cdk-app`) or private CodeArtifact registries.
+
+### A. Authenticate & Verify Your AWS Account
+
+Sign in via AWS SSO/browser login (`aws login`) or IAM credentials (`aws configure`), then verify the target account and region:
+
+```bash
+aws login
+# or: aws configure
+aws sts get-caller-identity
+```
+
+### B. One-Time CDK Account Bootstrap
+
+Bootstrap each AWS account and region once before your first `cdk deploy`:
+
+```bash
+npx aws-cdk bootstrap aws://<ACCOUNT_ID>/<REGION>
+```
+
+> [!NOTE]
+> **New AWS Account CloudFront Verification:** Brand-new AWS accounts must complete AWS CloudFront account verification (via AWS Support Center) before `BuildOnceSpaConstruct` can create CloudFront distributions. Until unlocked, local `cdk synth`, `npm run test:cdk`, and GitHub Pages (`build-once-spa stamp-static --platform github-pages`) remain fully usable at `$0`.
+
+### C. Synthesize, Diff, Deploy & Teardown (`examples/cdk-app`)
+
+```bash
+cd examples/cdk-app
+npx aws-cdk synth
+npx aws-cdk diff
+npx aws-cdk deploy
+# Tear down ephemeral preview stacks when finished:
+npx aws-cdk destroy
+```
+
+### D. GitHub Actions OIDC & Free-Tier Guardrails
+
+- Configure CI deployments using GitHub OIDC (`role-to-assume` scoped to `repo:build-once-spa/Build-Once-SPA-Platform:ref:refs/heads/main`) — never store long-lived `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY` secrets.
+- Keep zero idle NAT Gateways, enforce S3 lifecycle expiry (`previewExpirationDays`) on ephemeral PR prefixes, and keep `cdk.out/` gitignored.
+
+---
+
+## 6. Pull Request & Merge Gate Checklist
+
+Run all checks locally and ensure zero warnings or skipped tests before opening a PR:
+
+```bash
+npm run typecheck
+npm run lint
+npm run build
+npm run test:coverage:gate
+npm run test:cdk
+npm run quality:check
+```
+
+- Complete every section of `.github/PULL_REQUEST_TEMPLATE.md` (verified by `npm run quality:check`).
+- Coverage floors (`80%` lines / `75%` branches / `80%` functions) must pass without lowering thresholds.
+- Never force-push `main`; all changes land through protected PR merge gates.
