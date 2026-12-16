@@ -12,26 +12,12 @@
 [![Tests: 111 Passing](https://img.shields.io/badge/Tests-109%20Unit%2FInt%20%2B%202%20CDK-22c55e.svg)](#4-quick-start--local-verification)
 [![Coverage Gate](https://img.shields.io/badge/Coverage-96.9%25%20L%20%7C%2088.6%25%20B%20%7C%2092.3%25%20F-10b981.svg)](#4-quick-start--local-verification)
 
-[<kbd>&nbsp;Codebase Tour&nbsp;</kbd>](./CODEBASE_TOUR.md) [<kbd>&nbsp;Visual Walkthrough & Demo (`DEMO.md`)&nbsp;</kbd>](./DEMO.md) [<kbd>&nbsp;Problems & Solutions&nbsp;</kbd>](#1-problems-solved--design-requirements) [<kbd>&nbsp;Packages&nbsp;</kbd>](#2-packages--drop-in-guide) [<kbd>&nbsp;Architecture&nbsp;</kbd>](#3-architecture-overview) [<kbd>&nbsp;Quick Start&nbsp;</kbd>](#4-quick-start--local-verification)
+[<kbd>&nbsp;Codebase Tour&nbsp;</kbd>](./CODEBASE_TOUR.md) [<kbd>&nbsp;Visual Walkthrough & Demo (`DEMO.md`)&nbsp;</kbd>](./DEMO.md) [<kbd>&nbsp;Packages&nbsp;</kbd>](#2-packages--drop-in-guide) [<kbd>&nbsp;Architecture&nbsp;</kbd>](#3-architecture-overview) [<kbd>&nbsp;Security Policy&nbsp;</kbd>](./SECURITY.md) [<kbd>&nbsp;Contributing&nbsp;</kbd>](./CONTRIBUTING.md)
 
 </div>
 
-An open-source, modular platform engineered for **general constrained-app parity**—letting teams compile a single immutable SPA artifact once and promote it identically across restricted runtimes, subpath mounts, and zero-SaaS AWS environments. Whether shipping **Smart TV / embedded living-room apps** (Tizen `.wgt`, webOS `.ipk`, legacy Chromium, OEM-pinned paths) or **Healthcare / HIPAA clinical portals** (private AWS residency, EHR/reverse-proxy subpaths, audited SHA traceability, locked-down clinical workstations), every layer eliminates environment-specific rebuilds and third-party hosting lock-in.
-
 > [!TIP]
-> **Adopt only what you need.** Every constrained-environment failure mode below maps directly to standalone `@build-once-spa/*` packages. Want verified screenshots, HTTP captures, and CLI outputs first? See **[`DEMO.md`](./DEMO.md)**.
-
-<details>
-<summary><b>Constrained-App Parity Matrix: Smart TV vs. Healthcare Applications</b></summary>
-
-| Constraint Dimension | Smart TV & Embedded Clients | Healthcare & Regulated Clinical Apps | Platform Primitive Solving Both |
-| :--- | :--- | :--- | :--- |
-| **Runtime & Container** | Packaged `file://` containers (Tizen `.wgt` / webOS `.ipk`), legacy Chromium 53–70 lacking `globalThis`, low-RAM SoCs | Locked-down hospital workstations, clinical kiosks, embedded EHR WebViews, reverse-proxy hospital subpaths (`/ehr/portal/`) | `@build-once-spa/runtime-base-path` (`./legacy` ES2017, `file://` + `#/` fallback) + `@build-once-spa/vite` / `react` / `vue` |
-| **Data Residency & Hosting** | Studio DRM/EME contracts, regional WAF/geo-blocking, custom TLS ciphers; SaaS hosts (Vercel/Netlify) blocked | HIPAA / PHI compliance & BAA boundaries; zero third-party SaaS hosting allowed; strict preview access control | `@build-once-spa/cdk-spa-preview` (private versioned S3 `BLOCK_ALL`, CloudFront OAC, `403` preview gate, 14-day expiry) |
-| **Release Parity & Auditability** | Identical bits from PR preview → QA TV → OEM-pinned `/releases/<tag>/` without rebuilding | Validated build-once promotion across dev → clinical UAT → prod with SHA-pinned `version.json` audit trails & instant rollback | `@build-once-spa/cdk-spa-preview` + `@build-once-spa/deploy-cli` (`stamp`, `verify --browser`, deterministic canary split) |
-| **Supply-Chain & Registry Control** | Private internal SDKs & component packages across Verdaccio / GitHub Packages / AWS CodeArtifact | Air-gapped or VPC-bound enterprise artifact registries (AWS CodeArtifact / Artifactory) with strict manifest & dependency hygiene | `@build-once-spa/npm-publisher` + `CodeArtifactRegistryConstruct` |
-
-</details>
+> **General constrained-app parity — adopt only what you need.** Compile a single immutable SPA artifact once and promote it identically across restricted runtimes, subpath mounts, and zero-SaaS AWS accounts—from **Smart TV / embedded apps** (Tizen `.wgt`, webOS `.ipk`, legacy Chromium) to **Healthcare / HIPAA clinical portals** (private AWS residency, reverse-proxy EHR subpaths, SHA-pinned audit trails). See **[`DEMO.md`](./DEMO.md)** for verified screenshots, HTTP captures, and CLI outputs.
 
 <details>
 <summary><b>Table of Contents</b></summary>
@@ -42,6 +28,18 @@ An open-source, modular platform engineered for **general constrained-app parity
 - [4. Quick Start & Local Verification](#4-quick-start--local-verification)
 - [5. Repository Layout](#5-repository-layout)
 - [License](#license)
+
+</details>
+
+<details>
+<summary><b>Constrained-App Parity Matrix: Smart TV vs. Healthcare Applications</b></summary>
+
+| Constraint Dimension | Smart TV & Embedded Clients | Healthcare & Regulated Clinical Apps | Platform Primitive Solving Both |
+| :--- | :--- | :--- | :--- |
+| **Runtime & Container** | Packaged `file://` containers (Tizen `.wgt` / webOS `.ipk`), legacy Chromium 53–70 lacking `globalThis`, low-RAM SoCs | Locked-down hospital workstations, clinical kiosks, embedded EHR WebViews, reverse-proxy hospital subpaths (`/ehr/portal/`) | `@build-once-spa/runtime-base-path` (`./legacy` ES2017, `file://` + `#/` fallback) + `@build-once-spa/vite` / `react` / `vue` |
+| **Data Residency & Hosting** | Studio DRM/EME contracts, regional WAF/geo-blocking, custom TLS ciphers; SaaS hosts (Vercel/Netlify) blocked | HIPAA / PHI compliance & BAA boundaries; zero third-party SaaS hosting allowed; strict preview access control | `@build-once-spa/cdk-spa-preview` (private versioned S3 `BLOCK_ALL`, CloudFront OAC, `403` preview gate, 14-day expiry) |
+| **Release Parity & Auditability** | Identical bits from PR preview → QA TV → OEM-pinned `/releases/<tag>/` without rebuilding | Validated build-once promotion across dev → clinical UAT → prod with SHA-pinned `version.json` audit trails & instant rollback | `@build-once-spa/cdk-spa-preview` + `@build-once-spa/deploy-cli` (`stamp`, `verify --browser`, deterministic canary split) |
+| **Supply-Chain & Registry Control** | Private internal SDKs & component packages across Verdaccio / GitHub Packages / AWS CodeArtifact | Air-gapped or VPC-bound enterprise artifact registries (AWS CodeArtifact / Artifactory) with strict manifest & dependency hygiene | `@build-once-spa/npm-publisher` + `CodeArtifactRegistryConstruct` |
 
 </details>
 
