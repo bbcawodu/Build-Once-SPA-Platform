@@ -60,8 +60,9 @@ export class BuildOnceSpaConstruct extends Construct {
 
     this.bucket = createSpaArtifactBucket(this, {
       previewPrefix,
-      previewRetentionDays: props.previewRetentionDays ?? 14,
-      noncurrentVersionExpirationDays: props.noncurrentVersionExpirationDays ?? 90,
+      previewRetentionDays: props.previewRetentionDays ?? (isProduction ? 14 : 7),
+      noncurrentVersionExpirationDays:
+        props.noncurrentVersionExpirationDays ?? (isProduction ? 30 : 14),
       removalPolicy,
     });
 

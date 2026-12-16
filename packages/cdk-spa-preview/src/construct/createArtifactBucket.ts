@@ -36,7 +36,11 @@ export function createSpaArtifactBucket(
         noncurrentVersionExpiration: cdk.Duration.days(
           noncurrentVersionExpirationDays,
         ),
-        abortIncompleteMultipartUploadAfter: cdk.Duration.days(3),
+        abortIncompleteMultipartUploadAfter: cdk.Duration.days(1),
+      },
+      {
+        id: 'CleanupExpiredDeleteMarkers',
+        expiredObjectDeleteMarker: true,
       },
     ],
   });
