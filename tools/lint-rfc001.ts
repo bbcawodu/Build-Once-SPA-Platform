@@ -54,6 +54,7 @@ function lintFile(filePath: string, rootDir: string, noFrameworks: boolean): str
 
   const inPlatform = rel.includes('/platform/') || rel.startsWith('platform/');
   const inSelectors = rel.includes('/selectors/') || rel.includes('/store/');
+  const inControllers = rel.includes('/controllers/') || rel.startsWith('controllers/');
   const isTest = rel.includes('__tests__') || rel.startsWith('tests/') || rel.includes('.test.');
   const allowCast = isAllowedCastFile(rel);
 
@@ -101,6 +102,26 @@ function lintFile(filePath: string, rootDir: string, noFrameworks: boolean): str
       /store/i.test(node.expression.expression.expression.getText(sf))
     ) {
       violations.push(`${rel}:${line}: direct store.getState().* read outside selectors/ (RFC-001 §7.3)`);
+    }
+
+    if (
+      !isTest &&
+      ts.isCatchClause(node) &&
+      node.block.statements.length === 0 &&
+      !/\/\/|\/\*/.test(text.slice(node.block.getStart(sf), node.block.getEnd()))
+    ) {
+      violations.push(`${rel}:${line}: silent empty catch block is forbidden in prod code (RFC-001 §8.2)`);
+    }
+
+    if (
+      !isTest &&
+      inControllers &&
+      ts.isPropertyAccessExpression(node) &&
+      ts.isIdentifier(node.expression) &&
+      node.expression.text === 'process' &&
+      node.name.text === 'env'
+    ) {
+      violations.push(`${rel}:${line}: direct process.env access inside controllers/ (RFC-001 §6.6)`);
     }
 
     ts.forEachChild(node, visit);

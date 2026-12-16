@@ -84,6 +84,35 @@ describe('deploy-cli governance: RFC-001 AST lint', () => {
     }
   });
 
+  it('should detect silent empty catch blocks and direct process.env access inside controllers (RFC-001 v2.5)', async () => {
+    const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'bosp-lint-v25-'));
+    try {
+      await fs.mkdir(path.join(tmpDir, 'src', 'controllers'), { recursive: true });
+      await fs.writeFile(
+        path.join(tmpDir, 'src', 'controllers', 'leakyController.ts'),
+        [
+          'export function handleRequest(): string {',
+          '  try {',
+          '    return process.env.API_SECRET ?? "";',
+          '  } catch {}',
+          '  return "";',
+          '}',
+          '',
+        ].join('\n'),
+      );
+
+      const res = await dispatchCliCommand(['lint', '--root', tmpDir]);
+      assert.equal(res.ok, false);
+      assert.equal(res.statusCode, 422);
+
+      const violations = res.body.data.violations;
+      assert.ok(violations.some((v) => v.includes('silent empty catch block')));
+      assert.ok(violations.some((v) => v.includes('direct process.env access inside controllers/')));
+    } finally {
+      await fs.rm(tmpDir, { recursive: true, force: true });
+    }
+  });
+
   it('should fail fast when rootDir does not exist', async () => {
     await assert.rejects(
       () => runRfcLint({ rootDir: path.join(os.tmpdir(), 'bosp-nonexistent-dir-9999') }),

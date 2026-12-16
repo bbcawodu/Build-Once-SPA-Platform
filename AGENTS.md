@@ -1,0 +1,27 @@
+<div align="center">
+
+# AGENTS.md — Build-Once SPA Platform
+
+**AI agent operating contract for Layer 0 build-once runtime, Vite/Vue adapters, CDK edge hosting, deploy CLI, AST governance linter, and npm publisher.**
+
+**Jump to:** &nbsp; [**🏠 README →**](./README.md) &nbsp;·&nbsp; [**🗺️ Codebase Tour →**](./CODEBASE_TOUR.md) &nbsp;·&nbsp; [**🎬 Demo →**](./DEMO.md) &nbsp;·&nbsp; [**🤝 Contributing →**](./CONTRIBUTING.md)
+
+</div>
+
+---
+
+## Governing Standards & Mechanical Invariants
+
+Follow **RFC-001 v2.5**, **RFC-002 v1.5**, and **RFC-003 v1.5** across every edit:
+
+- **Strict TypeScript (`MUST`):** Zero `: any`, `as any`, `<any>`, `@ts-ignore`, `@ts-expect-error`, or `@ts-nocheck`. Zero double casts (`as unknown as`) outside quarantined boundary files.
+- **Modularity & §7.5 Readability (`MUST` / `SHOULD`):** Target `<= 150 LOC` soft / `<= 250 LOC` hard ceiling per non-test file; at most one exported class per file; barrel `index.ts` in every source subdirectory; zero sibling `foo.ts` + `foo/` shims; JSDoc on every exported `interface`, object `type`, and object-literal `const`; fail-fast guards before allocation; separate logical phases with single blank lines.
+- **Post-Departure Mechanical Guardrails (`MUST`):** Zero silent empty `catch {}` blocks in production code; zero direct `process.env.*` reads inside `controllers/` (inject config via middleware DI); zero `autoUpdate: true` coverage threshold mutation; keep `.nvmrc` aligned with `package.json` `"engines"`.
+- **Cloud-Agnostic & Inspectable Packaging (`MUST` / `SHOULD`):** Keep static host stamping (`stamp-static`) injectable per platform; include `"src"`, `.d.ts.map`, `.js.map`, `"@openclient/source"`, and `"repository.directory"` in publishable TypeScript packages; keep governance CLIs self-contained in `@build-once-spa/deploy-cli` (zero `../` sibling-repo paths).
+- **Behavioral Testing (`MUST`):** Structure specs as `describe -> it('should <outcome> when <condition>')` covering Unit + CDK assertions + coverage gate (`80/75/80`), with zero coverage theater.
+
+## Required Verification Before Completing Changes
+
+```bash
+npm run typecheck && npm run lint && npm run build && npm test && npm run test:cdk && npm run coverage:gate && npm run quality:check
+```
