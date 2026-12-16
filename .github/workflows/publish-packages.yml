@@ -1,0 +1,59 @@
+name: Publish Platform Packages (OIDC)
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'packages/*/package.json'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Validate and dry-run publish without mutating npmjs.org'
+        required: false
+        type: boolean
+        default: false
+
+concurrency:
+  group: publish-platform-packages
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  publish-oidc:
+    name: Publish @build-once-spa/* via npm OIDC Trusted Publishing
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.18'
+          cache: npm
+
+      - name: Upgrade npm CLI for OIDC Trusted Publishing (>= 11.5.1)
+        run: npm install -g npm@latest && npm --version
+
+      - name: Install and build workspace packages
+        run: |
+          npm ci
+          npm run build:packages
+          npm run typecheck
+          npm run lint
+          npm test
+
+      - name: Publish unpublished @build-once-spa/* packages in topological order
+        run: |
+          DRY_ARGS=""
+          if [ "${{ inputs.dry_run }}" = "true" ]; then
+            DRY_ARGS="--dry-run"
+          fi
+          node packages/npm-publisher/bin/cli.mjs publish \
+            --packages-dir packages \
+            --scope @build-once-spa \
+            --registry https://registry.npmjs.org/ \
+            --access public \
+            --provenance \
+            $DRY_ARGS

@@ -65,9 +65,15 @@ export async function executePublishPlan(
     return Object.freeze({ ok: false, dryRun, registryUrl: plan.registry.registryUrl, results });
   }
 
-  const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'bosp-npm-publish-'));
-  const npmrcPath = path.join(tmpDir, '.npmrc');
-  await fs.writeFile(npmrcPath, renderNpmrc(plan.registry), 'utf8');
+  const hasAuthToken = Boolean(baseEnv[plan.registry.authTokenEnv]?.trim());
+  const useOidcWithoutToken = plan.registry.provenance && !hasAuthToken;
+  const tmpDir = useOidcWithoutToken
+    ? null
+    : await fs.mkdtemp(path.join(os.tmpdir(), 'bosp-npm-publish-'));
+  const npmrcPath = tmpDir ? path.join(tmpDir, '.npmrc') : null;
+  if (npmrcPath) {
+    await fs.writeFile(npmrcPath, renderNpmrc(plan.registry), 'utf8');
+  }
 
   let allOk = true;
   try {
@@ -91,9 +97,9 @@ export async function executePublishPlan(
         plan.registry.tag,
         '--access',
         plan.registry.access,
-        '--userconfig',
-        npmrcPath,
       ];
+
+      if (npmrcPath) args.push('--userconfig', npmrcPath);
       if (plan.registry.provenance) args.push('--provenance');
       if (dryRun) args.push('--dry-run');
 
@@ -121,7 +127,9 @@ export async function executePublishPlan(
       });
     }
   } finally {
-    await fs.rm(tmpDir, { recursive: true, force: true });
+    if (tmpDir) {
+      await fs.rm(tmpDir, { recursive: true, force: true });
+    }
   }
 
   return Object.freeze({
