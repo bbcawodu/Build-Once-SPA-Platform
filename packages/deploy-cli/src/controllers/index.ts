@@ -7,3 +7,4 @@ export { prCommentController } from './prCommentController.ts';
 export { checkQualityController } from './checkQualityController.ts';
 export { lintController } from './lintController.ts';
 export { coverageGateController } from './coverageGateController.ts';
+export { rfcScoreController } from './rfcScoreController.ts';

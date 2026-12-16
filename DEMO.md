@@ -58,7 +58,7 @@ Need to evaluate or demo a single package independently? Each package ships its 
 | **`@build-once-spa/vue`** | [`packages/vue-adapter/DEMO.md`](./packages/vue-adapter/DEMO.md) | [README](./packages/vue-adapter/README.md) | `createRuntimeBasePathPlugin()`, `getVueRouterBase()`, `$assetUrl`/`$basePath`, standalone composable |
 | **`@build-once-spa/vite`** | [`packages/vite-adapter/DEMO.md`](./packages/vite-adapter/DEMO.md) | [README](./packages/vite-adapter/README.md) | `experimental.renderBuiltUrl` JS vs CSS/HTML/SSR, `<head>` bootstrap, `file://` parity, identifier guard |
 | **`@build-once-spa/cdk-spa-preview`** | [`packages/cdk-spa-preview/DEMO.md`](./packages/cdk-spa-preview/DEMO.md) | [README](./packages/cdk-spa-preview/README.md) | Edge `403` vs `?preview_token` `302` cookie bootstrap, cache-safe canary, CDK CloudFormation assertions |
-| **`@build-once-spa/deploy-cli`** | [`packages/deploy-cli/DEMO.md`](./packages/deploy-cli/DEMO.md) | [README](./packages/deploy-cli/README.md) | `check-quality`, `stamp`, split-cache `plan`, live HTTP + Chromium `verify`, SHA-drift catch |
+| **`@build-once-spa/deploy-cli`** | [`packages/deploy-cli/DEMO.md`](./packages/deploy-cli/DEMO.md) | [README](./packages/deploy-cli/README.md) | `check-quality`, `rfc-score` (injectable RFC sync + SARIF/PR comment), `stamp`, split-cache `plan`, live HTTP + Chromium `verify`, SHA-drift catch |
 | **`@build-once-spa/npm-publisher`** | [`packages/npm-publisher/DEMO.md`](./packages/npm-publisher/DEMO.md) | [README](./packages/npm-publisher/README.md) | Secret-free `render-npmrc`, topological `plan`, idempotent `publish`, consumer sync, cycle catch |
 
 ---
@@ -527,6 +527,9 @@ curl -I "http://127.0.0.1:4173/previews/pr-142/items/99?preview_token=qa-secret"
 curl -s "http://127.0.0.1:4173/version.json?release=canary"                        # Canary manifest (v2.5.0-rc1)
 curl -s "http://127.0.0.1:4173/version.json?release=stable"                        # Stable manifest (v2.4.0-stable)
 node packages/npm-publisher/bin/cli.mjs plan --packages-dir packages --scope @build-once-spa --skip-registry-check
+
+# Executable RFC compliance scoring (injectable repo/tag, defaults to bbcawodu/engineering-rfcs@v2.6)
+node packages/deploy-cli/bin/cli.mjs rfc-score --root . --all --format markdown
 
 # Sad paths & guardrails
 curl -i "http://127.0.0.1:4173/previews/pr-142/"                                   # 403 no-store (unauthenticated)

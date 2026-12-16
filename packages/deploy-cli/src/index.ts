@@ -60,18 +60,38 @@ export type {
 } from './qualityContract.ts';
 
 export {
+  DEFAULT_RFC_SOURCE_CONFIG,
+  FALLBACK_RFC_MANIFEST,
+  RFC_SCORE_COMMENT_MARKER,
   checkSemanticReadability,
   expandSimpleGlob,
+  formatRfcScoreMarkdown,
+  formatRfcScoreSarif,
+  isFloatingGitRef,
+  loadRfcManifest,
   parseCoverageTotals,
   runCoverageGate,
   runRfcLint,
+  runRfcScore,
 } from './governance/index.ts';
 export type {
   CoverageGateOptions,
   CoverageGateReport,
+  LoadedRfcManifest,
   ParsedCoverageTotals,
+  RfcBreakdownEntry,
+  RfcFetchLike,
   RfcLintOptions,
   RfcLintReport,
+  RfcManifest,
+  RfcManifestThresholds,
+  RfcRuleEngine,
+  RfcRuleSpec,
+  RfcRuleTier,
+  RfcScoreFinding,
+  RfcScoreOptions,
+  RfcScoreReport,
+  RfcScoreStatus,
 } from './governance/index.ts';
 
 export {

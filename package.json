@@ -14,6 +14,7 @@
     "dev:edge": "node tools/local-edge-server/server.ts",
     "quality:check": "node packages/deploy-cli/bin/cli.mjs check-quality --root .",
     "lint": "node tools/lint-rfc001.ts .",
+    "rfc:score": "node packages/deploy-cli/bin/cli.mjs rfc-score --root . --ref v2.6 --base origin/main --format markdown",
     "docs:pdf": "node tools/render-docs-pdf.ts",
     "registry:local": "npx --yes verdaccio --config tools/verdaccio.config.yaml --listen 127.0.0.1:4873",
     "publish:packages": "npm run build && node packages/npm-publisher/bin/cli.mjs publish --packages-dir packages --scope @build-once-spa",

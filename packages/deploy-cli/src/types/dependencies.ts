@@ -5,7 +5,7 @@ import type {
   checkRepoQualityContract,
   renderPrPreviewComment,
 } from '../qualityContract.ts';
-import type { runCoverageGate, runRfcLint } from '../governance/index.ts';
+import type { runCoverageGate, runRfcLint, runRfcScore } from '../governance/index.ts';
 import type { verifyLiveDeployment } from '../verifyDeployment.ts';
 
 export type CliFlags = Record<string, string | boolean>;
@@ -21,6 +21,7 @@ export interface CliServices {
   checkRepoQualityContract: typeof checkRepoQualityContract;
   runRfcLint: typeof runRfcLint;
   runCoverageGate: typeof runCoverageGate;
+  runRfcScore: typeof runRfcScore;
 }
 
 export type CliDependencies = CliServices;

@@ -1,0 +1,180 @@
+import { execFileSync } from 'node:child_process';
+import fs from 'node:fs';
+import path from 'node:path';
+import type { RfcRuleSpec, RfcScoreFinding } from './rfcScoreTypes.ts';
+
+const SKIP_DIRS = new Set([
+  'node_modules', 'dist', 'dist-lib', 'dist-legacy', 'dist-packages',
+  'dist-workbench', '.git', 'cdk.out', 'coverage',
+]);
+
+function globToRegExp(glob: string): RegExp {
+  const escaped = glob
+    .replace(/[.+^${}()|[\]\\]/g, '\\$&')
+    .replace(/\*\*\//g, '__GLOBSTAR_SLASH__')
+    .replace(/\*\*/g, '__GLOBSTAR__')
+    .replace(/\*/g, '[^/]*')
+    .replace(/\?/g, '[^/]')
+    .replace(/__GLOBSTAR_SLASH__/g, '(?:.*/)?')
+    .replace(/__GLOBSTAR__/g, '.*');
+  return new RegExp(`^${escaped}$`);
+}
+
+export function matchesGlobPatterns(
+  relPath: string,
+  includes: readonly string[],
+  excludes: readonly string[] = [],
+): boolean {
+  const norm = relPath.replace(/\\/g, '/');
+  const included = includes.some((p) => globToRegExp(p).test(norm));
+  if (!included) return false;
+  return !excludes.some((p) => globToRegExp(p).test(norm));
+}
+
+function walkRepoFiles(rootDir: string, dir = rootDir, out: string[] = []): string[] {
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    if (SKIP_DIRS.has(entry.name)) continue;
+
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) walkRepoFiles(rootDir, full, out);
+    else out.push(path.relative(rootDir, full).replace(/\\/g, '/'));
+  }
+
+  return out;
+}
+
+export function collectComplianceFiles(options: {
+  rootDir: string;
+  baseRef?: string;
+  allFiles?: boolean;
+  files?: readonly string[];
+}): string[] {
+  if (options.files) {
+    return options.files
+      .map((f) => f.replace(/\\/g, '/'))
+      .filter((f) => fs.existsSync(path.join(options.rootDir, f)));
+  }
+
+  if (options.allFiles) return walkRepoFiles(options.rootDir);
+
+  const baseRef = options.baseRef ?? 'HEAD~1';
+  try {
+    const raw = execFileSync('git', ['diff', '--name-only', `${baseRef}...HEAD`], {
+      cwd: options.rootDir,
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'ignore'],
+    });
+    const changed = raw
+      .split('\n')
+      .map((line) => line.trim().replace(/\\/g, '/'))
+      .filter((f) => f.length > 0 && fs.existsSync(path.join(options.rootDir, f)));
+    return [...new Set(changed)];
+  } catch {
+    // Non-git or shallow single-commit checkout: fall back to full repo scan cleanly.
+    return walkRepoFiles(options.rootDir);
+  }
+}
+
+const AST_VIOLATION_RULES: ReadonlyArray<readonly [string, string]> = [
+  ['explicit any keyword', 'no-any'],
+  ['forbidden ts suppression', 'no-ts-suppression'],
+  ['double-cast', 'no-double-cast'],
+  ['navigator.userAgent', 'no-platform-leak'],
+  ['store.getState()', 'selector-only-state'],
+  ['empty catch block', 'no-empty-catch'],
+  ['process.env', 'no-controller-env'],
+  ['RFC-001 §7.5', 'semantic-readability'],
+];
+
+export function classifyAstViolation(violation: string): string | null {
+  for (const [needle, ruleKey] of AST_VIOLATION_RULES) {
+    if (violation.includes(needle)) return ruleKey;
+  }
+
+  return null;
+}
+
+export function parseViolationLocation(violation: string): {
+  file: string;
+  line: number;
+  message: string;
+} {
+  const withLine = /^([^:]+):(\d+):\s*(.+)$/.exec(violation);
+  if (withLine) {
+    return {
+      file: withLine[1] ?? '',
+      line: Number(withLine[2] ?? '1'),
+      message: withLine[3] ?? violation,
+    };
+  }
+
+  const noLine = /^([^:]+):\s*(.+)$/.exec(violation);
+  return {
+    file: noLine?.[1] ?? '',
+    line: 1,
+    message: noLine?.[2] ?? violation,
+  };
+}
+
+export function evaluateNonAstRuleOnFile(
+  rule: RfcRuleSpec,
+  relPath: string,
+  content: string,
+  warnOnly: boolean,
+): RfcScoreFinding[] {
+  if (!matchesGlobPatterns(relPath, rule.appliesTo, rule.exclude)) return [];
+
+  if (rule.engine === 'file-metric' && rule.metric === 'max-loc' && rule.threshold) {
+    const loc = content.split('\n').length;
+    if (loc <= rule.threshold) return [];
+
+    return [
+      {
+        ruleId: rule.id,
+        rfc: rule.rfc,
+        section: rule.section,
+        tier: rule.tier,
+        engine: rule.engine,
+        blocking: !warnOnly && rule.tier === 'MUST',
+        file: relPath,
+        line: rule.threshold + 1,
+        message: `${relPath} has ${loc} LOC (exceeds ${rule.threshold} LOC ${rule.tier} limit).`,
+        why: rule.why,
+        fixSuggestion: rule.fixSuggestion,
+        docUrl: rule.docUrl,
+        penalty: rule.weight,
+      },
+    ];
+  }
+
+  if (rule.engine === 'pattern' && rule.pattern) {
+    const findings: RfcScoreFinding[] = [];
+    const regex = new RegExp(rule.pattern, 'gm');
+    const lines = content.split('\n');
+
+    for (let i = 0; i < lines.length; i += 1) {
+      regex.lastIndex = 0;
+      if (!regex.test(lines[i] ?? '')) continue;
+
+      findings.push({
+        ruleId: rule.id,
+        rfc: rule.rfc,
+        section: rule.section,
+        tier: rule.tier,
+        engine: rule.engine,
+        blocking: !warnOnly && rule.tier === 'MUST',
+        file: relPath,
+        line: i + 1,
+        message: `${rule.title} matched on line ${i + 1}.`,
+        why: rule.why,
+        fixSuggestion: rule.fixSuggestion,
+        docUrl: rule.docUrl,
+        penalty: rule.weight,
+      });
+    }
+
+    return findings;
+  }
+
+  return [];
+}

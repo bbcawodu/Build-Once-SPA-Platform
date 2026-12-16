@@ -5,7 +5,7 @@
 **End-to-end onboarding for RFC-001 v2.5 development, strict TypeScript workspaces, `npmjs.org` Org publishing, and zero-wildcard AWS CDK deployments.**
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
-[![RFC-001 v2.5](https://img.shields.io/badge/Standard-RFC--001%20v2.5-0ea5e9.svg)](https://github.com/bbcawodu/engineering-rfcs)
+[![RFC-001 v2.6](https://img.shields.io/badge/Standard-RFC--001%20v2.6-0ea5e9.svg)](https://github.com/bbcawodu/engineering-rfcs)
 [![Pure npmjs.org](https://img.shields.io/badge/Registry-npmjs.org%20Org%20Publish-cb3837.svg)](#4-npm-publishing-onboarding-build-once-spa-on-npmjsorg)
 [![AWS CDK](https://img.shields.io/badge/AWS%20CDK-Zero--Wildcard%20IAM-FF9900.svg)](#5-aws-onboarding--cdk-deployment)
 
@@ -168,6 +168,12 @@ npx aws-cdk destroy
 - Keep zero idle NAT Gateways, enforce S3 lifecycle expiry (`previewExpirationDays`) on ephemeral PR prefixes, and keep `cdk.out/` gitignored.
 
 ---
+
+- **Executable RFC Compliance Scoring (`rfc-score`, `RFC-001 §10.5`):** PRs are automatically scored `0–100` against an injectable `rules/rfc-manifest.json` (defaults to `bbcawodu/engineering-rfcs@v2.6`, overrideable via `--rfc-repo` / `--rfc-source` / `RFC_REPO`). Hard-fail gates enforce pinned tags (`FM-1`), deterministic-only Tier 1 `MUST` blocking (`FM-2` — `--ai-advisory` is strictly non-blocking), diff + glob scoping (`FM-3`), and offline fallback resilience (`FM-4`).
+
+```bash
+node packages/deploy-cli/bin/cli.mjs rfc-score --root . --ref v2.6 --base origin/main --format markdown
+```
 
 ## 6. Pull Request & Merge Gate Checklist
 

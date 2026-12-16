@@ -197,6 +197,7 @@ if (!report.ok) throw new Error(JSON.stringify(report.checks, null, 2));
 | `verifyLiveDeployment` | Orchestrates live HTTP checks (`version.json`, bare `302`, deep-link HTML, preview token) + optional headless browser smoke. |
 | `verifyBrowserSmoke` / `findSystemChromeExecutable` | Launches headless Chromium or Playwright to assert zero console/page errors and expected DOM selectors/text. |
 | `checkRepoQualityContract` / `validatePrTemplateContent` / `renderPrPreviewComment` | Validates `.github/PULL_REQUEST_TEMPLATE.md` sections and formats sticky PR preview comments. |
+| `runRfcScore` / `loadRfcManifest` / `formatRfcScoreMarkdown` / `formatRfcScoreSarif` | Evaluates PR diffs against any injectable `rules/rfc-manifest.json` (defaulting to `bbcawodu/engineering-rfcs@v2.6`), enforces `RFC-001 §10.5` invariants (`FM-1`..`FM-4`), and emits `0–100` Markdown scorecards + SARIF 2.1.0 annotations. |
 | `dispatchCliCommand` / `parseCliFlags` / `createServices` | Programmatic CLI middleware & router entrypoint for embedding or unit testing. |
 
 ---

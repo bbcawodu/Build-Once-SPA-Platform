@@ -6,6 +6,7 @@ import {
   lintController,
   planOrDeployController,
   prCommentController,
+  rfcScoreController,
   stampController,
   stampStaticController,
   verifyController,
@@ -54,6 +55,7 @@ const COMMAND_CONTROLLERS: Record<string, CliController> = {
   'check-quality': checkQualityController,
   lint: lintController,
   'coverage-gate': coverageGateController,
+  'rfc-score': rfcScoreController,
 };
 
 export function applyCliMiddleware(

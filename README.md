@@ -72,7 +72,7 @@ Every package in this monorepo exists to solve a specific operational failure mo
 
 ### Problem 4 — Opaque CI Pipelines, Unverified Deployments & Compliance Drift
 - **Real-World Cost:** Embedding AWS sync/invalidation/smoke logic in provider-locked CI YAML prevents local verification and lets broken edge rewrites, SHA drift, or missing governance/audit checks reach production silently—unacceptable for both high-scale **Smart TV releases** and audited **Healthcare deployments**.
-- **Requirement:** Versioned, CI-agnostic CLI (`check-quality`, `lint`, `coverage-gate`, `stamp`, `plan`, `deploy`, `verify --browser`, `pr-comment`) proving deployed commit SHA parity (`version.json`) and live browser boot—plus a zero-install local CloudFront + S3 edge simulator (`npm run dev:edge`) executing the exact JS 2.0 CloudFront Function locally.
+- **Requirement:** Versioned, CI-agnostic CLI (`check-quality`, `lint`, `coverage-gate`, `rfc-score`, `stamp`, `stamp-static`, `plan`, `deploy`, `verify --browser`, `pr-comment`) proving deployed commit SHA parity (`version.json`), live browser boot, and automated PR-diff scoring against any injectable executable RFC manifest (`--rfc-repo` / `--rfc-source`, defaulting to `bbcawodu/engineering-rfcs@v2.6`)—plus a zero-install local CloudFront + S3 edge simulator (`npm run dev:edge`) executing the exact JS 2.0 CloudFront Function locally.
 - **Drop-In Package *(standalone — works against any existing S3/CloudFront bucket from any CI runner)*:** [`@build-once-spa/deploy-cli`](./packages/deploy-cli/README.md) *(+ optional GitHub Actions `.github/workflows/spa-preview-release.yml`)*.
 
 ### Problem 5 — Hardcoded npm Registries, Out-of-Order Publishing & Enterprise Supply-Chain Drift

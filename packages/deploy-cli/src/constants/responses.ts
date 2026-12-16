@@ -11,7 +11,8 @@ Commands:
   pr-comment     --preview-url <url> --manifest-url <url> --sha <sha> [--retention-days <n>] [--verified]
   check-quality  [--root <repoDir>]
   lint           [--root <repoDir>] [--no-frameworks]
-  coverage-gate  --tests <glob1,glob2> [--root <repoDir>] [--min-lines 80] [--min-branches 75] [--min-funcs 80] [--include <globs>] [--exclude <globs>]`;
+  coverage-gate  --tests <glob1,glob2> [--root <repoDir>] [--min-lines 80] [--min-branches 75] [--min-funcs 80] [--include <globs>] [--exclude <globs>]
+  rfc-score      [--root <repoDir>] [--rfc-source <path|url>] [--rfc-repo <owner/repo>] [--ref <tag>] [--base <gitRef>] [--all] [--fail-under 85] [--warn-under 95] [--warn-only] [--allow-floating-ref] [--strict-remote] [--ai-advisory] [--format json|markdown] [--markdown-out <file>] [--sarif-out <file>]`;
 
 export function createSuccessfulResponse<T>(
   message: string,

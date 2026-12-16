@@ -6,7 +6,7 @@ import {
   renderPrPreviewComment,
 } from '../qualityContract.ts';
 import type { CliServices } from '../types/dependencies.ts';
-import { runCoverageGate, runRfcLint } from '../governance/index.ts';
+import { runCoverageGate, runRfcLint, runRfcScore } from '../governance/index.ts';
 import { verifyLiveDeployment } from '../verifyDeployment.ts';
 
 export async function createServices(
@@ -22,6 +22,7 @@ export async function createServices(
     checkRepoQualityContract,
     runRfcLint,
     runCoverageGate,
+    runRfcScore,
     ...overrides,
   };
 }

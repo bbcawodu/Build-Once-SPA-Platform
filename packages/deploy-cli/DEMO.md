@@ -108,6 +108,21 @@ npx build-once-spa plan \
 }
 ```
 
+### 3. Floating RFC Ref Blocked by Hard-Fail Gate (`rfc-score`, `RFC-001 §10.5 FM-1`)
+
+Pointing a hard-fail CI gate at floating `main` is rejected automatically so upstream RFC edits never break unrelated PRs mid-flight:
+
+```bash
+npx build-once-spa rfc-score --root . --ref main
+# -> 400 RFC Score Configuration Error: Refusing floating RFC ref "main" for hard-fail compliance gate (RFC-001 §10.5 FM-1).
+```
+
+Pin an immutable tag (`--ref v2.6`) for hard-fail gates, or pass `--warn-only` to preview floating `main`:
+
+```bash
+npx build-once-spa rfc-score --root . --rfc-repo bbcawodu/engineering-rfcs --ref v2.6 --base origin/main --format markdown
+```
+
 ---
 
 ## Interactive Local Runbook
