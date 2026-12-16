@@ -30,11 +30,11 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: '22.18'
+          node-version: '24'
           cache: npm
 
-      - name: Upgrade npm CLI for OIDC Trusted Publishing (>= 11.5.1)
-        run: npm install -g npm@latest && npm --version
+      - name: Verify npm CLI supports OIDC Trusted Publishing (>= 11.5.1)
+        run: npm --version
 
       - name: Install and build workspace packages
         run: |
