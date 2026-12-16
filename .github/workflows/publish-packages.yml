@@ -1,4 +1,4 @@
-name: Publish Platform Packages (OIDC)
+name: Publish Platform Packages (npmjs.org)
 
 on:
   push:
@@ -22,8 +22,8 @@ permissions:
   id-token: write
 
 jobs:
-  publish-oidc:
-    name: Publish @build-once-spa/* via npm OIDC Trusted Publishing
+  publish-npm:
+    name: Publish @build-once-spa/* to npmjs.org
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -33,10 +33,7 @@ jobs:
           node-version: '24'
           cache: npm
 
-      - name: Verify npm CLI supports OIDC Trusted Publishing (>= 11.5.1)
-        run: npm --version
-
-      - name: Install and build workspace packages
+      - name: Install and verify workspace packages
         run: |
           npm ci
           npm run build:packages
@@ -45,15 +42,46 @@ jobs:
           npm test
 
       - name: Publish unpublished @build-once-spa/* packages in topological order
+        env:
+          DRY_RUN: ${{ inputs.dry_run == true && 'true' || 'false' }}
+          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
         run: |
-          DRY_ARGS=""
-          if [ "${{ inputs.dry_run }}" = "true" ]; then
-            DRY_ARGS="--dry-run"
-          fi
-          node packages/npm-publisher/bin/cli.mjs publish \
-            --packages-dir packages \
-            --scope @build-once-spa \
-            --registry https://registry.npmjs.org/ \
-            --access public \
-            --provenance \
-            $DRY_ARGS
+          node --input-type=module <<'EOF'
+          import { spawnSync } from 'node:child_process';
+          import fs from 'node:fs/promises';
+          import os from 'node:os';
+          import path from 'node:path';
+
+          const dryRun = process.env.DRY_RUN === 'true';
+          const token = (process.env.NPM_TOKEN || '').trim();
+          const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'npm-auth-'));
+          const userConfig = path.join(tmpDir, '.npmrc');
+
+          try {
+            const env = { ...process.env };
+            if (token) {
+              await fs.writeFile(
+                userConfig,
+                `registry=https://registry.npmjs.org/\n//registry.npmjs.org/:_authToken=${token}\n`,
+                { mode: 0o600 },
+              );
+              env.NPM_CONFIG_USERCONFIG = userConfig;
+            }
+
+            const args = [
+              'packages/npm-publisher/bin/cli.mjs',
+              'publish',
+              '--packages-dir', 'packages',
+              '--scope', '@build-once-spa',
+              '--registry', 'https://registry.npmjs.org/',
+              '--access', 'public',
+              '--provenance',
+            ];
+            if (dryRun) args.push('--dry-run');
+
+            const res = spawnSync(process.execPath, args, { env, stdio: 'inherit' });
+            process.exit(res.status ?? 1);
+          } finally {
+            await fs.rm(tmpDir, { recursive: true, force: true });
+          }
+          EOF

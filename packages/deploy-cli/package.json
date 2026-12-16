@@ -38,12 +38,12 @@
   },
   "repository": {
     "type": "git",
-    "url": "https://github.com/bbcawodu/Build-Once-SPA-Platform.git",
+    "url": "https://github.com/build-once-spa/Build-Once-SPA-Platform.git",
     "directory": "packages/deploy-cli"
   },
-  "homepage": "https://github.com/bbcawodu/Build-Once-SPA-Platform#readme",
+  "homepage": "https://github.com/build-once-spa/Build-Once-SPA-Platform#readme",
   "bugs": {
-    "url": "https://github.com/bbcawodu/Build-Once-SPA-Platform/issues"
+    "url": "https://github.com/build-once-spa/Build-Once-SPA-Platform/issues"
   },
   "license": "MIT"
 }

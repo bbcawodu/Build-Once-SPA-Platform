@@ -297,7 +297,7 @@ on:
 
 jobs:
   publish:
-    uses: bbcawodu/Build-Once-SPA-Platform/.github/workflows/npm-publish.yml@main
+    uses: build-once-spa/Build-Once-SPA-Platform/.github/workflows/npm-publish.yml@main
     with:
       registry_url: ${{ inputs.registry_url }}
       scope: '@openclient'

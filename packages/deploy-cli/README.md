@@ -214,7 +214,7 @@ on:
 
 jobs:
   spa:
-    uses: bbcawodu/Build-Once-SPA-Platform/.github/workflows/spa-preview-release.yml@main
+    uses: build-once-spa/Build-Once-SPA-Platform/.github/workflows/spa-preview-release.yml@main
     with:
       app_name: my-portal
       build_command: npm run build

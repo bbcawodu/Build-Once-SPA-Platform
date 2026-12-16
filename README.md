@@ -4,7 +4,7 @@
 
 **Build-once, deploy-anywhere SPA platform for general constrained-app parity—spanning Smart TVs, Healthcare/HIPAA portals, embedded kiosks, and regulated enterprise AWS**
 
-[![CI](https://github.com/bbcawodu/Build-Once-SPA-Platform/actions/workflows/ci.yml/badge.svg)](https://github.com/bbcawodu/Build-Once-SPA-Platform/actions/workflows/ci.yml)
+[![CI](https://github.com/build-once-spa/Build-Once-SPA-Platform/actions/workflows/ci.yml/badge.svg)](https://github.com/build-once-spa/Build-Once-SPA-Platform/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
 [![Node >= 22.18](https://img.shields.io/badge/Node-%3E%3D22.18-339933.svg?logo=node.js&logoColor=white)](https://nodejs.org/)
 [![TypeScript Strict](https://img.shields.io/badge/TypeScript-Strict-3178C6.svg?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
