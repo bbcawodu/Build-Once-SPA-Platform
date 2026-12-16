@@ -12,12 +12,14 @@
 [![Tests: 111 Passing](https://img.shields.io/badge/Tests-109%20Unit%2FInt%20%2B%202%20CDK-22c55e.svg)](#4-quick-start--local-verification)
 [![Coverage Gate](https://img.shields.io/badge/Coverage-96.9%25%20L%20%7C%2088.6%25%20B%20%7C%2092.3%25%20F-10b981.svg)](#4-quick-start--local-verification)
 
-[<kbd>&nbsp;Codebase Tour&nbsp;</kbd>](./CODEBASE_TOUR.md) [<kbd>&nbsp;Visual Walkthrough & Demo (`DEMO.md`)&nbsp;</kbd>](./DEMO.md) [<kbd>&nbsp;Packages&nbsp;</kbd>](#2-packages--drop-in-guide) [<kbd>&nbsp;Architecture&nbsp;</kbd>](#3-architecture-overview) [<kbd>&nbsp;Security Policy&nbsp;</kbd>](./SECURITY.md) [<kbd>&nbsp;Contributing&nbsp;</kbd>](./CONTRIBUTING.md)
+**Jump to:** &nbsp; [**🧭 Codebase Tour →**](./CODEBASE_TOUR.md) &nbsp;·&nbsp; [**🎬 Visual Demo →**](./DEMO.md) &nbsp;·&nbsp; [**📦 Packages →**](#2-packages--drop-in-guide) &nbsp;·&nbsp; [**🏗️ Architecture →**](#3-architecture-overview) &nbsp;·&nbsp; [**🔒 Security Policy →**](./SECURITY.md) &nbsp;·&nbsp; [**🤝 Contributing →**](./CONTRIBUTING.md)
 
 </div>
 
 > [!TIP]
 > **General constrained-app parity — adopt only what you need.** Compile a single immutable SPA artifact once and promote it identically across restricted runtimes, subpath mounts, and zero-SaaS AWS accounts—from **Smart TV / embedded apps** (Tizen `.wgt`, webOS `.ipk`, legacy Chromium) to **Healthcare / HIPAA clinical portals** (private AWS residency, reverse-proxy EHR subpaths, SHA-pinned audit trails). See **[`DEMO.md`](./DEMO.md)** for verified screenshots, HTTP captures, and CLI outputs.
+>
+> **Plain-Language Key Terms:** **Build-Once Artifact Promotion** = build your frontend once per Git commit and ship that exact tested zip to PR previews, staging, and production instead of rebuilding per environment · **Runtime Base-Path** = figuring out whether the app lives at `/` or `/previews/pr-42/` at page load instead of hardcoding it at compile time · **CloudFront OAC** = AWS CDN access control that keeps your S3 bucket 100% private while serving public/gated HTTPS traffic · **Constrained-App Parity** = one codebase running cleanly on both modern browsers and restricted environments (TV WebViews, hospital kiosks, reverse proxies).
 
 <details>
 <summary><b>Table of Contents</b></summary>
