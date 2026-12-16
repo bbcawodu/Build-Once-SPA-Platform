@@ -4,6 +4,7 @@ export const CLI_USAGE_TEXT = `build-once-spa <command> [options]
 
 Commands:
   stamp          --dist <dir> --sha <sha> --ref <ref> [--release-id <id>] [--app-name <name>]
+  stamp-static   --dist <dir> --platform <github-pages|cloudflare-pages|netlify|s3-cloudfront> [--base-path <path>] [--index-file index.html]
   plan           --mode <preview|release> --dist <dir> --bucket <name> [--pr <num>] [--release-id <id>] [--distribution-id <id>] [--site-url <url>]
   deploy         (same flags as plan; executes AWS CLI steps unless --dry-run is set)
   verify         --url <url> [--expected-sha <sha>] [--deep-link <path>] [--preview-token <token>] [--browser] [--browser-engine <auto|playwright|chrome>] [--expect-selector <css>] [--expect-text <text>]

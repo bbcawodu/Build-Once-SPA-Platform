@@ -1,5 +1,6 @@
 import type { buildDeployPlan, executeDeployPlan } from '../deployPlan.ts';
 import type { stampVersionManifest } from '../manifest.ts';
+import type { stampStaticHost } from '../staticHostStamp.ts';
 import type {
   checkRepoQualityContract,
   renderPrPreviewComment,
@@ -12,6 +13,7 @@ export type CliFlags = Record<string, string | boolean>;
 /** Injectable domain service table supplied to CLI controllers via middleware for testability. */
 export interface CliServices {
   stampVersionManifest: typeof stampVersionManifest;
+  stampStaticHost: typeof stampStaticHost;
   buildDeployPlan: typeof buildDeployPlan;
   executeDeployPlan: typeof executeDeployPlan;
   verifyLiveDeployment: typeof verifyLiveDeployment;

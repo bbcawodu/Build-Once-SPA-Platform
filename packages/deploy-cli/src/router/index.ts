@@ -7,6 +7,7 @@ import {
   planOrDeployController,
   prCommentController,
   stampController,
+  stampStaticController,
   verifyController,
 } from '../controllers/index.ts';
 import { injectDependencies } from '../middleware/injectDependencies.ts';
@@ -45,6 +46,7 @@ const COMMAND_CONTROLLERS: Record<string, CliController> = {
   help: helpController,
   '--help': helpController,
   stamp: stampController,
+  'stamp-static': stampStaticController,
   plan: planOrDeployController,
   deploy: planOrDeployController,
   verify: verifyController,

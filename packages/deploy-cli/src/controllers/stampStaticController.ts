@@ -1,0 +1,37 @@
+import path from 'node:path';
+import { createFailedResponse, createSuccessfulResponse } from '../constants/responses.ts';
+import type { CliCommandEventWithDeps, CliResponseEnvelope } from '../types/dependencies.ts';
+
+function readStringFlag(flags: CliCommandEventWithDeps['flags'], key: string): string | undefined {
+  const value = flags[key];
+  return typeof value === 'string' && value.trim().length > 0 ? value.trim() : undefined;
+}
+
+/**
+ * CLI controller for `build-once-spa stamp-static --dist <dir> --platform <id> [--base-path <path>]`.
+ */
+export async function stampStaticController(
+  event: CliCommandEventWithDeps,
+): Promise<CliResponseEnvelope> {
+  const distFlag = readStringFlag(event.flags, 'dist');
+  if (!distFlag) {
+    return createFailedResponse('ValidationError', 'stamp-static requires --dist <dir>.', 400);
+  }
+
+  const platform = readStringFlag(event.flags, 'platform') ?? 's3-cloudfront';
+  const basePath = readStringFlag(event.flags, 'base-path') ?? '/';
+  const indexFile = readStringFlag(event.flags, 'index-file') ?? 'index.html';
+
+  try {
+    const result = await event.dependencies.stampStaticHost({
+      distDir: path.resolve(event.cwd, distFlag),
+      platform,
+      basePath,
+      indexFile,
+    });
+    return createSuccessfulResponse(`Stamped ${result.platform} static bundle`, result);
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    return createFailedResponse('StampStaticError', message, 400);
+  }
+}

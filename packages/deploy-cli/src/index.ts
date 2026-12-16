@@ -5,6 +5,20 @@ export {
 } from './manifest.ts';
 export type { CreateManifestInput, VersionManifest } from './manifest.ts';
 
+export {
+  STATIC_HOST_ADAPTERS,
+  injectBasePathMeta,
+  normalizeStaticBasePath,
+  stampStaticHost,
+} from './staticHostStamp.ts';
+export type {
+  StampStaticHostOptions,
+  StampStaticHostResult,
+  StaticHostPlatform,
+  StaticHostPlatformAdapter,
+  StaticHostStampContext,
+} from './staticHostStamp.ts';
+
 export { buildDeployPlan, executeDeployPlan } from './deployPlan.ts';
 export type {
   AwsCommandStep,

@@ -1,5 +1,6 @@
 export { helpController } from './helpController.ts';
 export { stampController } from './stampController.ts';
+export { stampStaticController } from './stampStaticController.ts';
 export { planOrDeployController } from './planOrDeployController.ts';
 export { verifyController } from './verifyController.ts';
 export { prCommentController } from './prCommentController.ts';

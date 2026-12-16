@@ -17,6 +17,7 @@
     "docs:pdf": "node tools/render-docs-pdf.ts",
     "registry:local": "npx --yes verdaccio --config tools/verdaccio.config.yaml --listen 127.0.0.1:4873",
     "publish:packages": "npm run build && node packages/npm-publisher/bin/cli.mjs publish --packages-dir packages --scope @build-once-spa",
+    "publish:interactive": "npm run build:packages && node tools/publish-interactive.ts",
     "release:check": "node tools/check-publish-readiness.ts",
     "test:coverage": "node --test --experimental-test-coverage '--test-coverage-include=packages/*/src/**' '--test-coverage-exclude=**/__tests__/**' packages/runtime-base-path/src/__tests__/*.test.mjs packages/vite-adapter/src/__tests__/*.test.mjs packages/cdk-spa-preview/src/__tests__/*.test.mjs packages/deploy-cli/src/__tests__/*.test.mjs packages/npm-publisher/src/__tests__/*.test.mjs tests/integration/*.test.mjs",
     "test:coverage:gate": "node tools/check-coverage-gate.ts --min-lines 80 --min-branches 75 --min-funcs 80 --include 'packages/*/src/**' -- packages/runtime-base-path/src/__tests__/*.test.mjs packages/vite-adapter/src/__tests__/*.test.mjs packages/cdk-spa-preview/src/__tests__/*.test.mjs packages/deploy-cli/src/__tests__/*.test.mjs packages/npm-publisher/src/__tests__/*.test.mjs tests/integration/*.test.mjs",

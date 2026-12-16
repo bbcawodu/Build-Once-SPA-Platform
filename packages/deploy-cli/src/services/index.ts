@@ -1,5 +1,6 @@
 import { buildDeployPlan, executeDeployPlan } from '../deployPlan.ts';
 import { stampVersionManifest } from '../manifest.ts';
+import { stampStaticHost } from '../staticHostStamp.ts';
 import {
   checkRepoQualityContract,
   renderPrPreviewComment,
@@ -13,6 +14,7 @@ export async function createServices(
 ): Promise<CliServices> {
   return {
     stampVersionManifest,
+    stampStaticHost,
     buildDeployPlan,
     executeDeployPlan,
     verifyLiveDeployment,
