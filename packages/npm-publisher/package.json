@@ -10,13 +10,15 @@
   },
   "exports": {
     ".": {
+      "@openclient/source": "./src/index.ts",
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
     }
   },
   "files": [
     "bin",
-    "dist"
+    "dist",
+    "src"
   ],
   "scripts": {
     "typecheck": "tsc --noEmit",

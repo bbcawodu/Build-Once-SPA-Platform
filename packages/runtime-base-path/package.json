@@ -7,6 +7,7 @@
   "types": "./dist/index.d.ts",
   "exports": {
     ".": {
+      "@openclient/source": "./src/index.ts",
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
     },
@@ -17,7 +18,8 @@
   },
   "files": [
     "dist",
-    "dist-legacy"
+    "dist-legacy",
+    "src"
   ],
   "scripts": {
     "typecheck": "tsc --noEmit",
