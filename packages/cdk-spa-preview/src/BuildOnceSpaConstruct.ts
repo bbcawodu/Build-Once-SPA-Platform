@@ -3,6 +3,7 @@ import * as cloudfront from 'aws-cdk-lib/aws-cloudfront';
 import * as origins from 'aws-cdk-lib/aws-cloudfront-origins';
 import type * as s3 from 'aws-cdk-lib/aws-s3';
 import { Construct } from 'constructs';
+import { resolveSpaHostPolicy } from './cloud/index.ts';
 import {
   attachDomainAliasRecords,
   createSpaArtifactBucket,
@@ -49,20 +50,26 @@ export class BuildOnceSpaConstruct extends Construct {
   constructor(scope: Construct, id: string, props: BuildOnceSpaConstructProps) {
     super(scope, id);
 
-    const previewPrefix = (props.previewPrefix ?? 'previews').replace(/^\/+|\/+$/g, '');
-    const releasePrefix = (props.releasePrefix ?? 'releases').replace(/^\/+|\/+$/g, '');
-    const isProduction = ['prd', 'prod', 'production'].includes(
-      props.environment.toLowerCase(),
-    );
+    const hostPolicy = resolveSpaHostPolicy({
+      appName: props.appName,
+      environment: props.environment,
+      provider: 'aws',
+      previewPrefix: props.previewPrefix,
+      releasePrefix: props.releasePrefix,
+      previewRetentionDays: props.previewRetentionDays,
+      noncurrentVersionExpirationDays: props.noncurrentVersionExpirationDays,
+    });
+
+    const previewPrefix = hostPolicy.previewPrefix;
+    const releasePrefix = hostPolicy.releasePrefix;
     const removalPolicy =
       props.removalPolicy ??
-      (isProduction ? cdk.RemovalPolicy.RETAIN : cdk.RemovalPolicy.DESTROY);
+      (hostPolicy.retainOnDestroy ? cdk.RemovalPolicy.RETAIN : cdk.RemovalPolicy.DESTROY);
 
     this.bucket = createSpaArtifactBucket(this, {
       previewPrefix,
-      previewRetentionDays: props.previewRetentionDays ?? (isProduction ? 14 : 7),
-      noncurrentVersionExpirationDays:
-        props.noncurrentVersionExpirationDays ?? (isProduction ? 30 : 14),
+      previewRetentionDays: hostPolicy.previewRetentionDays,
+      noncurrentVersionExpirationDays: hostPolicy.noncurrentVersionExpirationDays,
       removalPolicy,
     });
 
