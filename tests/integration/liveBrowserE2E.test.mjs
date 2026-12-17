@@ -115,11 +115,11 @@ describe('Live Headless Browser Subpath Routing & Hydration E2E (RFC-001 SHOULD 
 
       const defenseRootDom = await runChrome('/Build-Once-SPA-Platform/defense/');
       assert.equal(defenseRootDom.includes('Booting Air-Gapped Mission'), false, 'Defense console must not hang on boot placeholder');
-      assert.ok(defenseRootDom.includes('/Build-Once-SPA-Platform/defense/enclave/nipr-dev'), 'Defense console must push real enclave URL');
+      assert.ok(defenseRootDom.includes('/Build-Once-SPA-Platform/defense/#/enclave/nipr-dev'), 'Defense console must push real enclave URL');
       assert.ok(defenseRootDom.includes('class="active" data-fmv-source="eo-daylight"'), 'Active FMV tab must highlight');
       assert.ok(/SHA-256:\s*[a-f0-9]{16}/.test(defenseRootDom), 'Defense console must compute live browser Web Crypto SHA-256');
 
-      const defenseDeepDom = await runChrome('/Build-Once-SPA-Platform/defense/enclave/govcloud-stg');
+      const defenseDeepDom = await runChrome('/Build-Once-SPA-Platform/defense/#/enclave/govcloud-stg');
       assert.ok(defenseDeepDom.includes('HTTP 403 GovCloud Preview Gate'), 'Deep enclave reload must hydrate GovCloud PR preview gate');
 
       assert.deepEqual(unexpected404s, [], `Expected 0 unexpected asset 404s, got: ${unexpected404s.join(', ')}`);

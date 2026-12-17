@@ -6,11 +6,11 @@ import { ENCLAVE_PROFILES, FMV_SOURCE_TABS } from "./missionData.js";
 import { renderMissionConsoleHtml } from "./missionRender.js";
 function buildEnclaveBrowserPath(realBasePath, enclaveId) {
     const base = realBasePath === '/' ? '' : realBasePath.replace(/\/+$/, '');
-    return `${base}/enclave/${enclaveId}`;
+    return `${base}/#/enclave/${enclaveId}`;
 }
 function createInitialState() {
-    const pathname = typeof location !== 'undefined' ? location.pathname : '';
-    const initialEnclave = ENCLAVE_PROFILES.find((p) => pathname.includes(`/enclave/${p.id}`)) ?? ENCLAVE_PROFILES[0];
+    const currentUrl = typeof location !== 'undefined' ? `${location.pathname}${location.hash}` : '';
+    const initialEnclave = ENCLAVE_PROFILES.find((p) => currentUrl.includes(`/enclave/${p.id}`)) ?? ENCLAVE_PROFILES[0];
     return {
         enclave: initialEnclave,
         previewUnlocked: false,
@@ -54,7 +54,7 @@ export function mountMissionConsole(rootEl) {
     const render = () => {
         stopLoop();
         const browserPathname = typeof location !== 'undefined'
-            ? location.pathname
+            ? `${location.pathname}${location.hash}`
             : buildEnclaveBrowserPath(realBasePath, state.enclave.id);
         const simulatedBase = resolveBasePath({
             runtimeGlobal: { location: { protocol: state.enclave.protocol, pathname: state.enclave.pathname } },
@@ -142,7 +142,7 @@ export function mountMissionConsole(rootEl) {
         }
     };
     if (typeof history !== 'undefined' && typeof history.replaceState === 'function') {
-        if (typeof location !== 'undefined' && !location.pathname.includes('/enclave/')) {
+        if (typeof location !== 'undefined' && !`${location.pathname}${location.hash}`.includes('/enclave/')) {
             history.replaceState({ enclaveId: state.enclave.id }, '', buildEnclaveBrowserPath(realBasePath, state.enclave.id));
         }
     }
