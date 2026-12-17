@@ -1,0 +1,41 @@
+import type { GovernanceCliResponse } from './types.ts';
+
+export const GOVERNANCE_CLI_USAGE = `build-once-gov <command> [options]
+
+Commands:
+  lint               [--root <dir>] [--config <path>] [--no-frameworks]
+  coverage-gate      [--root <dir>] [--config <path>] [--tests <globs>] [--min-lines 80] [--min-branches 75] [--min-funcs 80] [--include <globs>] [--exclude <globs>]
+  rfc-score          [--root <dir>] [--config <path>] [--rfc-source <path|url>] [--rfc-repo <owner/repo>] [--ref <tag>] [--base <gitRef>] [--all] [--fail-under 85] [--warn-under 95] [--warn-only] [--allow-floating-ref] [--strict-remote] [--ai-advisory] [--format json|markdown] [--markdown-out <file>] [--sarif-out <file>]
+  check-quality      [--root <dir>] [--config <path>]
+  check-pr           [--root <dir>] [--config <path>] [--title <str>] [--body <str>] [--body-file <path>] [--author <login>] [--head-branch <name>] [--labels <a,b>] [--repo <owner/repo> --pr <num>] [--no-ticket-required]
+  sync-parent-issue  --repo <owner/repo> --issue <num> [--root <dir>] [--config <path>] [--dry-run]
+  audit-ticket-drift --repos <owner/repo,...> [--root <dir>] [--config <path>] [--lookback-days 7] [--format json|markdown]`;
+
+export function createGovSuccess<T>(
+  message: string,
+  data: T,
+  statusCode = 200,
+  rawText?: string,
+): GovernanceCliResponse<T> {
+  return {
+    statusCode,
+    ok: true,
+    rawText,
+    body: { code: statusCode, type: 'OK', message, data },
+  };
+}
+
+export function createGovFailure<T = undefined>(
+  type: string,
+  message: string,
+  statusCode = 400,
+  data?: T,
+  rawText?: string,
+): GovernanceCliResponse<T> {
+  return {
+    statusCode,
+    ok: false,
+    rawText,
+    body: { code: statusCode, type, message, data },
+  };
+}

@@ -1,0 +1,31 @@
+import { defineGovernanceConfig } from './packages/governance/src/index.ts';
+
+export default defineGovernanceConfig({
+  presets: ['rfc-001', 'spa-app'],
+  lint: {
+    allowedCastFiles: ['playwrightRunner.ts', 'getSafeRuntimeGlobal.ts'],
+  },
+  coverage: {
+    minLines: 80,
+    minBranches: 75,
+    minFuncs: 80,
+    includes: ['packages/*/src/**'],
+    excludes: ['**/__tests__/**'],
+    tests: [
+      'packages/runtime-base-path/src/__tests__/*.test.ts',
+      'packages/vite-adapter/src/__tests__/*.test.ts',
+      'packages/cdk-spa-preview/src/__tests__/*.test.ts',
+      'packages/governance/src/__tests__/*.test.ts',
+      'packages/deploy-cli/src/__tests__/*.test.ts',
+      'packages/npm-publisher/src/__tests__/*.test.ts',
+      'tests/integration/*.test.ts',
+    ],
+  },
+  rfcScore: {
+    rfcRepo: 'bbcawodu/engineering-rfcs',
+    rfcRef: 'v2.7',
+    baseRef: 'origin/main',
+    failUnder: 85,
+    warnUnder: 95,
+  },
+});

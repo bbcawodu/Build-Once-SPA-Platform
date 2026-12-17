@@ -1,0 +1,53 @@
+import type { loadGovernanceConfig } from '../config/loader.ts';
+import type { runCoverageGate } from '../coverage-gate/coverageGate.ts';
+import type { runRfcLint } from '../lint/rfcLint.ts';
+import type { checkRepoQualityContract, evaluatePullRequest } from '../pr/index.ts';
+import type { runRfcScore } from '../rfc/rfcScoreEngine.ts';
+import type {
+  IssueTrackerAdapter,
+  auditTicketDrift,
+  createGitHubTrackerAdapter,
+  syncParentIssue,
+} from '../tracker/index.ts';
+
+/** Parsed CLI flags map mapping `--flag` names to string values or boolean presence. */
+export type GovernanceCliFlags = Record<string, string | boolean>;
+
+/** Injectable domain service table passed into `build-once-gov` CLI controllers. */
+export interface GovernanceCliServices {
+  readonly loadGovernanceConfig: typeof loadGovernanceConfig;
+  readonly runRfcLint: typeof runRfcLint;
+  readonly runCoverageGate: typeof runCoverageGate;
+  readonly runRfcScore: typeof runRfcScore;
+  readonly checkRepoQualityContract: typeof checkRepoQualityContract;
+  readonly evaluatePullRequest: typeof evaluatePullRequest;
+  readonly createGitHubTrackerAdapter: typeof createGitHubTrackerAdapter;
+  readonly syncParentIssue: typeof syncParentIssue;
+  readonly auditTicketDrift: typeof auditTicketDrift;
+  readonly trackerAdapter?: IssueTrackerAdapter;
+  readonly resolveEnv: (name: string) => string | undefined;
+}
+
+/** Structured JSON payload emitted inside every CLI response envelope. */
+export interface GovernanceCliResponseBody<T = unknown> {
+  readonly code: number;
+  readonly type: string;
+  readonly message: string;
+  readonly data?: T;
+}
+
+/** Uniform HTTP-style CLI execution result separating status, raw output, and structured data. */
+export interface GovernanceCliResponse<T = unknown> {
+  readonly statusCode: number;
+  readonly ok: boolean;
+  readonly rawText?: string;
+  readonly body: GovernanceCliResponseBody<T>;
+}
+
+/** Dispatched governance CLI command event carrying parsed flags and injected services. */
+export interface GovernanceCliEvent {
+  readonly command: string;
+  readonly flags: GovernanceCliFlags;
+  readonly cwd: string;
+  readonly services: GovernanceCliServices;
+}

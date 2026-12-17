@@ -35,7 +35,7 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           BASE_REF="origin/${{ github.base_ref || 'main' }}"
-          node packages/deploy-cli/bin/cli.mjs rfc-score \
+          node packages/governance/bin/cli.mjs rfc-score \
             --root . \
             --rfc-repo bbcawodu/engineering-rfcs \
             --ref v2.7 \

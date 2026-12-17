@@ -1,0 +1,53 @@
+name: Ticket Parent Rollup & Weekly Drift Audit
+
+on:
+  issues:
+    types: [closed, reopened]
+  schedule:
+    - cron: "0 14 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+  pull-requests: read
+
+jobs:
+  parent-rollup:
+    if: github.event_name == 'issues'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run build:packages
+      - name: Sync parent Epic progress
+        env:
+          SYNC_TOKEN: ${{ secrets.SYNC_TOKEN || github.token }}
+        run: |
+          node packages/governance/bin/cli.mjs sync-parent-issue \
+            --repo "${{ github.repository }}" \
+            --issue "${{ github.event.issue.number }}"
+
+  weekly-drift-audit:
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run build:packages
+      - name: Audit ticket synchronization drift across active repositories
+        env:
+          SYNC_TOKEN: ${{ secrets.SYNC_TOKEN || github.token }}
+        run: |
+          node packages/governance/bin/cli.mjs audit-ticket-drift \
+            --repos "build-once-spa/Build-Once-SPA-Platform,bbcawodu/portfolio,bbcawodu/engineering-rfcs,openwebclient/openwebclient,openwebclient/best-media-software-system-ever,openwebclient/openclient-security-plane" \
+            --lookback-days 7 \
+            --format markdown >> "$GITHUB_STEP_SUMMARY" || true

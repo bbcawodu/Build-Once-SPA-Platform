@@ -1,0 +1,95 @@
+name: Reusable PR & Main Merge Gate (@build-once-spa/governance)
+
+on:
+  workflow_call:
+    inputs:
+      node-version-file:
+        description: Path to .nvmrc or Node version file
+        type: string
+        default: .nvmrc
+      config-path:
+        description: Optional path to build-once-spa.config.ts/json
+        type: string
+        default: ""
+      typecheck-command:
+        description: Typecheck command to run
+        type: string
+        default: npm run typecheck
+      lint-command:
+        description: Lint command to run
+        type: string
+        default: npm run lint
+      build-command:
+        description: Optional build command before tests
+        type: string
+        default: ""
+      test-command:
+        description: Test or coverage gate command
+        type: string
+        default: npm test
+      extra-command:
+        description: Optional extra verification command
+        type: string
+        default: ""
+      run-quality-check:
+        description: Run build-once-gov check-quality
+        type: boolean
+        default: true
+      run-pr-gate:
+        description: Run build-once-gov check-pr on pull_request events
+        type: boolean
+        default: true
+      require-ticket:
+        description: Require closing ticket link or exempt label on PRs
+        type: boolean
+        default: true
+      gov-cli:
+        description: Command prefix invoking @build-once-spa/governance CLI
+        type: string
+        default: npx --yes @build-once-spa/governance@0.1.0
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  verify:
+    name: typecheck-lint-test-and-pr-gate
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: ${{ inputs.node-version-file }}
+          cache: npm
+      - run: npm ci
+      - if: inputs.typecheck-command != ''
+        run: ${{ inputs.typecheck-command }}
+      - if: inputs.lint-command != ''
+        run: ${{ inputs.lint-command }}
+      - if: inputs.build-command != ''
+        run: ${{ inputs.build-command }}
+      - if: inputs.test-command != ''
+        run: ${{ inputs.test-command }}
+      - if: inputs.extra-command != ''
+        run: ${{ inputs.extra-command }}
+      - name: Verify repository quality contract
+        if: inputs.run-quality-check
+        run: |
+          CFG_ARG=""
+          if [ -n "${{ inputs.config-path }}" ]; then CFG_ARG="--config ${{ inputs.config-path }}"; fi
+          ${{ inputs.gov-cli }} check-quality --root . $CFG_ARG
+      - name: Enforce PR template sections, conventional title, and ticket sync gate
+        if: inputs.run-pr-gate && github.event_name == 'pull_request'
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+          PR_AUTHOR: ${{ github.event.pull_request.user.login }}
+          PR_HEAD_BRANCH: ${{ github.event.pull_request.head.ref }}
+          PR_LABELS: ${{ join(github.event.pull_request.labels.*.name, ',') }}
+        run: |
+          ARGS="--root ."
+          if [ -n "${{ inputs.config-path }}" ]; then ARGS="$ARGS --config ${{ inputs.config-path }}"; fi
+          if [ -n "$PR_LABELS" ]; then ARGS="$ARGS --labels $PR_LABELS"; fi
+          if [ "${{ inputs.require-ticket }}" != "true" ]; then ARGS="$ARGS --no-ticket-required"; fi
+          ${{ inputs.gov-cli }} check-pr $ARGS

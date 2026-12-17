@@ -1,0 +1,130 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { DEFAULT_GOVERNANCE_CONFIG } from './defaults.ts';
+import { GOVERNANCE_PRESETS, mergeGovernanceConfig } from './presets.ts';
+import type { GovernanceConfig, ResolvedGovernanceConfig } from './types.ts';
+
+/** Ordered list of config filenames searched in a repository root before falling back to `package.json`. */
+export const CONFIG_FILE_CANDIDATES: readonly string[] = Object.freeze([
+  'build-once-spa.config.ts',
+  'build-once-spa.config.mjs',
+  'build-once-spa.config.json',
+]);
+
+/** Loaded governance configuration together with provenance metadata. */
+export interface LoadedGovernanceConfig {
+  readonly config: ResolvedGovernanceConfig;
+  readonly sourcePath: string | null;
+  readonly sourceKind: 'ts' | 'mjs' | 'json' | 'package-json' | 'default';
+}
+
+/** Identity helper providing full TypeScript autocomplete inside `build-once-spa.config.ts`. */
+export function defineGovernanceConfig(config: GovernanceConfig): GovernanceConfig {
+  return config;
+}
+
+async function importRawConfigFile(filePath: string): Promise<GovernanceConfig> {
+  if (filePath.endsWith('.json')) {
+    return JSON.parse(fs.readFileSync(filePath, 'utf8')) as GovernanceConfig;
+  }
+
+  const mod = (await import(pathToFileURL(filePath).href)) as {
+    default?: GovernanceConfig | (() => GovernanceConfig | Promise<GovernanceConfig>);
+  };
+  const exported = mod.default;
+
+  if (typeof exported === 'function') {
+    return await exported();
+  }
+
+  if (!exported || typeof exported !== 'object') {
+    throw new Error(`Governance config at ${filePath} must default-export a config object.`);
+  }
+
+  return exported;
+}
+
+function readPackageJsonConfig(rootDir: string): {
+  config: GovernanceConfig;
+  sourcePath: string;
+} | null {
+  const pkgPath = path.join(rootDir, 'package.json');
+  if (!fs.existsSync(pkgPath)) return null;
+
+  const parsed = JSON.parse(fs.readFileSync(pkgPath, 'utf8')) as {
+    buildOnceSpa?: GovernanceConfig;
+  };
+  if (!parsed.buildOnceSpa || typeof parsed.buildOnceSpa !== 'object') return null;
+
+  return { config: parsed.buildOnceSpa, sourcePath: pkgPath };
+}
+
+async function resolveExtendedConfig(
+  raw: GovernanceConfig,
+  baseDir: string,
+  seen: Set<string>,
+): Promise<ResolvedGovernanceConfig> {
+  let resolved = DEFAULT_GOVERNANCE_CONFIG;
+
+  if (raw.extends) {
+    const extPath = raw.extends.startsWith('.')
+      ? path.resolve(baseDir, raw.extends)
+      : raw.extends;
+
+    if (seen.has(extPath)) {
+      throw new Error(`Circular governance config extends detected at ${extPath}`);
+    }
+
+    seen.add(extPath);
+    const parentRaw = await importRawConfigFile(extPath);
+    resolved = await resolveExtendedConfig(parentRaw, path.dirname(extPath), seen);
+  }
+
+  for (const presetName of raw.presets ?? []) {
+    const preset = GOVERNANCE_PRESETS[presetName];
+    if (preset) resolved = mergeGovernanceConfig(resolved, preset);
+  }
+
+  return mergeGovernanceConfig(resolved, raw);
+}
+
+function classifySourceKind(filePath: string): 'ts' | 'mjs' | 'json' {
+  if (filePath.endsWith('.ts')) return 'ts';
+  if (filePath.endsWith('.mjs')) return 'mjs';
+  return 'json';
+}
+
+/** Loads governance config from `.ts`, `.mjs`, `.json`, or `package.json#buildOnceSpa`. */
+export async function loadGovernanceConfig(
+  rootDir: string,
+  explicitPath?: string,
+): Promise<LoadedGovernanceConfig> {
+  const resolvedRoot = path.resolve(rootDir);
+
+  if (explicitPath) {
+    const target = path.resolve(resolvedRoot, explicitPath);
+    const raw = await importRawConfigFile(target);
+    const config = await resolveExtendedConfig(raw, path.dirname(target), new Set([target]));
+
+    return { config, sourcePath: target, sourceKind: classifySourceKind(target) };
+  }
+
+  for (const candidate of CONFIG_FILE_CANDIDATES) {
+    const fullPath = path.join(resolvedRoot, candidate);
+    if (!fs.existsSync(fullPath)) continue;
+
+    const raw = await importRawConfigFile(fullPath);
+    const config = await resolveExtendedConfig(raw, resolvedRoot, new Set([fullPath]));
+
+    return { config, sourcePath: fullPath, sourceKind: classifySourceKind(fullPath) };
+  }
+
+  const fromPkg = readPackageJsonConfig(resolvedRoot);
+  if (fromPkg) {
+    const config = await resolveExtendedConfig(fromPkg.config, resolvedRoot, new Set([fromPkg.sourcePath]));
+    return { config, sourcePath: fromPkg.sourcePath, sourceKind: 'package-json' };
+  }
+
+  return { config: DEFAULT_GOVERNANCE_CONFIG, sourcePath: null, sourceKind: 'default' };
+}

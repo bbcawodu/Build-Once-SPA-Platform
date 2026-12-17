@@ -1,5 +1,5 @@
+import { formatRfcScoreMarkdown } from '@build-once-spa/governance';
 import { createFailedResponse, createSuccessfulResponse } from '../constants/index.ts';
-import { formatRfcScoreMarkdown } from '../governance/index.ts';
 import type {
   CliCommandEventWithDeps,
   CliResponseEnvelope,
