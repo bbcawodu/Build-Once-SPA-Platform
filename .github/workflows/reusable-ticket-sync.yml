@@ -46,12 +46,12 @@ jobs:
     name: Run ${{ inputs.mode }}
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: "22.18.0"
       - name: Sync parent Epic on sub-issue state transition
         if: inputs.mode == 'parent-rollup'
+        working-directory: ${{ runner.temp }}
         env:
           SYNC_TOKEN: ${{ secrets.SYNC_TOKEN || github.token }}
         run: |
@@ -59,9 +59,16 @@ jobs:
           ISSUE_NUM="${{ inputs.issue-number || github.event.issue.number }}"
           DRY_FLAG=""
           if [ "${{ inputs.dry-run }}" = "true" ]; then DRY_FLAG="--dry-run"; fi
-          ${{ inputs.gov-cli }} sync-parent-issue --repo "$TARGET_REPO" --issue "$ISSUE_NUM" $DRY_FLAG
+          if ! ${{ inputs.gov-cli }} sync-parent-issue --repo "$TARGET_REPO" --issue "$ISSUE_NUM" $DRY_FLAG; then
+            if [ -z "${{ secrets.SYNC_TOKEN }}" ]; then
+              echo "::notice::Cross-repo parent rollup requires a scoped SYNC_TOKEN secret (default GITHUB_TOKEN is scoped to $TARGET_REPO)."
+              exit 0
+            fi
+            exit 1
+          fi
       - name: Run scheduled or manual ticket drift audit
         if: inputs.mode == 'drift-audit'
+        working-directory: ${{ runner.temp }}
         env:
           SYNC_TOKEN: ${{ secrets.SYNC_TOKEN || github.token }}
         run: |
