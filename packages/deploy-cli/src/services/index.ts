@@ -1,12 +1,14 @@
-import { buildDeployPlan, executeDeployPlan } from '../deployPlan.ts';
-import { stampVersionManifest } from '../manifest.ts';
-import { stampStaticHost } from '../staticHostStamp.ts';
 import {
   checkRepoQualityContract,
   renderPrPreviewComment,
-} from '../qualityContract.ts';
+  runCoverageGate,
+  runRfcLint,
+  runRfcScore,
+} from '@build-once-spa/governance';
+import { buildDeployPlan, executeDeployPlan } from '../deployPlan.ts';
+import { stampVersionManifest } from '../manifest.ts';
+import { stampStaticHost } from '../staticHostStamp.ts';
 import type { CliServices } from '../types/dependencies.ts';
-import { runCoverageGate, runRfcLint, runRfcScore } from '../governance/index.ts';
 import { verifyLiveDeployment } from '../verifyDeployment.ts';
 
 export async function createServices(

@@ -1,0 +1,135 @@
+import type { ResolvedGovernanceConfig } from './types.ts';
+
+/** Default injectable RFC manifest coordinates and GitHub Models advisory endpoint. */
+export const DEFAULT_RFC_SOURCE_CONFIG = {
+  repo: 'bbcawodu/engineering-rfcs',
+  ref: 'v2.7',
+  rawBaseUrl: 'https://raw.githubusercontent.com',
+  manifestPath: 'rules/rfc-manifest.json',
+  aiEndpoint: 'https://models.github.ai/inference/chat/completions',
+  aiModel: 'openai/gpt-4o-mini',
+} as const;
+
+/** Default RFC-001 §10.4 coverage floor percentages applied when no config overrides are provided. */
+export const DEFAULT_COVERAGE_THRESHOLDS = {
+  minLines: 80,
+  minBranches: 75,
+  minFuncs: 80,
+} as const;
+
+/** Default directory exclusions, readability thresholds, and architectural boundary folders for AST lint. */
+export const DEFAULT_LINT_CONFIG: ResolvedGovernanceConfig['lint'] = {
+  skipDirs: [
+    'node_modules',
+    'dist',
+    'dist-lib',
+    'dist-legacy',
+    'dist-packages',
+    'dist-workbench',
+    '.git',
+    'cdk.out',
+    'coverage',
+  ],
+  allowedCastFiles: [],
+  forbiddenImports: [],
+  boundaryDirs: {
+    platform: ['platform'],
+    selectors: ['selectors', 'store'],
+    controllers: ['controllers'],
+  },
+  readability: {
+    maxBlockStatements: 7,
+    minStatementsForSpanCheck: 4,
+    maxBlockLines: 12,
+    requireExportedJsDoc: true,
+  },
+};
+
+/** Default PR template, body section, conventional title, size budget, safety, and ticket-link policy. */
+export const DEFAULT_PR_POLICY: ResolvedGovernanceConfig['prPolicy'] = {
+  templatePaths: ['.github/PULL_REQUEST_TEMPLATE.md', '.github/pull_request_template.md'],
+  requiredTemplateSections: [
+    'PR Checklist',
+    'Overview',
+    'Description',
+    'Reviewer Roles',
+    'Testing Instructions',
+    'Operational Readiness Checklist',
+  ],
+  requiredPrBodySections: [
+    'Overview',
+    'Description',
+    'Testing Instructions',
+    'Operational Readiness Checklist',
+  ],
+  previewCommentMarker: '<!-- build-once-spa-preview-comment -->',
+  previewRetentionDays: 14,
+  conventionalTitle: {
+    enabled: true,
+    types: ['feat', 'fix', 'refactor', 'docs', 'chore', 'ci', 'test', 'perf', 'build', 'revert'],
+    requireScope: false,
+  },
+  diffSizeBudget: {
+    warnLines: 600,
+    excludeGlobs: ['**/package-lock.json', '**/pnpm-lock.yaml', '**/yarn.lock', '**/__baselines__/**'],
+  },
+  publishSafety: {
+    enabled: true,
+    forbiddenFiles: ['**/.env', '**/.env.*', '**/.DS_Store', '**/*.pem', '**/*.key'],
+    forbiddenContentPatterns: ['AKIA[0-9A-Z]{16}', '-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----'],
+  },
+  ticketPolicy: {
+    required: true,
+    closingKeywords: ['close', 'closes', 'closed', 'fix', 'fixes', 'fixed', 'resolve', 'resolves', 'resolved'],
+    exemptLabels: ['chore:no-ticket', 'hotfix', 'dependencies'],
+    exemptActors: ['dependabot[bot]', 'renovate[bot]', 'github-actions[bot]'],
+    exemptBranches: ['release/*'],
+    allowCrossRepo: true,
+  },
+};
+
+/** Default issue-tracker API coordinates, parent rollup behavior, and drift audit policy. */
+export const DEFAULT_TICKET_SYNC_POLICY: ResolvedGovernanceConfig['ticketSync'] = {
+  apiBaseUrl: 'https://api.github.com',
+  graphqlUrl: 'https://api.github.com/graphql',
+  timeoutMs: 10000,
+  autoCloseParent: true,
+  idempotentProgressComment: true,
+  progressCommentMarker: '<!-- bos-parent-issue-sync -->',
+  driftAudit: {
+    lookbackDays: 7,
+    maxOpenHoursAfterMerge: 24,
+    ignoreRepos: [],
+    ignoreLabels: ['chore:no-ticket', 'hotfix', 'dependencies'],
+  },
+};
+
+/** Fully populated baseline governance configuration merged under user presets and overrides. */
+export const DEFAULT_GOVERNANCE_CONFIG: ResolvedGovernanceConfig = {
+  presets: ['rfc-001'],
+  lint: DEFAULT_LINT_CONFIG,
+  coverage: {
+    minLines: DEFAULT_COVERAGE_THRESHOLDS.minLines,
+    minBranches: DEFAULT_COVERAGE_THRESHOLDS.minBranches,
+    minFuncs: DEFAULT_COVERAGE_THRESHOLDS.minFuncs,
+    includes: [],
+    excludes: ['**/__tests__/**'],
+    tests: [],
+  },
+  rfcScore: {
+    rfcRepo: DEFAULT_RFC_SOURCE_CONFIG.repo,
+    rfcRef: DEFAULT_RFC_SOURCE_CONFIG.ref,
+    rawBaseUrl: DEFAULT_RFC_SOURCE_CONFIG.rawBaseUrl,
+    manifestPath: DEFAULT_RFC_SOURCE_CONFIG.manifestPath,
+    baseRef: 'origin/main',
+    failUnder: 85,
+    warnUnder: 95,
+    failOnMust: true,
+    floatingRefs: ['main', 'master', 'head', 'develop'],
+    fetchTimeoutMs: 5000,
+    aiEndpoint: DEFAULT_RFC_SOURCE_CONFIG.aiEndpoint,
+    aiModel: DEFAULT_RFC_SOURCE_CONFIG.aiModel,
+  },
+  prPolicy: DEFAULT_PR_POLICY,
+  ticketSync: DEFAULT_TICKET_SYNC_POLICY,
+};

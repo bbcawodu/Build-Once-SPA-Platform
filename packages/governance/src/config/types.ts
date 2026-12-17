@@ -1,0 +1,229 @@
+/** Named built-in governance preset identifiers composable via `presets`. */
+export type GovernancePresetName =
+  | 'rfc-001'
+  | 'zero-framework'
+  | 'spa-app'
+  | 'backend-service'
+  | 'docs-only';
+
+/** Readability thresholds enforced by the RFC-001 §7.5 semantic readability pass. */
+export interface ReadabilityConfig {
+  readonly maxBlockStatements?: number;
+  readonly minStatementsForSpanCheck?: number;
+  readonly maxBlockLines?: number;
+  readonly requireExportedJsDoc?: boolean;
+}
+
+/** Architectural boundary folder names checked by the RFC-001 AST linter. */
+export interface LintBoundaryDirsConfig {
+  readonly platform?: readonly string[];
+  readonly selectors?: readonly string[];
+  readonly controllers?: readonly string[];
+}
+
+/** Parameterized AST lint configuration replacing repo-specific hardcoded constants. */
+export interface LintConfig {
+  readonly skipDirs?: readonly string[];
+  readonly allowedCastFiles?: readonly string[];
+  readonly forbiddenImports?: readonly string[];
+  readonly boundaryDirs?: LintBoundaryDirsConfig;
+  readonly readability?: ReadabilityConfig;
+}
+
+/** Parameterized coverage floor and glob policy for Node's native coverage runner. */
+export interface CoverageConfig {
+  readonly minLines?: number;
+  readonly minBranches?: number;
+  readonly minFuncs?: number;
+  readonly includes?: readonly string[];
+  readonly excludes?: readonly string[];
+  readonly tests?: readonly string[];
+}
+
+/** Parameterized executable RFC source and scoring configuration. */
+export interface RfcScoreConfig {
+  readonly rfcRepo?: string;
+  readonly rfcRef?: string;
+  readonly rawBaseUrl?: string;
+  readonly manifestPath?: string;
+  readonly baseRef?: string;
+  readonly failUnder?: number;
+  readonly warnUnder?: number;
+  readonly failOnMust?: boolean;
+  readonly floatingRefs?: readonly string[];
+  readonly fetchTimeoutMs?: number;
+  readonly aiEndpoint?: string;
+  readonly aiModel?: string;
+}
+
+/** Conventional PR title validation parameters for squash-and-merge repositories. */
+export interface ConventionalTitleConfig {
+  readonly enabled?: boolean;
+  readonly types?: readonly string[];
+  readonly requireScope?: boolean;
+}
+
+/** Non-blocking or hard-ceiling PR diff size budget settings. */
+export interface DiffSizeBudgetConfig {
+  readonly warnLines?: number;
+  readonly maxLines?: number;
+  readonly excludeGlobs?: readonly string[];
+}
+
+/** Pre-publish hygiene rules guarding against secrets, local paths, and OS junk files. */
+export interface PublishSafetyConfig {
+  readonly enabled?: boolean;
+  readonly forbiddenFiles?: readonly string[];
+  readonly forbiddenContentPatterns?: readonly string[];
+}
+
+/** Ticket linkage and zero-friction escape-hatch policy enforced on PRs. */
+export interface TicketLinkPolicyConfig {
+  readonly required?: boolean;
+  readonly closingKeywords?: readonly string[];
+  readonly exemptLabels?: readonly string[];
+  readonly exemptActors?: readonly string[];
+  readonly exemptBranches?: readonly string[];
+  readonly allowCrossRepo?: boolean;
+}
+
+/** Unified PR template, body, title, ticket-link, size, and safety policy. */
+export interface PrPolicyConfig {
+  readonly templatePaths?: readonly string[];
+  readonly requiredTemplateSections?: readonly string[];
+  readonly requiredPrBodySections?: readonly string[];
+  readonly previewCommentMarker?: string;
+  readonly previewRetentionDays?: number;
+  readonly conventionalTitle?: boolean | ConventionalTitleConfig;
+  readonly diffSizeBudget?: DiffSizeBudgetConfig;
+  readonly publishSafety?: PublishSafetyConfig;
+  readonly ticketPolicy?: TicketLinkPolicyConfig;
+}
+
+/** Optional GitHub Projects v2 field coordinates for automated status transitions. */
+export interface ProjectBoardSyncConfig {
+  readonly projectId?: string;
+  readonly statusFieldId?: string;
+  readonly inProgressOptionId?: string;
+  readonly inReviewOptionId?: string;
+  readonly doneOptionId?: string;
+}
+
+/** Drift audit thresholds for detecting stale tickets and unlinked merged PRs. */
+export interface DriftAuditPolicyConfig {
+  readonly lookbackDays?: number;
+  readonly maxOpenHoursAfterMerge?: number;
+  readonly ignoreRepos?: readonly string[];
+  readonly ignoreLabels?: readonly string[];
+}
+
+/** Parent Epic rollup and drift audit configuration for issue trackers. */
+export interface TicketSyncConfig {
+  readonly apiBaseUrl?: string;
+  readonly graphqlUrl?: string;
+  readonly timeoutMs?: number;
+  readonly autoCloseParent?: boolean;
+  readonly idempotentProgressComment?: boolean;
+  readonly progressCommentMarker?: string;
+  readonly projectBoard?: ProjectBoardSyncConfig;
+  readonly driftAudit?: DriftAuditPolicyConfig;
+}
+
+/** User-authored governance configuration loaded from `.ts`, `.json`, or `package.json`. */
+export interface GovernanceConfig {
+  readonly extends?: string;
+  readonly presets?: readonly GovernancePresetName[];
+  readonly lint?: LintConfig;
+  readonly coverage?: CoverageConfig;
+  readonly rfcScore?: RfcScoreConfig;
+  readonly prPolicy?: PrPolicyConfig;
+  readonly ticketSync?: TicketSyncConfig;
+}
+
+/** Fully resolved governance configuration with every nested field guaranteed present. */
+export interface ResolvedGovernanceConfig {
+  readonly presets: readonly GovernancePresetName[];
+  readonly lint: {
+    readonly skipDirs: readonly string[];
+    readonly allowedCastFiles: readonly string[];
+    readonly forbiddenImports: readonly string[];
+    readonly boundaryDirs: {
+      readonly platform: readonly string[];
+      readonly selectors: readonly string[];
+      readonly controllers: readonly string[];
+    };
+    readonly readability: {
+      readonly maxBlockStatements: number;
+      readonly minStatementsForSpanCheck: number;
+      readonly maxBlockLines: number;
+      readonly requireExportedJsDoc: boolean;
+    };
+  };
+  readonly coverage: {
+    readonly minLines: number;
+    readonly minBranches: number;
+    readonly minFuncs: number;
+    readonly includes: readonly string[];
+    readonly excludes: readonly string[];
+    readonly tests: readonly string[];
+  };
+  readonly rfcScore: {
+    readonly rfcRepo: string;
+    readonly rfcRef: string;
+    readonly rawBaseUrl: string;
+    readonly manifestPath: string;
+    readonly baseRef: string;
+    readonly failUnder: number;
+    readonly warnUnder: number;
+    readonly failOnMust: boolean;
+    readonly floatingRefs: readonly string[];
+    readonly fetchTimeoutMs: number;
+    readonly aiEndpoint: string;
+    readonly aiModel: string;
+  };
+  readonly prPolicy: {
+    readonly templatePaths: readonly string[];
+    readonly requiredTemplateSections: readonly string[];
+    readonly requiredPrBodySections: readonly string[];
+    readonly previewCommentMarker: string;
+    readonly previewRetentionDays: number;
+    readonly conventionalTitle: {
+      readonly enabled: boolean;
+      readonly types: readonly string[];
+      readonly requireScope: boolean;
+    };
+    readonly diffSizeBudget: {
+      readonly warnLines: number;
+      readonly maxLines?: number;
+      readonly excludeGlobs: readonly string[];
+    };
+    readonly publishSafety: {
+      readonly enabled: boolean;
+      readonly forbiddenFiles: readonly string[];
+      readonly forbiddenContentPatterns: readonly string[];
+    };
+    readonly ticketPolicy: {
+      readonly required: boolean;
+      readonly closingKeywords: readonly string[];
+      readonly exemptLabels: readonly string[];
+      readonly exemptActors: readonly string[];
+      readonly exemptBranches: readonly string[];
+      readonly allowCrossRepo: boolean;
+    };
+  };
+  readonly ticketSync: {
+    readonly apiBaseUrl: string;
+    readonly graphqlUrl: string;
+    readonly timeoutMs: number;
+    readonly autoCloseParent: boolean;
+    readonly idempotentProgressComment: boolean;
+    readonly progressCommentMarker: string;
+    readonly projectBoard?: ProjectBoardSyncConfig;
+    readonly driftAudit: {
+      readonly lookbackDays: number;
+      readonly maxOpenHoursAfterMerge: number;
+      readonly ignoreRepos: readonly string[];
+      readonly ignoreLabels: readonly string[];
+    };
+  };
+}

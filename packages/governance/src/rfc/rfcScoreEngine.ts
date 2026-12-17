@@ -1,8 +1,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { runRfcLint } from '../lint/rfcLint.ts';
 import { runRfcAiAdvisory } from './rfcAiAdvisory.ts';
 import { detectDependencyCycles } from './rfcCycleCheck.ts';
-import { runRfcLint } from './rfcLint.ts';
 import { loadRfcManifest } from './rfcManifestLoader.ts';
 import {
   classifyAstViolation,
@@ -82,7 +82,11 @@ export async function runRfcScore(
   }
 
   if (astRuleMap.size > 0 && targetFiles.some((f) => f.endsWith('.ts') && !f.endsWith('.d.ts'))) {
-    const lintReport = await runRfcLint({ rootDir: options.rootDir });
+    const lintReport = await runRfcLint({
+      rootDir: options.rootDir,
+      skipDirs: options.skipDirs,
+      ...options.lintOptions,
+    });
     for (const violation of lintReport.violations) {
       const loc = parseViolationLocation(violation);
       if (!targetSet.has(loc.file)) continue;
@@ -123,8 +127,11 @@ export async function runRfcScore(
   const graphCycleRule = manifest.rules.find(
     (r) => r.engine === 'graph' && r.graphRule === 'no-cycles',
   );
-  if (graphCycleRule && targetFiles.some((f) => matchesGlobPatterns(f, graphCycleRule.appliesTo, graphCycleRule.exclude))) {
-    for (const cycle of detectDependencyCycles(options.rootDir)) {
+  if (
+    graphCycleRule &&
+    targetFiles.some((f) => matchesGlobPatterns(f, graphCycleRule.appliesTo, graphCycleRule.exclude))
+  ) {
+    for (const cycle of detectDependencyCycles(options.rootDir, options.skipDirs)) {
       findings.push({
         ruleId: graphCycleRule.id,
         rfc: graphCycleRule.rfc,

@@ -1,0 +1,70 @@
+name: Reusable Static SPA Build & Deploy (@build-once-spa/deploy-cli)
+
+on:
+  workflow_call:
+    inputs:
+      node-version-file:
+        description: Path to .nvmrc or Node version file
+        type: string
+        default: .nvmrc
+      build-command:
+        description: Build command producing dist artifacts
+        type: string
+        default: npm run build
+      dist-dir:
+        description: Compiled SPA output directory
+        type: string
+        default: dist
+      platform:
+        description: Static host adapter (github-pages|cloudflare-pages|netlify|s3-cloudfront)
+        type: string
+        default: github-pages
+      base-path:
+        description: Runtime base path stamped into index.html
+        type: string
+        default: /
+      commit-sha:
+        description: Explicit source commit SHA for BUILD_COMMIT_SHA (defaults to github.sha)
+        type: string
+        default: ""
+      deploy-cli:
+        description: Command prefix invoking @build-once-spa/deploy-cli
+        type: string
+        default: npx --yes @build-once-spa/deploy-cli@0.1.4
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+jobs:
+  build-and-deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: ${{ inputs.node-version-file }}
+          cache: npm
+      - run: npm ci
+      - name: Build and stamp platform-agnostic SPA bundle
+        env:
+          BUILD_COMMIT_SHA: ${{ inputs.commit-sha || github.sha }}
+        run: |
+          ${{ inputs.build-command }}
+          ${{ inputs.deploy-cli }} stamp-static \
+            --dist "${{ inputs.dist-dir }}" \
+            --platform "${{ inputs.platform }}" \
+            --base-path "${{ inputs.base-path }}"
+      - if: inputs.platform == 'github-pages'
+        uses: actions/configure-pages@v5
+      - if: inputs.platform == 'github-pages'
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: ${{ inputs.dist-dir }}
+      - if: inputs.platform == 'github-pages'
+        id: deployment
+        uses: actions/deploy-pages@v4

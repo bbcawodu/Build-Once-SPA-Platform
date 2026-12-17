@@ -1,3 +1,4 @@
+import { dispatchGovernanceCli } from '@build-once-spa/governance';
 import { createFailedResponse } from '../constants/responses.ts';
 import {
   checkQualityController,
@@ -85,12 +86,23 @@ export function applyCliMiddleware(
   };
 }
 
+const DELEGATED_GOVERNANCE_COMMANDS = new Set([
+  'check-pr',
+  'sync-parent-issue',
+  'audit-ticket-drift',
+]);
+
 export async function dispatchCliCommand(
   argv: readonly string[],
   options: { cwd?: string; serviceOverrides?: Partial<CliServices> } = {},
 ): Promise<CliResponseEnvelope> {
   const [rawCommand, ...rest] = argv;
   const command = rawCommand ?? 'help';
+
+  if (DELEGATED_GOVERNANCE_COMMANDS.has(command)) {
+    return dispatchGovernanceCli(argv, { cwd: options.cwd });
+  }
+
   const controller = COMMAND_CONTROLLERS[command];
 
   if (!controller) {

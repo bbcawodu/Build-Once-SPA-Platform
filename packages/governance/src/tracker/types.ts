@@ -1,0 +1,95 @@
+/** Minimal HTTP fetch signature injected into issue tracker adapters for wire testability. */
+export type TrackerFetchLike = (
+  url: string,
+  init?: {
+    method?: string;
+    headers?: Record<string, string>;
+    body?: string;
+    signal?: AbortSignal;
+  },
+) => Promise<{ ok: boolean; status: number; text(): Promise<string> }>;
+
+/** Repository-qualified issue or pull-request identifier. */
+export interface IssueRef {
+  readonly owner: string;
+  readonly repo: string;
+  readonly number: number;
+}
+
+/** Normalized pull-request record fetched from an issue tracker / git host. */
+export interface PullRequestRecord {
+  readonly ref: IssueRef;
+  readonly title: string;
+  readonly body: string;
+  readonly author: string;
+  readonly headBranch: string;
+  readonly labels: readonly string[];
+  readonly mergedAt: string | null;
+  readonly linkedIssueRefs: readonly string[];
+  readonly url: string;
+}
+
+/** Normalized child sub-issue node attached to a parent Epic. */
+export interface SubIssueNode {
+  readonly ref: IssueRef;
+  readonly title: string;
+  readonly state: 'OPEN' | 'CLOSED';
+  readonly url: string;
+}
+
+/** Normalized parent Epic and sibling sub-issues returned for parent rollup evaluation. */
+export interface IssueHierarchyRecord {
+  readonly issue: SubIssueNode;
+  readonly parent: (SubIssueNode & { readonly subIssues: readonly SubIssueNode[] }) | null;
+}
+
+/** Open issue summary evaluated during weekly ticket drift audits. */
+export interface OpenIssueRecord {
+  readonly ref: IssueRef;
+  readonly title: string;
+  readonly url: string;
+  readonly labels: readonly string[];
+  readonly mergedLinkedPrAt: string | null;
+  readonly subIssueCount: number;
+  readonly closedSubIssueCount: number;
+}
+
+/** Vendor-neutral capability contract implemented by GitHub, GitLab, Jira, or Linear adapters. */
+export interface IssueTrackerAdapter {
+  getPullRequest(ref: IssueRef): Promise<PullRequestRecord>;
+  getIssueHierarchy(ref: IssueRef): Promise<IssueHierarchyRecord>;
+  updateIssueState(ref: IssueRef, state: 'open' | 'closed'): Promise<void>;
+  upsertMarkedComment(ref: IssueRef, marker: string, body: string): Promise<void>;
+  listRecentMergedPrs(owner: string, repo: string, sinceIso: string): Promise<readonly PullRequestRecord[]>;
+  listOpenIssues(owner: string, repo: string): Promise<readonly OpenIssueRecord[]>;
+}
+
+/** Outcome of evaluating and syncing a parent Epic after a sub-issue state transition. */
+export interface ParentSyncResult {
+  readonly ok: boolean;
+  readonly hasParent: boolean;
+  readonly parentRef?: string;
+  readonly closedCount: number;
+  readonly totalCount: number;
+  readonly closedParent: boolean;
+  readonly updatedComment: boolean;
+  readonly summary: string;
+}
+
+/** Individual synchronization drift anomaly detected across monitored repositories. */
+export interface DriftAnomaly {
+  readonly kind: 'UNLINKED_MERGED_PR' | 'OPEN_ISSUE_WITH_MERGED_PR' | 'OPEN_EPIC_ALL_SUBISSUES_CLOSED';
+  readonly repo: string;
+  readonly number: number;
+  readonly title: string;
+  readonly url: string;
+  readonly detail: string;
+}
+
+/** Aggregated weekly or on-demand ticket drift audit report across one or more repositories. */
+export interface DriftAuditReport {
+  readonly ok: boolean;
+  readonly reposAudited: readonly string[];
+  readonly lookbackDays: number;
+  readonly anomalies: readonly DriftAnomaly[];
+}

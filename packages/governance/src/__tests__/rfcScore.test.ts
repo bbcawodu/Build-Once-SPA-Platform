@@ -6,7 +6,7 @@ import { describe, it } from 'node:test';
 import {
   DEFAULT_RFC_SOURCE_CONFIG,
   RFC_SCORE_COMMENT_MARKER,
-  dispatchCliCommand,
+  dispatchGovernanceCli,
   formatRfcScoreMarkdown,
   formatRfcScoreSarif,
   loadRfcManifest,
@@ -327,7 +327,7 @@ describe('runRfcScore (deterministic scoring, remediation, SARIF & FM-2 advisory
       'src/clean.ts': 'export const ok = true;\n',
     });
 
-    const res = await dispatchCliCommand(
+    const res = await dispatchGovernanceCli(
       ['rfc-score', '--root', repo, '--rfc-source', 'manifest.json', '--all', '--format', 'markdown'],
       { cwd: repo },
     );

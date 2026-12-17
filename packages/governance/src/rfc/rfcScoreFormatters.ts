@@ -70,7 +70,7 @@ export function formatRfcScoreSarif(report: RfcScoreReport): string {
       {
         tool: {
           driver: {
-            name: 'build-once-spa rfc-score',
+            name: 'build-once-gov rfc-score',
             version: report.manifestVersion,
             rules: [...seen.values()],
           },

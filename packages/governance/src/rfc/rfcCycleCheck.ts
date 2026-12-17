@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { DEFAULT_LINT_CONFIG } from '../config/defaults.ts';
 
 /** Circular dependency cycle detected across workspace packages or relative TS modules. */
 export interface DependencyCycleFinding {
@@ -7,11 +8,6 @@ export interface DependencyCycleFinding {
   readonly file: string;
   readonly cycle: readonly string[];
 }
-
-const SKIP_DIRS = new Set([
-  'node_modules', 'dist', 'dist-lib', 'dist-legacy', 'dist-packages',
-  'dist-workbench', '.git', 'cdk.out', 'coverage',
-]);
 
 function findCyclesInGraph(adjacency: ReadonlyMap<string, readonly string[]>): string[][] {
   const state = new Map<string, 0 | 1 | 2>();
@@ -77,7 +73,7 @@ function detectWorkspacePackageCycles(rootDir: string): DependencyCycleFinding[]
         deps,
       });
     } catch {
-      // Ignore malformed non-workspace package.json during cycle check
+      // Ignore malformed non-workspace package.json during cycle check.
     }
   }
 
@@ -93,12 +89,17 @@ function detectWorkspacePackageCycles(rootDir: string): DependencyCycleFinding[]
   }));
 }
 
-function collectTsModules(rootDir: string, dir = rootDir, out: string[] = []): string[] {
+function collectTsModules(
+  rootDir: string,
+  skipDirs: ReadonlySet<string>,
+  dir = rootDir,
+  out: string[] = [],
+): string[] {
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
-    if (SKIP_DIRS.has(entry.name)) continue;
+    if (skipDirs.has(entry.name)) continue;
 
     const full = path.join(dir, entry.name);
-    if (entry.isDirectory()) collectTsModules(rootDir, full, out);
+    if (entry.isDirectory()) collectTsModules(rootDir, skipDirs, full, out);
     else if (entry.name.endsWith('.ts') && !entry.name.endsWith('.d.ts')) {
       const rel = path.relative(rootDir, full).replace(/\\/g, '/');
       if (!rel.includes('__tests__') && !rel.startsWith('tests/')) out.push(rel);
@@ -117,8 +118,8 @@ function resolveRelativeTarget(fromRel: string, spec: string, knownSet: Readonly
   return candidates.find((c) => knownSet.has(c)) ?? null;
 }
 
-function detectModuleImportCycles(rootDir: string): DependencyCycleFinding[] {
-  const files = collectTsModules(rootDir);
+function detectModuleImportCycles(rootDir: string, skipDirs: ReadonlySet<string>): DependencyCycleFinding[] {
+  const files = collectTsModules(rootDir, skipDirs);
   const knownSet = new Set(files);
   const adj = new Map<string, string[]>();
   const importRe = /(?:import|export)\s+(?!type\b)[\s\S]*?\bfrom\s+['"](\.[^'"]+)['"]/g;
@@ -146,9 +147,14 @@ function detectModuleImportCycles(rootDir: string): DependencyCycleFinding[] {
 }
 
 /** Detects circular dependencies across both `packages/*` manifests and runtime TypeScript module imports. */
-export function detectDependencyCycles(rootDir: string): DependencyCycleFinding[] {
+export function detectDependencyCycles(
+  rootDir: string,
+  skipDirs: readonly string[] = DEFAULT_LINT_CONFIG.skipDirs,
+): DependencyCycleFinding[] {
+  const skipSet = new Set(skipDirs);
+
   return [
     ...detectWorkspacePackageCycles(rootDir),
-    ...detectModuleImportCycles(rootDir),
+    ...detectModuleImportCycles(rootDir, skipSet),
   ];
 }

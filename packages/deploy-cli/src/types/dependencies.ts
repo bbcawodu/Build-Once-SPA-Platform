@@ -1,11 +1,13 @@
-import type { buildDeployPlan, executeDeployPlan } from '../deployPlan.ts';
-import type { stampVersionManifest } from '../manifest.ts';
-import type { stampStaticHost } from '../staticHostStamp.ts';
 import type {
   checkRepoQualityContract,
   renderPrPreviewComment,
-} from '../qualityContract.ts';
-import type { runCoverageGate, runRfcLint, runRfcScore } from '../governance/index.ts';
+  runCoverageGate,
+  runRfcLint,
+  runRfcScore,
+} from '@build-once-spa/governance';
+import type { buildDeployPlan, executeDeployPlan } from '../deployPlan.ts';
+import type { stampVersionManifest } from '../manifest.ts';
+import type { stampStaticHost } from '../staticHostStamp.ts';
 import type { verifyLiveDeployment } from '../verifyDeployment.ts';
 
 export type CliFlags = Record<string, string | boolean>;

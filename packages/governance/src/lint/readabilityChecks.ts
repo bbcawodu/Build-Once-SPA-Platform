@@ -1,8 +1,6 @@
 import type * as TsModule from 'typescript';
-
-const MAX_UNBROKEN_STATEMENTS = 7;
-const MIN_STATEMENTS_FOR_SPAN_CHECK = 4;
-const MAX_UNBROKEN_SPAN_LINES = 12;
+import { DEFAULT_LINT_CONFIG } from '../config/defaults.ts';
+import type { ReadabilityConfig } from '../config/types.ts';
 
 function hasExportModifier(ts: typeof TsModule, node: TsModule.Node): boolean {
   if (!ts.canHaveModifiers(node)) return false;
@@ -82,16 +80,21 @@ function checkBlockDensity(
   sf: TsModule.SourceFile,
   text: string,
   rel: string,
+  limits: {
+    maxBlockStatements: number;
+    minStatementsForSpanCheck: number;
+    maxBlockLines: number;
+  },
   violations: string[],
 ): void {
   const stmts = block.statements;
-  if (stmts.length < MIN_STATEMENTS_FOR_SPAN_CHECK) return;
+  if (stmts.length < limits.minStatementsForSpanCheck) return;
 
   let runStart = 0;
 
   const flushRun = (runEnd: number): void => {
     const count = runEnd - runStart + 1;
-    if (count < MIN_STATEMENTS_FOR_SPAN_CHECK) return;
+    if (count < limits.minStatementsForSpanCheck) return;
 
     const first = stmts[runStart];
     const last = stmts[runEnd];
@@ -101,7 +104,7 @@ function checkBlockDensity(
     const endLine = sf.getLineAndCharacterOfPosition(last.getEnd()).line + 1;
     const span = endLine - startLine + 1;
 
-    if (count >= MAX_UNBROKEN_STATEMENTS || span >= MAX_UNBROKEN_SPAN_LINES) {
+    if (count >= limits.maxBlockStatements || span >= limits.maxBlockLines) {
       violations.push(
         `${rel}:${startLine}: dense statement block (${count} statements / ${span} lines without blank line; RFC-001 §7.5)`,
       );
@@ -128,21 +131,31 @@ export function checkSemanticReadability(
   sf: TsModule.SourceFile,
   text: string,
   rel: string,
+  config?: ReadabilityConfig,
 ): string[] {
+  const defaults = DEFAULT_LINT_CONFIG.readability;
+  const limits = {
+    maxBlockStatements: config?.maxBlockStatements ?? defaults.maxBlockStatements,
+    minStatementsForSpanCheck: config?.minStatementsForSpanCheck ?? defaults.minStatementsForSpanCheck,
+    maxBlockLines: config?.maxBlockLines ?? defaults.maxBlockLines,
+  };
+  const requireJsDoc = config?.requireExportedJsDoc ?? defaults.requireExportedJsDoc;
   const violations: string[] = [];
 
-  for (const stmt of sf.statements) {
-    const contractLabel = isObjectContractStatement(ts, stmt);
-    if (!contractLabel || hasLeadingJsDoc(ts, text, stmt)) continue;
+  if (requireJsDoc) {
+    for (const stmt of sf.statements) {
+      const contractLabel = isObjectContractStatement(ts, stmt);
+      if (!contractLabel || hasLeadingJsDoc(ts, text, stmt)) continue;
 
-    const line = sf.getLineAndCharacterOfPosition(stmt.getStart(sf)).line + 1;
-    violations.push(
-      `${rel}:${line}: exported ${contractLabel} missing descriptive JSDoc (RFC-001 §7.5)`,
-    );
+      const line = sf.getLineAndCharacterOfPosition(stmt.getStart(sf)).line + 1;
+      violations.push(
+        `${rel}:${line}: exported ${contractLabel} missing descriptive JSDoc (RFC-001 §7.5)`,
+      );
+    }
   }
 
   function visitBlocks(node: TsModule.Node): void {
-    if (ts.isBlock(node)) checkBlockDensity(node, sf, text, rel, violations);
+    if (ts.isBlock(node)) checkBlockDensity(node, sf, text, rel, limits, violations);
     ts.forEachChild(node, visitBlocks);
   }
 

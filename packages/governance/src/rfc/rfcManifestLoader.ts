@@ -1,13 +1,12 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { DEFAULT_GOVERNANCE_CONFIG } from '../config/defaults.ts';
 import {
   DEFAULT_RFC_SOURCE_CONFIG,
   type RfcFetchLike,
   type RfcManifest,
   type RfcScoreOptions,
 } from './rfcScoreTypes.ts';
-
-const FLOATING_REFS = new Set(['main', 'master', 'head', 'develop']);
 
 /** Bundled offline fallback manifest preserving core RFC-001/003 guardrails during remote outages (FM-4). */
 export const FALLBACK_RFC_MANIFEST: RfcManifest = {
@@ -71,8 +70,12 @@ export interface LoadedRfcManifest {
   readonly sourceMode: 'local' | 'remote' | 'fallback';
 }
 
-export function isFloatingGitRef(ref: string): boolean {
-  return FLOATING_REFS.has(ref.trim().toLowerCase());
+export function isFloatingGitRef(
+  ref: string,
+  floatingRefs: readonly string[] = DEFAULT_GOVERNANCE_CONFIG.rfcScore.floatingRefs,
+): boolean {
+  const lowered = ref.trim().toLowerCase();
+  return floatingRefs.some((candidate) => candidate.toLowerCase() === lowered);
 }
 
 function parseManifestJson(raw: string, sourceLabel: string): RfcManifest {
@@ -96,9 +99,13 @@ function parseManifestJson(raw: string, sourceLabel: string): RfcManifest {
   };
 }
 
-async function fetchRemoteText(url: string, fetchImpl: RfcFetchLike): Promise<string> {
+async function fetchRemoteText(
+  url: string,
+  fetchImpl: RfcFetchLike,
+  timeoutMs: number,
+): Promise<string> {
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 5000);
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
 
   try {
     const res = await fetchImpl(url, { method: 'GET', signal: controller.signal });
@@ -116,9 +123,17 @@ export async function loadRfcManifest(
   const explicitSource = options.rfcSource ?? envSource;
   const repo = options.rfcRepo ?? process.env['RFC_REPO'] ?? DEFAULT_RFC_SOURCE_CONFIG.repo;
   const ref = options.rfcRef ?? process.env['RFC_REF'] ?? DEFAULT_RFC_SOURCE_CONFIG.ref;
-  const manifestPath = options.manifestPath ?? DEFAULT_RFC_SOURCE_CONFIG.manifestPath;
 
-  if (!explicitSource && isFloatingGitRef(ref) && !options.warnOnly && !options.allowFloatingRef) {
+  const manifestPath = options.manifestPath ?? DEFAULT_RFC_SOURCE_CONFIG.manifestPath;
+  const rawBaseUrl = (options.rawBaseUrl ?? DEFAULT_RFC_SOURCE_CONFIG.rawBaseUrl).replace(/\/$/, '');
+  const timeoutMs = options.fetchTimeoutMs ?? DEFAULT_GOVERNANCE_CONFIG.rfcScore.fetchTimeoutMs;
+
+  if (
+    !explicitSource &&
+    isFloatingGitRef(ref, options.floatingRefs) &&
+    !options.warnOnly &&
+    !options.allowFloatingRef
+  ) {
     throw new Error(
       `Refusing floating RFC ref "${ref}" for hard-fail compliance gate (RFC-001 §10.5 FM-1). Pin an immutable tag/SHA via --ref <tag>, pass --warn-only, or opt in with --allow-floating-ref.`,
     );
@@ -130,13 +145,11 @@ export async function loadRfcManifest(
     return { manifest: parseManifestJson(raw, resolved), source: resolved, sourceMode: 'local' };
   }
 
-  const remoteUrl = explicitSource
-    ?? `https://raw.githubusercontent.com/${repo}/${ref}/${manifestPath}`;
-  const fetchImpl: RfcFetchLike = options.fetchImpl
-    ?? ((u, init) => fetch(u, init));
+  const remoteUrl = explicitSource ?? `${rawBaseUrl}/${repo}/${ref}/${manifestPath}`;
+  const fetchImpl: RfcFetchLike = options.fetchImpl ?? ((u, init) => fetch(u, init));
 
   try {
-    const raw = await fetchRemoteText(remoteUrl, fetchImpl);
+    const raw = await fetchRemoteText(remoteUrl, fetchImpl, timeoutMs);
     return { manifest: parseManifestJson(raw, remoteUrl), source: remoteUrl, sourceMode: 'remote' };
   } catch (err) {
     if (options.strictRemote) {

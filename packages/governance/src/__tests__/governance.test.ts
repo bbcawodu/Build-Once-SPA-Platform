@@ -5,7 +5,7 @@ import path from 'node:path';
 import { describe, it } from 'node:test';
 
 import {
-  dispatchCliCommand,
+  dispatchGovernanceCli,
   expandSimpleGlob,
   parseCoverageTotals,
   runCoverageGate,
@@ -33,7 +33,7 @@ describe('deploy-cli governance: RFC-001 AST lint', () => {
         ].join('\n'),
       );
 
-      const res = await dispatchCliCommand(['lint', '--root', tmpDir, '--no-frameworks']);
+      const res = await dispatchGovernanceCli(['lint', '--root', tmpDir, '--no-frameworks']);
       assert.equal(res.ok, true);
       assert.equal(res.statusCode, 200);
       assert.deepEqual(res.body.data, { ok: true, filesScanned: 1, violations: [] });
@@ -67,7 +67,7 @@ describe('deploy-cli governance: RFC-001 AST lint', () => {
         ].join('\n'),
       );
 
-      const res = await dispatchCliCommand(['lint', '--root', tmpDir, '--no-frameworks']);
+      const res = await dispatchGovernanceCli(['lint', '--root', tmpDir, '--no-frameworks']);
       assert.equal(res.ok, false);
       assert.equal(res.statusCode, 422);
 
@@ -102,7 +102,7 @@ describe('deploy-cli governance: RFC-001 AST lint', () => {
         ].join('\n'),
       );
 
-      const res = await dispatchCliCommand(['lint', '--root', tmpDir]);
+      const res = await dispatchGovernanceCli(['lint', '--root', tmpDir]);
       assert.equal(res.ok, false);
       assert.equal(res.statusCode, 422);
 
@@ -192,11 +192,11 @@ describe('deploy-cli governance: coverage-gate', () => {
   });
 
   it('should dispatch coverage-gate through CLI router and reject missing --tests flag', async () => {
-    const missingRes = await dispatchCliCommand(['coverage-gate']);
+    const missingRes = await dispatchGovernanceCli(['coverage-gate'], { cwd: os.tmpdir() });
     assert.equal(missingRes.ok, false);
     assert.equal(missingRes.statusCode, 400);
 
-    const okRes = await dispatchCliCommand(
+    const okRes = await dispatchGovernanceCli(
       ['coverage-gate', '--tests', 'tests/*.test.mjs', '--min-lines', '85', '--include', 'src/**'],
       {
         serviceOverrides: {
@@ -213,7 +213,7 @@ describe('deploy-cli governance: coverage-gate', () => {
     assert.equal(okRes.ok, true);
     assert.equal(okRes.statusCode, 200);
 
-    const failRes = await dispatchCliCommand(
+    const failRes = await dispatchGovernanceCli(
       ['coverage-gate', '--tests', 'tests/*.test.mjs'],
       {
         serviceOverrides: {

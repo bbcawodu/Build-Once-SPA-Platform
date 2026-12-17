@@ -1,0 +1,107 @@
+import { loadGovernanceConfig } from '../config/loader.ts';
+import { runCoverageGate } from '../coverage/coverageGate.ts';
+import { runRfcLint } from '../lint/rfcLint.ts';
+import { checkRepoQualityContract, evaluatePullRequest } from '../pr/index.ts';
+import { runRfcScore } from '../rfc/rfcScoreEngine.ts';
+import {
+  auditTicketDrift,
+  createGitHubTrackerAdapter,
+  syncParentIssue,
+} from '../tracker/index.ts';
+import {
+  handleCheckQuality,
+  handleCoverageGate,
+  handleLint,
+  handleRfcScore,
+} from './governanceControllers.ts';
+import { GOVERNANCE_CLI_USAGE, createGovFailure, createGovSuccess } from './responses.ts';
+import {
+  handleAuditTicketDrift,
+  handleCheckPr,
+  handleSyncParentIssue,
+} from './trackerControllers.ts';
+import type {
+  GovernanceCliEvent,
+  GovernanceCliFlags,
+  GovernanceCliResponse,
+  GovernanceCliServices,
+} from './types.ts';
+
+/** Parses `--key value` and boolean `--flag` CLI arguments into a flat dictionary. */
+export function parseGovernanceFlags(argv: readonly string[]): GovernanceCliFlags {
+  const flags: GovernanceCliFlags = {};
+
+  for (let i = 0; i < argv.length; i += 1) {
+    const token = argv[i];
+    if (!token || !token.startsWith('--')) continue;
+
+    const key = token.slice(2);
+    const next = argv[i + 1];
+    if (!next || next.startsWith('--')) {
+      flags[key] = true;
+    } else {
+      flags[key] = next;
+      i += 1;
+    }
+  }
+
+  return flags;
+}
+
+/** Builds default injectable service implementations for the governance CLI. */
+export function createGovernanceServices(
+  overrides: Partial<GovernanceCliServices> = {},
+): GovernanceCliServices {
+  return {
+    loadGovernanceConfig,
+    runRfcLint,
+    runCoverageGate,
+    runRfcScore,
+    checkRepoQualityContract,
+    evaluatePullRequest,
+    createGitHubTrackerAdapter,
+    syncParentIssue,
+    auditTicketDrift,
+    resolveEnv: (name: string) => process.env[name],
+    ...overrides,
+  };
+}
+
+type CommandHandler = (event: GovernanceCliEvent) => Promise<GovernanceCliResponse>;
+
+const COMMAND_HANDLERS: Readonly<Record<string, CommandHandler>> = {
+  help: async () => createGovSuccess('Usage', { usage: GOVERNANCE_CLI_USAGE }, 200, GOVERNANCE_CLI_USAGE),
+  '--help': async () => createGovSuccess('Usage', { usage: GOVERNANCE_CLI_USAGE }, 200, GOVERNANCE_CLI_USAGE),
+  lint: handleLint,
+  'coverage-gate': handleCoverageGate,
+  'rfc-score': handleRfcScore,
+  'check-quality': handleCheckQuality,
+  'check-pr': handleCheckPr,
+  'sync-parent-issue': handleSyncParentIssue,
+  'audit-ticket-drift': handleAuditTicketDrift,
+};
+
+/** Dispatches a `build-once-gov` command invocation with injected services. */
+export async function dispatchGovernanceCli(
+  argv: readonly string[],
+  options: { cwd?: string; serviceOverrides?: Partial<GovernanceCliServices> } = {},
+): Promise<GovernanceCliResponse> {
+  const [rawCommand, ...rest] = argv;
+  const command = rawCommand ?? 'help';
+  const handler = COMMAND_HANDLERS[command];
+
+  if (!handler) {
+    return createGovFailure(
+      'Unknown Command',
+      `Unknown governance command "${command}". Run with --help for usage.`,
+      404,
+    );
+  }
+
+  return handler({
+    command,
+    flags: parseGovernanceFlags(rest),
+    cwd: options.cwd ?? process.cwd(),
+    services: createGovernanceServices(options.serviceOverrides),
+  });
+}

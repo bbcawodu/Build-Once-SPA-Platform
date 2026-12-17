@@ -1,12 +1,8 @@
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
+import { DEFAULT_LINT_CONFIG } from '../config/defaults.ts';
 import type { RfcRuleSpec, RfcScoreFinding } from './rfcScoreTypes.ts';
-
-const SKIP_DIRS = new Set([
-  'node_modules', 'dist', 'dist-lib', 'dist-legacy', 'dist-packages',
-  'dist-workbench', '.git', 'cdk.out', 'coverage',
-]);
 
 function globToRegExp(glob: string): RegExp {
   const escaped = glob
@@ -31,12 +27,17 @@ export function matchesGlobPatterns(
   return !excludes.some((p) => globToRegExp(p).test(norm));
 }
 
-function walkRepoFiles(rootDir: string, dir = rootDir, out: string[] = []): string[] {
+function walkRepoFiles(
+  rootDir: string,
+  skipDirs: ReadonlySet<string>,
+  dir = rootDir,
+  out: string[] = [],
+): string[] {
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
-    if (SKIP_DIRS.has(entry.name)) continue;
+    if (skipDirs.has(entry.name)) continue;
 
     const full = path.join(dir, entry.name);
-    if (entry.isDirectory()) walkRepoFiles(rootDir, full, out);
+    if (entry.isDirectory()) walkRepoFiles(rootDir, skipDirs, full, out);
     else out.push(path.relative(rootDir, full).replace(/\\/g, '/'));
   }
 
@@ -48,14 +49,17 @@ export function collectComplianceFiles(options: {
   baseRef?: string;
   allFiles?: boolean;
   files?: readonly string[];
+  skipDirs?: readonly string[];
 }): string[] {
+  const skipDirs = new Set(options.skipDirs ?? DEFAULT_LINT_CONFIG.skipDirs);
+
   if (options.files) {
     return options.files
       .map((f) => f.replace(/\\/g, '/'))
       .filter((f) => fs.existsSync(path.join(options.rootDir, f)));
   }
 
-  if (options.allFiles) return walkRepoFiles(options.rootDir);
+  if (options.allFiles) return walkRepoFiles(options.rootDir, skipDirs);
 
   const baseRef = options.baseRef ?? 'HEAD~1';
   try {
@@ -71,7 +75,7 @@ export function collectComplianceFiles(options: {
     return [...new Set(changed)];
   } catch {
     // Non-git or shallow single-commit checkout: fall back to full repo scan cleanly.
-    return walkRepoFiles(options.rootDir);
+    return walkRepoFiles(options.rootDir, skipDirs);
   }
 }
 
@@ -79,6 +83,7 @@ const AST_VIOLATION_RULES: ReadonlyArray<readonly [string, string]> = [
   ['explicit any keyword', 'no-any'],
   ['forbidden ts suppression', 'no-ts-suppression'],
   ['double-cast', 'no-double-cast'],
+  ['double cast', 'no-double-cast'],
   ['navigator.userAgent', 'no-platform-leak'],
   ['store.getState()', 'selector-only-state'],
   ['empty catch block', 'no-empty-catch'],

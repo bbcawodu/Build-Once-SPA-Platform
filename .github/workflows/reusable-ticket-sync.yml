@@ -1,0 +1,72 @@
+name: Reusable Ticket Sync & Drift Audit (@build-once-spa/governance)
+
+on:
+  workflow_call:
+    inputs:
+      mode:
+        description: Execution mode (parent-rollup or drift-audit)
+        type: string
+        required: true
+      repo:
+        description: Target owner/repo for parent-rollup mode (defaults to current repository)
+        type: string
+        default: ""
+      issue-number:
+        description: Sub-issue number for parent-rollup mode
+        type: string
+        default: ""
+      repos:
+        description: Comma-separated owner/repo list for drift-audit mode
+        type: string
+        default: ""
+      lookback-days:
+        description: Lookback window in days for drift-audit mode
+        type: number
+        default: 7
+      dry-run:
+        description: Dry-run parent rollup without mutating parent issue state
+        type: boolean
+        default: false
+      gov-cli:
+        description: Command prefix invoking @build-once-spa/governance CLI
+        type: string
+        default: npx --yes @build-once-spa/governance@0.1.0
+    secrets:
+      SYNC_TOKEN:
+        description: Optional scoped GitHub App token or PAT for cross-repo parent Epic updates
+        required: false
+
+permissions:
+  contents: read
+  issues: write
+  pull-requests: read
+
+jobs:
+  ticket-sync:
+    name: Run ${{ inputs.mode }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22.18.0"
+      - name: Sync parent Epic on sub-issue state transition
+        if: inputs.mode == 'parent-rollup'
+        env:
+          SYNC_TOKEN: ${{ secrets.SYNC_TOKEN || github.token }}
+        run: |
+          TARGET_REPO="${{ inputs.repo || github.repository }}"
+          ISSUE_NUM="${{ inputs.issue-number || github.event.issue.number }}"
+          DRY_FLAG=""
+          if [ "${{ inputs.dry-run }}" = "true" ]; then DRY_FLAG="--dry-run"; fi
+          ${{ inputs.gov-cli }} sync-parent-issue --repo "$TARGET_REPO" --issue "$ISSUE_NUM" $DRY_FLAG
+      - name: Run scheduled or manual ticket drift audit
+        if: inputs.mode == 'drift-audit'
+        env:
+          SYNC_TOKEN: ${{ secrets.SYNC_TOKEN || github.token }}
+        run: |
+          TARGET_REPOS="${{ inputs.repos || github.repository }}"
+          ${{ inputs.gov-cli }} audit-ticket-drift \
+            --repos "$TARGET_REPOS" \
+            --lookback-days "${{ inputs.lookback-days }}" \
+            --format markdown >> "$GITHUB_STEP_SUMMARY"

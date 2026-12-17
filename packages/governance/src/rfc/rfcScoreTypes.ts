@@ -1,3 +1,8 @@
+import { DEFAULT_RFC_SOURCE_CONFIG } from '../config/defaults.ts';
+import type { RfcLintOptions } from '../lint/rfcLint.ts';
+
+export { DEFAULT_RFC_SOURCE_CONFIG };
+
 /** RFC 2119 requirement severity tier for an executable compliance rule. */
 export type RfcRuleTier = 'MUST' | 'SHOULD' | 'MAY';
 
@@ -90,7 +95,12 @@ export interface RfcScoreOptions {
   readonly rfcSource?: string;
   readonly rfcRepo?: string;
   readonly rfcRef?: string;
+  readonly rawBaseUrl?: string;
   readonly manifestPath?: string;
+  readonly floatingRefs?: readonly string[];
+  readonly fetchTimeoutMs?: number;
+  readonly skipDirs?: readonly string[];
+  readonly lintOptions?: Omit<RfcLintOptions, 'rootDir'>;
   readonly baseRef?: string;
   readonly allFiles?: boolean;
   readonly files?: readonly string[];
@@ -128,12 +138,3 @@ export interface RfcScoreReport {
   readonly breakdown: readonly RfcBreakdownEntry[];
   readonly findings: readonly RfcScoreFinding[];
 }
-
-/** Default injectable RFC repository and GitHub Models coordinates (overrideable via flags/env). */
-export const DEFAULT_RFC_SOURCE_CONFIG = {
-  repo: 'bbcawodu/engineering-rfcs',
-  ref: 'v2.7',
-  manifestPath: 'rules/rfc-manifest.json',
-  aiEndpoint: 'https://models.github.ai/inference/chat/completions',
-  aiModel: 'openai/gpt-4o-mini',
-} as const;

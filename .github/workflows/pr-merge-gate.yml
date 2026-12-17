@@ -1,9 +1,9 @@
-name: PR & Main Merge Gate (RFC-001 v2.2)
+name: PR & Main Merge Gate (RFC-001)
 
 on:
   pull_request:
     branches: [main]
-    types: [opened, synchronize, reopened, edited]
+    types: [opened, synchronize, reopened, edited, labeled, unlabeled]
   push:
     branches: [main]
 
@@ -19,7 +19,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: '22.18'
+          node-version-file: .nvmrc
           cache: npm
       - run: npm ci
       - run: npm run typecheck
@@ -32,7 +32,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: '22.18'
+          node-version-file: .nvmrc
           cache: npm
       - run: npm ci
       - run: npm run build
@@ -47,21 +47,20 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: '22.18'
+          node-version-file: .nvmrc
           cache: npm
       - run: npm ci
+      - run: npm run build:packages
       - run: npm run quality:check
-      - name: Enforce PR description sections on public PRs
+      - name: Enforce PR sections, conventional title, and ticket linkage
         if: github.event_name == 'pull_request'
         env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
           PR_BODY: ${{ github.event.pull_request.body }}
+          PR_AUTHOR: ${{ github.event.pull_request.user.login }}
+          PR_HEAD_BRANCH: ${{ github.event.pull_request.head.ref }}
+          PR_LABELS: ${{ join(github.event.pull_request.labels.*.name, ',') }}
         run: |
-          node -e '
-            const body = process.env.PR_BODY || "";
-            const required = ["## Overview", "## Description", "## Testing Instructions", "## Operational Readiness Checklist"];
-            const missing = required.filter((s) => !body.includes(s));
-            if (missing.length > 0) {
-              console.error("PR rejected: missing required template sections:", missing.join(", "));
-              process.exit(1);
-            }
-          '
+          LABEL_ARG=""
+          if [ -n "$PR_LABELS" ]; then LABEL_ARG="--labels $PR_LABELS"; fi
+          node packages/governance/bin/cli.mjs check-pr --root . $LABEL_ARG

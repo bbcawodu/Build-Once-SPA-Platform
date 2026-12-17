@@ -1,26 +1,19 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import type * as TsModule from 'typescript';
+import { DEFAULT_LINT_CONFIG } from '../config/defaults.ts';
+import type { LintBoundaryDirsConfig, ReadabilityConfig } from '../config/types.ts';
 import { checkSemanticReadability } from './readabilityChecks.ts';
 
-const SKIP_DIRS = new Set([
-  'node_modules', 'dist', 'dist-lib', 'dist-legacy', 'dist-packages',
-  'dist-workbench', '.git', 'cdk.out', 'coverage',
-]);
-
-const ALLOWED_CAST_FILES = new Set([
-  'domUtils.ts', 'getSafeRuntimeGlobal.ts', 'playwrightRunner.ts',
-  'registry.ts', 'SbcResponsiveImage.ts', 'loadMediaController.ts',
-  'pwaManager.ts', 'seoMetadataManager.ts', 'createReactiveStore.ts',
-  'automationBridge.ts', 'lgSystemUiBridge.ts', 'oemNetworkListener.ts',
-  'ttsEngine.ts', 'getScreenSize.ts', 'deviceAPI.ts', 'exitAppCallback.ts',
-  'vizio/index.ts', 'createDrmController.ts', 'httpClient.ts',
-]);
-
-/** Input configuration for running the RFC-001 TypeScript AST governance linter. */
+/** Input configuration for running the parameterized RFC-001 TypeScript AST linter. */
 export interface RfcLintOptions {
   readonly rootDir: string;
   readonly noFrameworks?: boolean;
+  readonly skipDirs?: readonly string[];
+  readonly allowedCastFiles?: readonly string[];
+  readonly forbiddenImports?: readonly string[];
+  readonly boundaryDirs?: LintBoundaryDirsConfig;
+  readonly readability?: ReadabilityConfig;
 }
 
 /** Structured RFC-001 AST lint summary emitted by the CLI and programmatic API. */
@@ -30,30 +23,48 @@ export interface RfcLintReport {
   readonly violations: readonly string[];
 }
 
-function collectTsFiles(dir: string, out: string[] = []): string[] {
+interface ResolvedLintRules {
+  readonly skipDirs: ReadonlySet<string>;
+  readonly allowedCastFiles: ReadonlySet<string>;
+  readonly forbiddenImports: readonly string[];
+  readonly platformDirs: readonly string[];
+  readonly selectorDirs: readonly string[];
+  readonly controllerDirs: readonly string[];
+  readonly readability: ReadabilityConfig;
+}
+
+function collectTsFiles(dir: string, skipDirs: ReadonlySet<string>, out: string[] = []): string[] {
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
-    if (SKIP_DIRS.has(entry.name)) continue;
+    if (skipDirs.has(entry.name)) continue;
 
     const full = path.join(dir, entry.name);
-    if (entry.isDirectory()) collectTsFiles(full, out);
+    if (entry.isDirectory()) collectTsFiles(full, skipDirs, out);
     else if (entry.name.endsWith('.ts') && !entry.name.endsWith('.d.ts')) out.push(full);
   }
 
   return out;
 }
 
-function isAllowedCastFile(relPath: string): boolean {
+function matchesAnyFolder(relPath: string, folders: readonly string[]): boolean {
+  return folders.some((folder) => relPath.includes(`/${folder}/`) || relPath.startsWith(`${folder}/`));
+}
+
+function isAllowedCastFile(relPath: string, allowedSet: ReadonlySet<string>): boolean {
   const norm = relPath.replace(/\\/g, '/');
   const base = path.basename(norm);
 
-  return ALLOWED_CAST_FILES.has(base) || ALLOWED_CAST_FILES.has(norm.split('/').slice(-2).join('/'));
+  return allowedSet.has(base) || allowedSet.has(norm) || allowedSet.has(norm.split('/').slice(-2).join('/'));
+}
+
+function matchesForbiddenImport(specifier: string, forbidden: readonly string[]): boolean {
+  return forbidden.some((pkg) => specifier === pkg || specifier.startsWith(`${pkg}/`));
 }
 
 function lintSingleFile(
   ts: typeof TsModule,
   filePath: string,
   rootDir: string,
-  noFrameworks: boolean,
+  rules: ResolvedLintRules,
 ): string[] {
   const rel = path.relative(rootDir, filePath).replace(/\\/g, '/');
   const text = fs.readFileSync(filePath, 'utf8');
@@ -64,11 +75,11 @@ function lintSingleFile(
     violations.push(`${rel}: forbidden ts suppression directive`);
   }
 
-  const inPlatform = rel.includes('/platform/') || rel.startsWith('platform/');
-  const inSelectors = rel.includes('/selectors/') || rel.includes('/store/');
-  const inControllers = rel.includes('/controllers/') || rel.startsWith('controllers/');
+  const inPlatform = matchesAnyFolder(rel, rules.platformDirs);
+  const inSelectors = matchesAnyFolder(rel, rules.selectorDirs);
+  const inControllers = matchesAnyFolder(rel, rules.controllerDirs);
   const isTest = rel.includes('__tests__') || rel.startsWith('tests/') || rel.includes('.test.');
-  const allowCast = isAllowedCastFile(rel);
+  const allowCast = isAllowedCastFile(rel, rules.allowedCastFiles);
 
   function visit(node: TsModule.Node): void {
     const line = sf.getLineAndCharacterOfPosition(node.getStart(sf)).line + 1;
@@ -87,10 +98,10 @@ function lintSingleFile(
     }
 
     if (
-      noFrameworks &&
+      rules.forbiddenImports.length > 0 &&
       ts.isImportDeclaration(node) &&
       ts.isStringLiteral(node.moduleSpecifier) &&
-      /^(react|vue)(\/|$)/.test(node.moduleSpecifier.text)
+      matchesForbiddenImport(node.moduleSpecifier.text, rules.forbiddenImports)
     ) {
       violations.push(`${rel}:${line}: forbidden framework import "${node.moduleSpecifier.text}"`);
     }
@@ -142,23 +153,39 @@ function lintSingleFile(
   visit(sf);
 
   if (!isTest) {
-    violations.push(...checkSemanticReadability(ts, sf, text, rel));
+    violations.push(...checkSemanticReadability(ts, sf, text, rel, rules.readability));
   }
 
   return violations;
 }
 
-/** Runs the zero-escape-hatch RFC-001 TypeScript AST linter across a target directory. */
+/** Runs the parameterized zero-escape-hatch RFC-001 TypeScript AST linter. */
 export async function runRfcLint(options: RfcLintOptions): Promise<RfcLintReport> {
   const rootDir = path.resolve(options.rootDir);
   if (!fs.existsSync(rootDir) || !fs.statSync(rootDir).isDirectory()) {
     throw new Error(`Lint root directory does not exist: ${rootDir}`);
   }
 
+  const forbiddenImports = [...(options.forbiddenImports ?? DEFAULT_LINT_CONFIG.forbiddenImports)];
+  if (options.noFrameworks) {
+    for (const fw of ['react', 'vue']) {
+      if (!forbiddenImports.includes(fw)) forbiddenImports.push(fw);
+    }
+  }
+
+  const rules: ResolvedLintRules = {
+    skipDirs: new Set(options.skipDirs ?? DEFAULT_LINT_CONFIG.skipDirs),
+    allowedCastFiles: new Set(options.allowedCastFiles ?? DEFAULT_LINT_CONFIG.allowedCastFiles),
+    forbiddenImports,
+    platformDirs: options.boundaryDirs?.platform ?? DEFAULT_LINT_CONFIG.boundaryDirs.platform,
+    selectorDirs: options.boundaryDirs?.selectors ?? DEFAULT_LINT_CONFIG.boundaryDirs.selectors,
+    controllerDirs: options.boundaryDirs?.controllers ?? DEFAULT_LINT_CONFIG.boundaryDirs.controllers,
+    readability: options.readability ?? DEFAULT_LINT_CONFIG.readability,
+  };
+
   const tsMod = (await import('typescript')).default;
-  const files = collectTsFiles(rootDir);
-  const noFrameworks = Boolean(options.noFrameworks);
-  const violations = files.flatMap((file) => lintSingleFile(tsMod, file, rootDir, noFrameworks));
+  const files = collectTsFiles(rootDir, rules.skipDirs);
+  const violations = files.flatMap((file) => lintSingleFile(tsMod, file, rootDir, rules));
 
   return {
     ok: violations.length === 0,
