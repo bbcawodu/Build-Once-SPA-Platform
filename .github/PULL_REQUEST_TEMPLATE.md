@@ -71,3 +71,4 @@ Longer engineering write-up covering:
 - [ ] **Canary Cache-Key Isolation *(if enabled)*:** `?release=canary` and `?release=stable` deterministically switch manifests at `/` without hijacking `/previews/*`, and CloudFront `HtmlEntryCachePolicy` varies on `spa_release_channel` cookie and `release` query param.
 - [ ] **Packaged Smart TV & Legacy Engine Safety *(if `runtime-base-path` changed)*:** `file://` relative `./` asset fallback and `#/` hash redirects pass, and `dist-legacy/` ES2017 build compiles without assuming `globalThis`.
 - [ ] **Automated Quality & Verification Gates:** `npm run quality:check`, `npm run build`, `npm run typecheck`, `npm test`, and `npm run test:cdk` all pass with zero failures.
+- [ ] **AI-Assisted Review & Verification (`RFC-004`):** Any AI-assisted code was reviewed line-by-line by the PR author, verified post-edit, and contains zero leaked secrets, fabricated claims, or placeholder stubs.

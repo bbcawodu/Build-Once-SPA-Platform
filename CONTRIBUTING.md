@@ -194,3 +194,13 @@ npm run quality:check
 - Complete every section of `.github/PULL_REQUEST_TEMPLATE.md` (verified by `npm run quality:check`).
 - Coverage floors (`80%` lines / `75%` branches / `80%` functions) must pass without lowering thresholds.
 - Never force-push `main`; all changes land through protected PR merge gates.
+
+---
+
+## 7. AI-Assisted Contributions (`RFC-004`)
+
+AI assistants are welcome under [**RFC-004 — AI Usage, Agentic Governance & Verification Invariants ↗**](https://github.com/bbcawodu/engineering-rfcs/blob/main/rfcs/rfc-004/README.md):
+- **Human Ownership & Post-Edit Proof (`MUST`):** Review every AI-generated line, execute all local checks *after* your final edit, and confirm the AI verification checkbox in `.github/PULL_REQUEST_TEMPLATE.md`.
+- **Zero Placeholder Stubs & Zero Fabrication (`MUST`):** `@build-once-spa/governance lint` mechanically blocks `TODO: implement` / `Not implemented` stubs in production code; verify every cited URL, benchmark, and console UI step against live sources.
+- **Data Privacy (`MUST`):** Never paste credentials, `.env` files, PII, or proprietary former-employer code into external prompts or commits.
+- **Single-Source Agent Contract (`SHOULD`):** Follow [`AGENTS.md`](./AGENTS.md) and keep blocking CI checks strictly deterministic (`FM-2`).
