@@ -1,0 +1,53 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import { describe, it } from 'node:test';
+import { fileURLToPath } from 'node:url';
+
+import {
+  DEFENSE_COST_ROWS,
+  ENCLAVE_PROFILES,
+  computeTelemetryAtTime,
+  renderMissionConsoleHtml,
+} from '../../examples/mission-console/dist-lib/index.js';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const MISSION_DIST = path.resolve(__dirname, '../../examples/mission-console/dist');
+
+describe('Air-Gapped GovCloud Build-Once & Flight-Test FMV Console POC', () => {
+  it('should compute deterministic frame telemetry and render all 4 enclave profiles + cost rows', () => {
+    const t0 = computeTelemetryAtTime(0);
+    const t10 = computeTelemetryAtTime(10);
+    assert.equal(t0.frameNum, 0);
+    assert.equal(t10.frameNum, 240);
+    assert.ok(t10.altitudeFt > 27000 && t10.airspeedKts > 350);
+
+    const gov = ENCLAVE_PROFILES.find((e) => e.id === 'govcloud-stg');
+    assert.ok(gov);
+    const html = renderMissionConsoleHtml({
+      enclave: gov,
+      resolvedBasePath: '/govcloud/previews/pr-208',
+      assetUrl: '/govcloud/previews/pr-208/assets/mission-console.js',
+      versionSha: 'abc12345',
+      previewUnlocked: false,
+      activeClipLabel: 'Public Aero / Orbital Test Footage (MP4)',
+      markers: [],
+    });
+
+    assert.ok(html.includes('HTTP 403 GovCloud Preview Gate'));
+    assert.ok(html.includes('LIVE SYNCHRONIZED TELEMETRY'));
+    assert.equal(html.includes('<iframe'), false);
+    assert.equal(DEFENSE_COST_ROWS.length, 4);
+  });
+
+  it('should emit content-hashed mission-console.<hash>.js, runtime bootstrap, and version.json', async () => {
+    const html = await fs.readFile(path.join(MISSION_DIST, 'index.html'), 'utf8');
+    const hashed = /assets\/mission-console\.([a-f0-9]{8})\.js/.exec(html);
+    assert.ok(hashed?.[0], 'Expected content-hashed assets/mission-console.<hash>.js');
+    assert.ok(html.includes('__BUILD_ONCE_RESOLVE_ASSET__'));
+    await fs.access(path.join(MISSION_DIST, hashed[0]));
+
+    const manifest = JSON.parse(await fs.readFile(path.join(MISSION_DIST, 'version.json'), 'utf8'));
+    assert.equal(manifest.appName, 'build-once-spa-mission-console');
+  });
+});

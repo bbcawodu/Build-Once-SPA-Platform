@@ -1,0 +1,19 @@
+{
+  "name": "@build-once-spa/example-mission-console",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Air-gapped AWS GovCloud build-once delivery and Flight-Test / FMV Video & Telemetry Console demo.",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "build": "tsc && node scripts/build-mission.mjs"
+  },
+  "dependencies": {
+    "@build-once-spa/runtime-base-path": "0.1.0"
+  },
+  "devDependencies": {
+    "@build-once-spa/deploy-cli": "0.1.3",
+    "@build-once-spa/vite": "0.1.0",
+    "typescript": "^5.7.2"
+  }
+}

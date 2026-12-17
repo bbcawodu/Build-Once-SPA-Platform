@@ -32,7 +32,7 @@
     "typecheck:tools": "tsc -p tools/tsconfig.json --noEmit",
     "typecheck": "npm run build:packages && npm run typecheck --workspaces --if-present && npm run typecheck:tools",
     "build:packages": "npm run build -w @build-once-spa/runtime-base-path -w @build-once-spa/cdk-spa-preview -w @build-once-spa/deploy-cli -w @build-once-spa/npm-publisher && npm run build -w @build-once-spa/react -w @build-once-spa/vue -w @build-once-spa/vite",
-    "build": "npm run build:packages && npm run build -w @build-once-spa/example-react-webpack -w @build-once-spa/example-vue-webpack -w @build-once-spa/example-clinical-portal"
+    "build": "npm run build:packages && npm run build -w @build-once-spa/example-react-webpack -w @build-once-spa/example-vue-webpack -w @build-once-spa/example-clinical-portal -w @build-once-spa/example-mission-console"
   },
   "license": "MIT"
 }

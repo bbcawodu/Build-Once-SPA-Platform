@@ -25,7 +25,9 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build
+      - run: mkdir -p examples/clinical-portal/dist/defense && cp -R examples/mission-console/dist/. examples/clinical-portal/dist/defense/
       - run: node packages/deploy-cli/bin/cli.mjs stamp-static --dist examples/clinical-portal/dist --platform github-pages --base-path /Build-Once-SPA-Platform/
+      - run: node packages/deploy-cli/bin/cli.mjs stamp-static --dist examples/clinical-portal/dist/defense --platform github-pages --base-path /Build-Once-SPA-Platform/defense/
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
