@@ -299,3 +299,10 @@ tests/integration/        # Live HTTP + headless Chromium integration tests
 ## License
 
 MIT — see [LICENSE](./LICENSE).
+
+---
+
+## Where to Go Next
+
+- **Status:** You have the full platform architecture, problem/ROI breakdown, and package guide.
+- **Next Logical Steps:** [**🎬 Visual Walkthrough & Live Consoles (`DEMO.md`) →**](./DEMO.md) &nbsp;·&nbsp; [**🧭 Codebase Tour →**](./CODEBASE_TOUR.md) &nbsp;·&nbsp; [**🤝 Contributing & Publishing Guide →**](./CONTRIBUTING.md)

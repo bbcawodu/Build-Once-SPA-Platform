@@ -559,3 +559,10 @@ npm run quality:check && npm run release:check && npm test && npm run test:cdk
 ```
 
 </details>
+
+---
+
+## Where to Go Next
+
+- **Status:** **End of Platform Walkthrough** — you now have all 7 package demos, happy/sad-path proofs, and live console links.
+- **Next Logical Steps:** [**🏠 Back to Platform README →**](./README.md) &nbsp;·&nbsp; [**🧭 Codebase Tour →**](./CODEBASE_TOUR.md) &nbsp;·&nbsp; [**🤝 Contributing & npm Publishing →**](./CONTRIBUTING.md)

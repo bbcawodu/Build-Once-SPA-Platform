@@ -124,7 +124,7 @@ export function renderClinicalPortalHtml(vm: PortalViewModel): string {
           <div class="kv-box"><span class="kv-label">Enterprise PaaS + HIPAA BAA</span><span class="kv-val" style="color:#fca5a5;" id="p-paas">$${paasAnnual.toLocaleString()}/yr</span></div>
           <div class="kv-box"><span class="kv-label">Private AWS S3 OAC + CloudFront</span><span class="kv-val" style="color:#86efac;" id="p-aws">~$${awsAnnual.toLocaleString()}/yr ($0.05–$1.50/mo floor)</span></div>
           <div class="kv-box"><span class="kv-label">Estimated Annual Savings</span><span class="kv-val" style="color:#86efac;" id="p-save">$${netSavings.toLocaleString()}/yr kept in-account</span></div>
-          <div class="kv-box"><span class="kv-label">Source &amp; Portfolio</span><span class="kv-val"><a href="https://github.com/build-once-spa/Build-Once-SPA-Platform" target="_blank" rel="noopener">Build-Once-SPA-Platform ↗</a> · <a href="https://bbcawodu.github.io/" target="_blank" rel="noopener">Bradley Awodu ↗</a></span></div>
+          <div class="kv-box"><span class="kv-label">Source &amp; Portfolio</span><span class="kv-val"><a href="https://github.com/build-once-spa/Build-Once-SPA-Platform" target="_blank" rel="noopener">Build-Once-SPA-Platform ↗</a> · <a href="https://bbcawodu.github.io/portfolio/" target="_blank" rel="noopener">Bradley Awodu ↗</a></span></div>
         </div>
       </section>
     </main>
