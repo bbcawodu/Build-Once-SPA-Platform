@@ -120,6 +120,7 @@ export function runCoverageGate(options: CoverageGateOptions): CoverageGateRepor
   const excludes = options.excludes ?? ['**/__tests__/**'];
   const nodeArgs = [
     '--test',
+    '--test-concurrency=1',
     '--experimental-test-coverage',
     ...includes.map((inc) => `--test-coverage-include=${inc}`),
     ...excludes.map((exc) => `--test-coverage-exclude=${exc}`),
@@ -132,12 +133,17 @@ export function runCoverageGate(options: CoverageGateOptions): CoverageGateRepor
   const totals = parseCoverageTotals(combined);
 
   if (proc.status !== 0 || !totals) {
+    const diagLines = combined
+      .split('\n')
+      .map((line) => line.trim())
+      .filter((line) => /^(not ok\b|✖|AssertionError|Error:|err:|message:)/i.test(line))
+      .slice(0, 8);
     return {
       ok: false,
       testFiles: expandedTests.length,
       totals,
       thresholds,
-      failures: [`test exit=${proc.status ?? 1}, parsedTotals=${Boolean(totals)}`],
+      failures: [`test exit=${proc.status ?? 1}, parsedTotals=${Boolean(totals)}`, ...diagLines],
     };
   }
 
