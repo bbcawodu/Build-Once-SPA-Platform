@@ -126,18 +126,19 @@ Never commit auth tokens into `.npmrc` files.
 
 ---
 
-## 5. AWS Onboarding & CDK Deployment
+## 5. Org-Scale AWS Credential Onboarding & CDK Deployment
 
-Local CDK IAM policy assertions (`npm run test:cdk`) require **zero AWS credentials**. Complete the steps below only when deploying live AWS preview infrastructure (`examples/cdk-app`) or private CodeArtifact registries.
+Local CDK IAM policy assertions (`npm run test:cdk`) require **zero AWS credentials**. Complete the steps below when deploying live AWS S3 + CloudFront hosting (`examples/cdk-app`) or private CodeArtifact registries.
 
-### A. Authenticate & Verify Your AWS Account
+> **Zero Root · Zero Static Keys (`RFC-003 §2.3`):** Humans authenticate via **AWS IAM Identity Center (`aws sso login`)**; CI/CD authenticates via **GitHub Actions OIDC + IAM Permission Boundary**. Never use the AWS Root user or long-term `AKIA*` access keys.
 
-Sign in via AWS SSO/browser login (`aws login`) or IAM credentials (`aws configure`), then verify the target account and region:
+### A. Human Engineers — AWS IAM Identity Center (SSO)
+
+Configure once via `aws configure sso` (or copy the org `[sso-session]` block into `~/.aws/config`), then refresh short-lived STS tokens on demand:
 
 ```bash
-aws login
-# or: aws configure
-aws sts get-caller-identity
+aws sso login --sso-session org-sso
+aws sts get-caller-identity --profile org-admin
 ```
 
 ### B. One-Time CDK Account Bootstrap
@@ -145,19 +146,19 @@ aws sts get-caller-identity
 Bootstrap each AWS account and region once before your first `cdk deploy`:
 
 ```bash
-npx aws-cdk bootstrap aws://<ACCOUNT_ID>/<REGION>
+npx aws-cdk bootstrap aws://<ACCOUNT_ID>/<REGION> --profile org-admin
 ```
 
 > [!NOTE]
-> **New AWS Account CloudFront Verification:** Brand-new AWS accounts must complete AWS CloudFront account verification (via AWS Support Center) before `BuildOnceSpaConstruct` can create CloudFront distributions. Until unlocked, local `cdk synth`, `npm run test:cdk`, and GitHub Pages (`build-once-spa stamp-static --platform github-pages`) remain fully usable at `$0`.
+> **New AWS Account CloudFront Verification:** Brand-new AWS accounts must complete AWS CloudFront account verification (via AWS Support Center) before `BuildOnceSpaConstruct` can create CloudFront distributions. Until unlocked, local `cdk synth` and `npm run test:cdk` remain fully usable at `$0`.
 
 ### C. Synthesize, Diff, Deploy & Teardown (`examples/cdk-app`)
 
 ```bash
 cd examples/cdk-app
-npx aws-cdk synth
-npx aws-cdk diff
-npx aws-cdk deploy
+npx aws-cdk synth -c appName=portfolio -c env=prod --profile org-admin
+npx aws-cdk diff -c appName=portfolio -c env=prod --profile org-admin
+npx aws-cdk deploy -c appName=portfolio -c env=prod --profile org-admin
 # Tear down ephemeral preview stacks when finished:
 npx aws-cdk destroy
 ```
