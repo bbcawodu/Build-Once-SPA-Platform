@@ -1,0 +1,52 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import { describe, it } from 'node:test';
+import { fileURLToPath } from 'node:url';
+
+import {
+  INSTITUTION_MOUNTS,
+  renderClinicalPortalHtml,
+} from '../../examples/clinical-portal/dist-lib/index.js';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const PORTAL_DIST = path.resolve(__dirname, '../../examples/clinical-portal/dist');
+
+describe('Regulated Clinical & GovCloud Enclave Build-Once Portal', () => {
+  it('should render multi-institution clinical & GovCloud mounts and gate PR previews until unlocked', () => {
+    const north = INSTITUTION_MOUNTS[0];
+    const openHtml = renderClinicalPortalHtml({
+      activeMount: north,
+      resolvedBasePath: '/hospital-north',
+      assetUrl: '/hospital-north/assets/clinical-portal.js',
+      previewUnlocked: false,
+      statusFilter: 'all',
+      versionSha: 'abc12345',
+    });
+    assert.ok(openHtml.includes('Northshore Clinical Center'));
+    assert.ok(openHtml.includes('CASE-1042'));
+
+    const prMount = INSTITUTION_MOUNTS.find((m) => m.previewTokenRequired);
+    assert.ok(prMount);
+    const gatedHtml = renderClinicalPortalHtml({
+      activeMount: prMount,
+      resolvedBasePath: '/previews/pr-142',
+      assetUrl: '/previews/pr-142/assets/clinical-portal.js',
+      previewUnlocked: false,
+      statusFilter: 'all',
+      versionSha: 'abc12345',
+    });
+    assert.ok(gatedHtml.includes('HTTP 403 Preview Gate Active'));
+  });
+
+  it('should emit content-hashed clinical-portal.<hash>.js, runtime bootstrap, and version.json', async () => {
+    const html = await fs.readFile(path.join(PORTAL_DIST, 'index.html'), 'utf8');
+    const hashed = /assets\/clinical-portal\.([a-f0-9]{8})\.js/.exec(html);
+    assert.ok(hashed?.[0], 'Expected content-hashed assets/clinical-portal.<hash>.js');
+    assert.ok(html.includes('__BUILD_ONCE_RESOLVE_ASSET__'));
+    await fs.access(path.join(PORTAL_DIST, hashed[0]));
+
+    const manifest = JSON.parse(await fs.readFile(path.join(PORTAL_DIST, 'version.json'), 'utf8'));
+    assert.equal(manifest.appName, 'build-once-spa-clinical-portal');
+  });
+});

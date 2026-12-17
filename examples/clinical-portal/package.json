@@ -1,0 +1,19 @@
+{
+  "name": "@build-once-spa/example-clinical-portal",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Synthetic non-PHI regulated multi-institution clinical & GovCloud enclave build-once SPA demo.",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "build": "tsc && node scripts/build-portal.mjs"
+  },
+  "dependencies": {
+    "@build-once-spa/runtime-base-path": "0.1.0"
+  },
+  "devDependencies": {
+    "@build-once-spa/deploy-cli": "0.1.3",
+    "@build-once-spa/vite": "0.1.0",
+    "typescript": "^5.7.2"
+  }
+}
