@@ -16,20 +16,38 @@ export function renderClinicalPortalHtml(vm) {
     const netSavings = Math.max(0, paasAnnual - awsAnnual);
     return `
     <style>${CLINICAL_PORTAL_STYLES}</style>
-    <main class="wrap">
+    <nav class="topbar" aria-label="Primary Console Navigation">
+      <div class="topbar-inner">
+        <a class="brand" href="#top">
+          <span class="brand-mark" aria-hidden="true">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+          </span>
+          <span>Build-Once Clinical Portal</span>
+        </a>
+        <div class="topnav">
+          <a href="#subpath-proof">Subpath Proof</a>
+          <a href="#abac-proof-results">IAM ABAC</a>
+          <a href="#cost-model">Cost Model</a>
+          <a href="https://build-once-spa.github.io/Build-Once-SPA-Platform/defense/">Defense FMV ↗</a>
+          <a href="https://bbcawodu.github.io/">Portfolio ↗</a>
+        </div>
+        <span class="pill">● ${escapeHtml(vm.activeMount.sector)}</span>
+      </div>
+    </nav>
+    <main class="wrap" id="top">
       <header class="banner">
         <div>
           <div class="kicker">Build-Once-SPA-Platform · Regulated AWS Private Residency Proof</div>
           <h1>${escapeHtml(vm.activeMount.name)}</h1>
           <p class="sub">Proves <strong>one immutable SHA-256 web bundle</strong> runs unchanged across hospital subpaths, gated clinical PR previews, and GovCloud enclaves — paired with a <strong>Sky-High Admin → Isolated Site/Role IAM LeadingKeys ABAC</strong> proof console.</p>
         </div>
-        <span class="pill">● ${escapeHtml(vm.activeMount.sector)}</span>
+        <button type="button" class="primary" id="btn-cold-start-proof">${vm.suiteSummary ? 'Re-Run 7-Probe Proof (7/7 Passed)' : 'Run 7-Probe Proof Now'}</button>
       </header>
 
       <section class="cold-start-strip" aria-label="30-Second Guided Walk-In Proof">
         <div class="subhead-row">
-          <strong>Walk In Cold? 30-Second Guided Proof (Dev · Product · Operator)</strong>
-          <button type="button" class="primary" id="btn-cold-start-proof">${vm.suiteSummary ? '↻ Re-Run 7-Probe Proof (7/7 Passed)' : '▶ Run 7-Probe Proof Now'}</button>
+          <strong>30-Second Guided Proof (Dev · Product · Operator)</strong>
+          <span class="badge">0 Rebuilds · Live Web Crypto SHA-256</span>
         </div>
         ${vm.suiteSummary
         ? `<div class="gate-box" id="cold-start-proof-banner" role="status" aria-live="polite">
@@ -44,7 +62,7 @@ export function renderClinicalPortalHtml(vm) {
         </div>
       </section>
 
-      <section class="panel" aria-label="Multi-Institution Mount Switcher">
+      <section class="panel" id="subpath-proof" aria-label="Multi-Institution Mount Switcher">
         <div class="subhead-row">
           <h2>1. Live Browser Subpath Routing &amp; Real fetch() SHA-256 Proof</h2>
           <button type="button" id="btn-run-probe">↻ Re-Run Live fetch() + SHA-256 Check</button>
@@ -90,7 +108,7 @@ export function renderClinicalPortalHtml(vm) {
         suiteSummary: vm.suiteSummary,
     })}
 
-      <section class="panel" aria-label="Private AWS Cost Calculator">
+      <section class="panel" id="cost-model" aria-label="Private AWS Cost Calculator">
         <h2>3. Interactive Private AWS vs. Enterprise PaaS + HIPAA BAA Cost Calculator</h2>
         <p class="problem-note"><strong>Why this section exists:</strong> Regulated teams often pay $30K–$54K/yr for Enterprise PaaS plans + HIPAA BAA add-ons + per-seat fees just to host static frontend bundles. Slide your team size below to compare against private AWS S3 OAC + CloudFront JS 2.0 (zero NAT Gateways, zero external SaaS transit).</p>
         <div class="kv-grid">
@@ -98,10 +116,10 @@ export function renderClinicalPortalHtml(vm) {
           <label class="kv-box"><span class="kv-label">Engineering Seats: <strong id="p-seats-val">${vm.calcSeats}</strong></span><input id="p-seats" type="range" min="3" max="40" value="${vm.calcSeats}" style="width:100%;" /></label>
         </div>
         <div class="kv-grid">
-          <div class="kv-box"><span class="kv-label">Enterprise PaaS + HIPAA BAA</span><span class="kv-val" style="color:#fca5a5;" id="p-paas">$${paasAnnual.toLocaleString()}/yr</span></div>
-          <div class="kv-box"><span class="kv-label">Private AWS S3 OAC + CloudFront</span><span class="kv-val" style="color:#86efac;" id="p-aws">~$${awsAnnual.toLocaleString()}/yr ($0.05–$1.50/mo floor)</span></div>
-          <div class="kv-box"><span class="kv-label">Estimated Annual Savings</span><span class="kv-val" style="color:#86efac;" id="p-save">$${netSavings.toLocaleString()}/yr kept in-account</span></div>
-          <div class="kv-box"><span class="kv-label">Source &amp; Portfolio</span><span class="kv-val"><a href="https://github.com/build-once-spa/Build-Once-SPA-Platform" target="_blank" rel="noopener">Build-Once-SPA-Platform ↗</a> · <a href="https://bbcawodu.github.io/portfolio/" target="_blank" rel="noopener">Bradley Awodu ↗</a></span></div>
+          <div class="kv-box"><span class="kv-label">Enterprise PaaS + HIPAA BAA</span><span class="kv-val" style="color:#fda4af;" id="p-paas">$${paasAnnual.toLocaleString()}/yr</span></div>
+          <div class="kv-box"><span class="kv-label">Private AWS S3 OAC + CloudFront</span><span class="kv-val" style="color:#6ee7b7;" id="p-aws">~$${awsAnnual.toLocaleString()}/yr ($0.05–$1.50/mo floor)</span></div>
+          <div class="kv-box"><span class="kv-label">Estimated Annual Savings</span><span class="kv-val" style="color:#6ee7b7;" id="p-save">$${netSavings.toLocaleString()}/yr kept in-account</span></div>
+          <div class="kv-box"><span class="kv-label">Source &amp; Portfolio</span><span class="kv-val"><a href="https://github.com/build-once-spa/Build-Once-SPA-Platform" target="_blank" rel="noopener">Build-Once-SPA-Platform ↗</a> · <a href="https://bbcawodu.github.io/" target="_blank" rel="noopener">Bradley Awodu ↗</a></span></div>
         </div>
       </section>
     </main>

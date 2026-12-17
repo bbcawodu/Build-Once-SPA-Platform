@@ -80,20 +80,38 @@ export function renderMissionConsoleHtml(vm: MissionConsoleModel): string {
 
   return `
     <style>${MISSION_CONSOLE_STYLES}</style>
-    <main class="wrap">
+    <nav class="topbar" aria-label="Primary Console Navigation">
+      <div class="topbar-inner">
+        <a class="brand" href="#top">
+          <span class="brand-mark" aria-hidden="true">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>
+          </span>
+          <span>GovCloud Enclave &amp; FMV</span>
+        </a>
+        <div class="topnav">
+          <a href="#enclave-promotion">Enclaves</a>
+          <a href="#fmv-console">Flight-Test FMV</a>
+          <a href="#enclave-roi">ROI Model</a>
+          <a href="https://build-once-spa.github.io/Build-Once-SPA-Platform/">Clinical Portal ↗</a>
+          <a href="https://bbcawodu.github.io/">Portfolio ↗</a>
+        </div>
+        <span class="status-pill">● 0 External PaaS · 0 <abbr title="Fixed-cost VPC network routers (~$32+/mo each) avoided by serverless S3/CloudFront">NAT Gateways</abbr></span>
+      </div>
+    </nav>
+    <main class="wrap" id="top">
       <header class="hero">
         <div>
           <div class="kicker">AWS GovCloud · Air-Gapped Build-Once SPA · Flight-Test Full-Motion Video (FMV) Console</div>
           <h1>Zero-Rebuild Enclave Delivery &amp; Offline Flight-Test Video Console</h1>
           <p class="sub">Start from the <strong>Sky-High 4-Enclave Overview</strong> to watch one cryptographically verified (<abbr title="Secure Hash Algorithm 256-bit — unique tamper-evident file fingerprint">SHA-256</abbr>) web bundle run unchanged across <abbr title="Non-classified Internet Protocol Router Network — unclassified dev network">NIPR</abbr> Dev, <abbr title="AWS GovCloud Impact Level 4/5 — isolated US government cloud for controlled data">GovCloud IL4/5</abbr> previews, air-gapped <abbr title="Sensitive Compartmented Information Facility — physically disconnected classified network">SCIF</abbr> networks, and offline <code>file://</code> lab rigs — paired with an offline <abbr title="Electro-Optical daylight & Infrared thermal camera feeds">EO/IR</abbr> flight-test video &amp; telemetry console. Hover dotted terms or open the glossary below for plain-English definitions.</p>
         </div>
-        <span class="status-pill">● 0 External PaaS · 0 <abbr title="Fixed-cost VPC network routers (~$32+/mo each) avoided by serverless S3/CloudFront">NAT Gateways</abbr></span>
+        <button type="button" class="primary" id="btn-cold-start-audit">${vm.boundaryVerdicts.length > 0 ? `Re-Run 4-Enclave Audit (${vm.boundaryVerdicts.length} Logged)` : 'Run 4-Enclave Audit Now'}</button>
       </header>
 
       <section class="cold-start-strip" aria-label="30-Second Guided Walk-In Proof">
         <div class="panel-head">
-          <strong>Walk In Cold? 30-Second Guided Proof (Dev · Program Lead · Flight-Test Operator)</strong>
-          <button type="button" class="primary" id="btn-cold-start-audit">${vm.boundaryVerdicts.length > 0 ? `↻ Re-Run 4-Enclave Audit (${vm.boundaryVerdicts.length} Logged)` : '▶ Run 4-Enclave Audit Now'}</button>
+          <strong>30-Second Guided Proof (Dev · Program Lead · Flight-Test Operator)</strong>
+          <span class="badge-chip">0 Rebuilds · 0 External Egress</span>
         </div>
         ${
           vm.boundaryVerdicts.length > 0
@@ -112,7 +130,7 @@ export function renderMissionConsoleHtml(vm: MissionConsoleModel): string {
 
       ${renderMissionGlossaryHtml()}
 
-      <section class="panel" aria-label="Air-Gapped Low-to-High Enclave Promotion">
+      <section class="panel" id="enclave-promotion" aria-label="Air-Gapped Low-to-High Enclave Promotion">
         <div class="panel-head">
           <h2>1. Air-Gapped Low-to-High Enclave Promotion (Sky-High Overview → Isolated Probe)</h2>
           <div class="btn-row" role="tablist" aria-label="Enclave View Mode">
@@ -162,7 +180,7 @@ export function renderMissionConsoleHtml(vm: MissionConsoleModel): string {
         </div>
       </section>
 
-      <section class="panel" aria-label="Flight-Test FMV Video and Telemetry Console">
+      <section class="panel" id="fmv-console" aria-label="Flight-Test FMV Video and Telemetry Console">
         <h2>2. Flight-Test / FMV Video &amp; Synchronized Telemetry Console (Zero Iframe · 100% Offline Capable)</h2>
         <div class="btn-row" role="tablist" aria-label="FMV Sensor Source">
           ${FMV_SOURCE_TABS.map((t) => {
@@ -198,22 +216,22 @@ export function renderMissionConsoleHtml(vm: MissionConsoleModel): string {
           </div>
 
           <div class="telem-card" aria-label="Synchronized Telemetry Readout">
-            <div style="color:#f5b942;">LIVE SYNCHRONIZED TELEMETRY</div>
+            <div style="color:#d4a843;letter-spacing:0.08em;font-size:0.72rem;">LIVE SYNCHRONIZED TELEMETRY</div>
             <div class="telem-row"><span>SOURCE</span><span id="t-source">${escapeHtml(vm.activeClipLabel)}</span></div>
             <div class="telem-row"><span>ALTITUDE</span><span id="t-alt">28,400 ft</span></div>
             <div class="telem-row"><span>AIRSPEED</span><span id="t-spd">412 kts</span></div>
             <div class="telem-row"><span>PITCH / ROLL</span><span id="t-att">+2.4° / 0.0°</span></div>
             <div class="telem-row"><span>FRAME INDEX</span><span id="t-frame">#0 (24fps)</span></div>
             <div class="telem-row"><span>TRANSPORT</span><span>${isLocal ? 'Native <video> (0 iframes)' : 'Offline 24fps EO/IR Engine'}</span></div>
-            <div style="color:#38d9f5;margin-top:0.3rem;">ANOMALY / DEBRIEF MARKERS</div>
+            <div style="color:#94a3b8;letter-spacing:0.08em;font-size:0.72rem;margin-top:0.3rem;">ANOMALY / DEBRIEF MARKERS</div>
             <div id="marker-list" class="marker-list">
-              ${vm.markers.length === 0 ? '<span style="color:#7ea3c4;">Click "Tag Anomaly" during playback to bookmark frames for debrief export.</span>' : ''}
+              ${vm.markers.length === 0 ? '<span style="color:#64748b;">Click "Tag Anomaly" during playback to bookmark frames for debrief export.</span>' : ''}
             </div>
           </div>
         </div>
       </section>
 
-      <section class="panel" aria-label="Defense Before vs After Cost Breakdown">
+      <section class="panel" id="enclave-roi" aria-label="Defense Before vs After Cost Breakdown">
         <h2>3. Interactive Enclave ROI Calculator &amp; Cost Breakdown</h2>
         <div class="calc-box">
           <div class="calc-inputs">
@@ -240,7 +258,7 @@ export function renderMissionConsoleHtml(vm: MissionConsoleModel): string {
         ).join('')}
         <div class="kv-box">
           <span class="kv-label">Architect &amp; Source Code</span>
-          <span class="kv-val">Built by <a href="https://bbcawodu.github.io/portfolio/" target="_blank" rel="noopener">Bradley Awodu (Staff Software Engineer) ↗</a> · <a href="https://github.com/build-once-spa/Build-Once-SPA-Platform" target="_blank" rel="noopener">Build-Once-SPA-Platform (MIT) ↗</a> · <a href="https://github.com/openwebclient/openclient-security-plane" target="_blank" rel="noopener">Zero-Trust AWS CDK IAM Stack ↗</a></span>
+          <span class="kv-val">Built by <a href="https://bbcawodu.github.io/" target="_blank" rel="noopener">Bradley Awodu (Staff Software Engineer) ↗</a> · <a href="https://github.com/build-once-spa/Build-Once-SPA-Platform" target="_blank" rel="noopener">Build-Once-SPA-Platform (MIT) ↗</a> · <a href="https://github.com/openwebclient/openclient-security-plane" target="_blank" rel="noopener">Zero-Trust AWS CDK IAM Stack ↗</a></span>
         </div>
       </section>
     </main>
