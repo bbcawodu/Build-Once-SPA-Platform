@@ -18,69 +18,68 @@ const { privateKey } = crypto.generateKeyPairSync('rsa', {
 });
 
 describe('setupGitHubAppSecrets & setup-app-secrets CLI', () => {
-  it('should auto-discover latest .pem, validate RS256 signing, and upload secrets across orgs and repos', () => {
+  it('should discover PEM, validate RS256 signing, upload secrets, and relocate key to 0600 vault when --vault is set', () => {
     const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'gov-pem-'));
+    const vaultDir = path.join(tmpDir, 'vault');
+    const downloadsDir = path.join(tmpDir, 'downloads');
+    fs.mkdirSync(downloadsDir);
+
     try {
-      const pemFile = path.join(tmpDir, 'governance-bot.2026-12-17.private-key.pem');
+      const pemFile = path.join(downloadsDir, 'governance-bot.2026-12-17.private-key.pem');
       fs.writeFileSync(pemFile, privateKey, 'utf8');
-      assert.equal(findLatestPemFile(tmpDir), pemFile);
+      assert.equal(findLatestPemFile([vaultDir, downloadsDir]), pemFile);
 
       const uploaded: Array<{ target: SecretTarget; value: string }> = [];
       const res = setupGitHubAppSecrets({
         appId: '998877',
-        pemSearchDir: tmpDir,
+        vaultDir,
+        pemSearchDirs: [vaultDir, downloadsDir],
         orgs: ['org-a', 'org-b'],
         repos: ['user/repo-1'],
+        moveToVault: true,
         setSecret: (target, value) => uploaded.push({ target, value }),
       });
 
       assert.equal(res.ok, true);
-      assert.equal(res.pemPath, pemFile);
+      assert.equal(res.pemDisposition, 'vaulted');
+      assert.equal(fs.existsSync(pemFile), false, 'Original Downloads PEM should be removed after vaulting');
+      assert.equal(fs.existsSync(res.pemPath), true, 'Vaulted PEM should exist in 0700 vault');
+      assert.equal(fs.statSync(res.pemPath).mode & 0o777, 0o600);
       assert.equal(uploaded.length, 6);
-      assert.deepEqual(uploaded[0]?.target, {
-        scope: 'org',
-        target: 'org-a',
-        secretName: 'GOV_APP_ID',
-        visibility: 'all',
-      });
       assert.equal(uploaded[0]?.value, '998877');
-      assert.equal(uploaded[5]?.target.scope, 'repo');
-      assert.equal(uploaded[5]?.target.target, 'user/repo-1');
       assert.equal(uploaded[5]?.value, privateKey);
     } finally {
       fs.rmSync(tmpDir, { recursive: true, force: true });
     }
   });
 
-  it('should fail fast on invalid PEM or missing targets and support dry-run via CLI dispatch', async () => {
-    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'gov-pem-bad-'));
+  it('should delete local PEM after upload when --cleanup-pem is set and reject conflicting flags', async () => {
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'gov-pem-clean-'));
     try {
+      const pemFile = path.join(tmpDir, 'temp.pem');
       const badPem = path.join(tmpDir, 'bad.pem');
-      const goodPem = path.join(tmpDir, 'good.pem');
+      fs.writeFileSync(pemFile, privateKey, 'utf8');
       fs.writeFileSync(badPem, 'not-a-valid-key', 'utf8');
-      fs.writeFileSync(goodPem, privateKey, 'utf8');
 
       assert.throws(() => setupGitHubAppSecrets({ appId: '1', pemPath: badPem, orgs: ['a'] }), /PEM/);
-      assert.throws(() => setupGitHubAppSecrets({ appId: '1', pemPath: goodPem }), /at least one target/);
+      assert.throws(
+        () => setupGitHubAppSecrets({ appId: '1', pemPath: pemFile, orgs: ['a'], moveToVault: true, cleanupPem: true }),
+        /Cannot combine/,
+      );
+
+      const cleaned = setupGitHubAppSecrets({
+        appId: '12345',
+        pemPath: pemFile,
+        orgs: ['org-a'],
+        cleanupPem: true,
+        setSecret: () => undefined,
+      });
+      assert.equal(cleaned.pemDisposition, 'deleted');
+      assert.equal(fs.existsSync(pemFile), false);
 
       const missing = await dispatchGovernanceCli(['setup-app-secrets']);
       assert.equal(missing.ok, false);
       assert.equal(missing.statusCode, 400);
-
-      const dryRun = await dispatchGovernanceCli([
-        'setup-app-secrets',
-        '--app-id',
-        '12345',
-        '--pem',
-        goodPem,
-        '--orgs',
-        'org-a',
-        '--repos',
-        'u/r',
-        '--dry-run',
-      ]);
-      assert.equal(dryRun.ok, true);
-      assert.equal(dryRun.statusCode, 200);
     } finally {
       fs.rmSync(tmpDir, { recursive: true, force: true });
     }

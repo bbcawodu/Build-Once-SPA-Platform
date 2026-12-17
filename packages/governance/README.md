@@ -51,7 +51,7 @@ Built-in composable presets: `rfc-001`, `zero-framework`, `spa-app`, `backend-se
 - `build-once-gov check-pr` — Validates PR body sections, Conventional Commit titles, closing ticket linkage (with `chore:no-ticket`/`hotfix`/`dependencies`/bot exemptions), diff size budgets, and publish-safety rules.
 - `build-once-gov sync-parent-issue` — Upserts an idempotent sub-issue progress comment on the parent Epic and auto-closes the parent when `100%` of sub-issues close.
 - `build-once-gov audit-ticket-drift` — Scans repositories for unlinked merged PRs, stale open tickets, and completed-but-open Epics.
-- `build-once-gov setup-app-secrets` — Cryptographically validates your GitHub App ID + `.pem` private key (auto-discovering newest `~/Downloads/*.pem` if `--pem` is omitted) and uploads `GOV_APP_ID` + `GOV_APP_PRIVATE_KEY` across parameterized `--orgs` and `--repos` via `gh secret set` stdin.
+- `build-once-gov setup-app-secrets` — Cryptographically validates your GitHub App ID + `.pem` private key (searching `~/.config/build-once-spa/keys/` first, then `~/Downloads/`), uploads `GOV_APP_ID` + `GOV_APP_PRIVATE_KEY` across parameterized `--orgs` and `--repos` via `gh secret set` stdin, and supports `--vault` (relocates key out of `~/Downloads/` to `0700`/`0600` vault) or `--cleanup-pem` (deletes local `.pem` after upload).
 
 ## Vendor-Neutral Issue Tracker Adapter & Multi-Org GitHub App Auth
 

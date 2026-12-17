@@ -1,6 +1,7 @@
 export {
   defaultGhSecretSetter,
   findLatestPemFile,
+  getDefaultKeyVaultDir,
   setupGitHubAppSecrets,
 } from './appSecretsSetup.ts';
 export type {

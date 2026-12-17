@@ -19,12 +19,15 @@ export type GitHubSecretSetter = (target: SecretTarget, value: string) => void;
 export interface SetupGitHubAppSecretsOptions {
   readonly appId: string;
   readonly pemPath?: string;
-  readonly pemSearchDir?: string;
+  readonly vaultDir?: string;
+  readonly pemSearchDirs?: readonly string[];
   readonly orgs?: readonly string[];
   readonly repos?: readonly string[];
   readonly visibility?: 'all' | 'private' | 'selected';
   readonly appIdSecretName?: string;
   readonly privateKeySecretName?: string;
+  readonly moveToVault?: boolean;
+  readonly cleanupPem?: boolean;
   readonly dryRun?: boolean;
   readonly setSecret?: GitHubSecretSetter;
 }
@@ -35,23 +38,35 @@ export interface SetupGitHubAppSecretsResult {
   readonly dryRun: boolean;
   readonly appId: string;
   readonly pemPath: string;
+  readonly pemDisposition: 'kept' | 'vaulted' | 'deleted';
   readonly targets: readonly SecretTarget[];
 }
 
-/** Finds the newest `.pem` file in a directory (defaulting to `~/Downloads`). */
-export function findLatestPemFile(searchDir = path.join(os.homedir(), 'Downloads')): string | null {
-  if (!fs.existsSync(searchDir)) return null;
+/** Default owner-only (`0700`) directory for local GitHub App PEM keys outside `~/Downloads`. */
+export function getDefaultKeyVaultDir(homeDir = os.homedir()): string {
+  return path.join(homeDir, '.config', 'build-once-spa', 'keys');
+}
 
-  const candidates = fs
-    .readdirSync(searchDir)
-    .filter((name) => name.toLowerCase().endsWith('.pem'))
-    .map((name) => {
-      const fullPath = path.join(searchDir, name);
-      return { fullPath, mtimeMs: fs.statSync(fullPath).mtimeMs };
-    })
-    .sort((a, b) => b.mtimeMs - a.mtimeMs);
+/** Finds the newest `.pem` file across ordered directories (vault first, then `~/Downloads`). */
+export function findLatestPemFile(
+  searchDirs: readonly string[] = [getDefaultKeyVaultDir(), path.join(os.homedir(), 'Downloads')],
+): string | null {
+  for (const dir of searchDirs) {
+    if (!fs.existsSync(dir)) continue;
 
-  return candidates[0]?.fullPath ?? null;
+    const candidates = fs
+      .readdirSync(dir)
+      .filter((name) => name.toLowerCase().endsWith('.pem'))
+      .map((name) => {
+        const fullPath = path.join(dir, name);
+        return { fullPath, mtimeMs: fs.statSync(fullPath).mtimeMs };
+      })
+      .sort((a, b) => b.mtimeMs - a.mtimeMs);
+
+    if (candidates[0]) return candidates[0].fullPath;
+  }
+
+  return null;
 }
 
 /** Default `gh secret set` writer passing secret bytes via stdin (never CLI argv). */
@@ -67,15 +82,34 @@ export function defaultGhSecretSetter(target: SecretTarget, value: string): void
   }
 }
 
+function relocateKeyToVault(sourcePemPath: string, vaultDir: string, pemContent: string): string {
+  fs.mkdirSync(vaultDir, { recursive: true, mode: 0o700 });
+  fs.chmodSync(vaultDir, 0o700);
+  const destPath = path.join(vaultDir, path.basename(sourcePemPath));
+  if (path.resolve(destPath) === path.resolve(sourcePemPath)) {
+    fs.chmodSync(destPath, 0o600);
+    return destPath;
+  }
+
+  fs.writeFileSync(destPath, pemContent, { encoding: 'utf8', mode: 0o600 });
+  fs.chmodSync(destPath, 0o600);
+  fs.unlinkSync(sourcePemPath);
+
+  return destPath;
+}
+
 /**
- * Cryptographically validates a GitHub App ID + PEM private key and uploads both
- * secrets across the requested GitHub organizations and repositories.
+ * Cryptographically validates a GitHub App ID + PEM private key, uploads both secrets
+ * across the requested GitHub orgs/repos, and optionally moves the key to a `0600` vault or deletes it.
  */
 export function setupGitHubAppSecrets(
   options: SetupGitHubAppSecretsOptions,
 ): SetupGitHubAppSecretsResult {
   const appId = options.appId.trim();
   if (!appId) throw new Error('GitHub App ID (--app-id) is required.');
+  if (options.moveToVault && options.cleanupPem) {
+    throw new Error('Cannot combine --vault and --cleanup-pem; choose either vaulting or deletion.');
+  }
 
   const orgs = (options.orgs ?? []).map((s) => s.trim()).filter(Boolean);
   const repos = (options.repos ?? []).map((s) => s.trim()).filter(Boolean);
@@ -83,11 +117,13 @@ export function setupGitHubAppSecrets(
     throw new Error('Provide at least one target via --orgs <org,...> or --repos <owner/repo,...>.');
   }
 
+  const vaultDir = options.vaultDir ?? getDefaultKeyVaultDir();
+  const searchDirs = options.pemSearchDirs ?? [vaultDir, path.join(os.homedir(), 'Downloads')];
   const resolvedPemPath = options.pemPath?.trim()
     ? path.resolve(options.pemPath.trim())
-    : findLatestPemFile(options.pemSearchDir);
+    : findLatestPemFile(searchDirs);
   if (!resolvedPemPath || !fs.existsSync(resolvedPemPath)) {
-    throw new Error('No .pem private key file found. Pass --pem <path-to-key.pem>.');
+    throw new Error(`No .pem private key found in ${searchDirs.join(' or ')}. Pass --pem <path>.`);
   }
 
   const pemContent = fs.readFileSync(resolvedPemPath, 'utf8');
@@ -109,12 +145,23 @@ export function setupGitHubAppSecrets(
   }
 
   const dryRun = Boolean(options.dryRun);
+  let finalPemPath = resolvedPemPath;
+  let pemDisposition: 'kept' | 'vaulted' | 'deleted' = 'kept';
+
   if (!dryRun) {
     const setter = options.setSecret ?? defaultGhSecretSetter;
     for (const item of targets) {
       setter(item, item.secretName === appIdSecret ? appId : pemContent);
     }
+
+    if (options.moveToVault) {
+      finalPemPath = relocateKeyToVault(resolvedPemPath, vaultDir, pemContent);
+      pemDisposition = 'vaulted';
+    } else if (options.cleanupPem) {
+      fs.unlinkSync(resolvedPemPath);
+      pemDisposition = 'deleted';
+    }
   }
 
-  return { ok: true, dryRun, appId, pemPath: resolvedPemPath, targets };
+  return { ok: true, dryRun, appId, pemPath: finalPemPath, pemDisposition, targets };
 }

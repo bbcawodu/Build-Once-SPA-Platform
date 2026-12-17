@@ -26,17 +26,20 @@ export async function handleSetupAppSecrets(
     const result = event.services.setupGitHubAppSecrets({
       appId,
       pemPath: getOptionalFlag(event.flags, 'pem'),
+      vaultDir: getOptionalFlag(event.flags, 'vault-dir'),
       orgs,
       repos,
       visibility: rawVis,
       appIdSecretName: getOptionalFlag(event.flags, 'app-id-secret'),
       privateKeySecretName: getOptionalFlag(event.flags, 'key-secret'),
+      moveToVault: Boolean(event.flags['vault']),
+      cleanupPem: Boolean(event.flags['cleanup-pem']),
       dryRun: Boolean(event.flags['dry-run']),
     });
 
     const summary = result.dryRun
       ? `Validated PEM and planned ${result.targets.length} secret upload(s) (dry-run).`
-      : `Uploaded ${result.targets.length} GitHub App secret(s) using ${result.pemPath}.`;
+      : `Uploaded ${result.targets.length} GitHub App secret(s) (PEM ${result.pemDisposition}: ${result.pemPath}).`;
     return createGovSuccess(summary, result);
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
