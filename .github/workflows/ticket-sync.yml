@@ -26,13 +26,15 @@ jobs:
       - run: npm run build:packages
       - name: Sync parent Epic progress
         env:
+          GOV_APP_ID: ${{ secrets.GOV_APP_ID }}
+          GOV_APP_PRIVATE_KEY: ${{ secrets.GOV_APP_PRIVATE_KEY }}
           SYNC_TOKEN: ${{ secrets.SYNC_TOKEN || github.token }}
         run: |
           if ! node packages/governance/bin/cli.mjs sync-parent-issue \
             --repo "${{ github.repository }}" \
             --issue "${{ github.event.issue.number }}"; then
-            if [ -z "${{ secrets.SYNC_TOKEN }}" ]; then
-              echo "::notice::Cross-repo parent rollup requires a scoped SYNC_TOKEN org/repo secret (default GITHUB_TOKEN is scoped to ${{ github.repository }})."
+            if [ -z "${{ secrets.SYNC_TOKEN }}" ] && [ -z "${{ secrets.GOV_APP_PRIVATE_KEY }}" ]; then
+              echo "::notice::Cross-repo parent rollup requires GOV_APP_ID/GOV_APP_PRIVATE_KEY (or SYNC_TOKEN); default GITHUB_TOKEN is scoped to ${{ github.repository }}."
               exit 0
             fi
             exit 1
@@ -51,6 +53,8 @@ jobs:
       - run: npm run build:packages
       - name: Audit ticket synchronization drift across active repositories
         env:
+          GOV_APP_ID: ${{ secrets.GOV_APP_ID }}
+          GOV_APP_PRIVATE_KEY: ${{ secrets.GOV_APP_PRIVATE_KEY }}
           SYNC_TOKEN: ${{ secrets.SYNC_TOKEN || github.token }}
         run: |
           node packages/governance/bin/cli.mjs audit-ticket-drift \

@@ -30,10 +30,16 @@ on:
       gov-cli:
         description: Command prefix invoking @build-once-spa/governance CLI
         type: string
-        default: npx --yes @build-once-spa/governance@0.1.0
+        default: npx --yes @build-once-spa/governance@0.1.1
     secrets:
+      GOV_APP_ID:
+        description: Optional GitHub App ID or Client ID for dynamic per-owner 1-hour tokens
+        required: false
+      GOV_APP_PRIVATE_KEY:
+        description: Optional GitHub App PEM private key paired with GOV_APP_ID
+        required: false
       SYNC_TOKEN:
-        description: Optional scoped GitHub App token or PAT for cross-repo parent Epic updates
+        description: Optional fallback PAT for cross-repo parent Epic updates
         required: false
 
 permissions:
@@ -53,6 +59,8 @@ jobs:
         if: inputs.mode == 'parent-rollup'
         working-directory: ${{ runner.temp }}
         env:
+          GOV_APP_ID: ${{ secrets.GOV_APP_ID }}
+          GOV_APP_PRIVATE_KEY: ${{ secrets.GOV_APP_PRIVATE_KEY }}
           SYNC_TOKEN: ${{ secrets.SYNC_TOKEN || github.token }}
         run: |
           TARGET_REPO="${{ inputs.repo || github.repository }}"
@@ -60,8 +68,8 @@ jobs:
           DRY_FLAG=""
           if [ "${{ inputs.dry-run }}" = "true" ]; then DRY_FLAG="--dry-run"; fi
           if ! ${{ inputs.gov-cli }} sync-parent-issue --repo "$TARGET_REPO" --issue "$ISSUE_NUM" $DRY_FLAG; then
-            if [ -z "${{ secrets.SYNC_TOKEN }}" ]; then
-              echo "::notice::Cross-repo parent rollup requires a scoped SYNC_TOKEN secret (default GITHUB_TOKEN is scoped to $TARGET_REPO)."
+            if [ -z "${{ secrets.SYNC_TOKEN }}" ] && [ -z "${{ secrets.GOV_APP_PRIVATE_KEY }}" ]; then
+              echo "::notice::Cross-repo parent rollup requires GOV_APP_ID/GOV_APP_PRIVATE_KEY (or SYNC_TOKEN); default GITHUB_TOKEN is scoped to $TARGET_REPO."
               exit 0
             fi
             exit 1
@@ -70,6 +78,8 @@ jobs:
         if: inputs.mode == 'drift-audit'
         working-directory: ${{ runner.temp }}
         env:
+          GOV_APP_ID: ${{ secrets.GOV_APP_ID }}
+          GOV_APP_PRIVATE_KEY: ${{ secrets.GOV_APP_PRIVATE_KEY }}
           SYNC_TOKEN: ${{ secrets.SYNC_TOKEN || github.token }}
         run: |
           TARGET_REPOS="${{ inputs.repos || github.repository }}"

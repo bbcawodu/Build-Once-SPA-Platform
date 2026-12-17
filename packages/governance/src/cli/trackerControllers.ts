@@ -3,6 +3,7 @@ import path from 'node:path';
 import type { ResolvedGovernanceConfig } from '../config/types.ts';
 import type { PrGateInput } from '../pr/prGate.ts';
 import { formatDriftAuditMarkdown } from '../tracker/auditTicketDrift.ts';
+import { createGitHubAppTokenProvider } from '../tracker/githubAppAuth.ts';
 import type { IssueTrackerAdapter } from '../tracker/types.ts';
 import { getCsvFlag, getOptionalFlag, getOptionalNumberFlag, parseRepoSlug } from './flagUtils.ts';
 import { createGovFailure, createGovSuccess } from './responses.ts';
@@ -14,14 +15,25 @@ function buildTrackerAdapter(
 ): IssueTrackerAdapter {
   if (event.services.trackerAdapter) return event.services.trackerAdapter;
 
+  const apiBaseUrl = getOptionalFlag(event.flags, 'api-base-url') ?? cfg.apiBaseUrl;
+  const explicitToken = getOptionalFlag(event.flags, 'token');
+  const appId = getOptionalFlag(event.flags, 'app-id') ?? event.services.resolveEnv('GOV_APP_ID');
+  const appPrivateKey = event.services.resolveEnv('GOV_APP_PRIVATE_KEY');
+
+  const getToken =
+    !explicitToken && appId && appPrivateKey
+      ? createGitHubAppTokenProvider({ appId, privateKeyPem: appPrivateKey, apiBaseUrl, timeoutMs: cfg.timeoutMs })
+      : undefined;
+
   const token =
-    getOptionalFlag(event.flags, 'token') ??
+    explicitToken ??
     event.services.resolveEnv('SYNC_TOKEN') ??
     event.services.resolveEnv('GITHUB_TOKEN');
 
   return event.services.createGitHubTrackerAdapter({
     token,
-    apiBaseUrl: getOptionalFlag(event.flags, 'api-base-url') ?? cfg.apiBaseUrl,
+    getToken,
+    apiBaseUrl,
     graphqlUrl: cfg.graphqlUrl,
     timeoutMs: cfg.timeoutMs,
   });
