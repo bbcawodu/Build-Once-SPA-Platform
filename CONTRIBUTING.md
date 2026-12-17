@@ -2,14 +2,14 @@
 
 # Contributing to Build-Once SPA Platform
 
-**End-to-end onboarding for RFC-001 v2.5 development, strict TypeScript workspaces, `npmjs.org` Org publishing, and zero-wildcard AWS CDK deployments.**
+**End-to-end onboarding for RFC-001 v2.6 development, strict TypeScript workspaces, multi-org GitHub App governance, `npmjs.org` Org publishing, and zero-wildcard AWS CDK deployments.**
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
 [![RFC-001 v2.6](https://img.shields.io/badge/Standard-RFC--001%20v2.6-0ea5e9.svg)](https://github.com/bbcawodu/engineering-rfcs)
 [![Pure npmjs.org](https://img.shields.io/badge/Registry-npmjs.org%20Org%20Publish-cb3837.svg)](#4-npm-publishing-onboarding-build-once-spa-on-npmjsorg)
 [![AWS CDK](https://img.shields.io/badge/AWS%20CDK-Zero--Wildcard%20IAM-FF9900.svg)](#5-aws-onboarding--cdk-deployment)
 
-**Jump to:** &nbsp; [**📖 README →**](./README.md) &nbsp;·&nbsp; [**🧭 Codebase Tour →**](./CODEBASE_TOUR.md) &nbsp;·&nbsp; [**🎬 Visual Demo →**](./DEMO.md) &nbsp;·&nbsp; [**📐 Engineering RFCs ↗**](https://github.com/bbcawodu/engineering-rfcs) &nbsp;·&nbsp; [**🔒 Security Policy →**](./SECURITY.md) &nbsp;·&nbsp; [**🤝 Code of Conduct →**](./CODE_OF_CONDUCT.md)
+**Jump to:** &nbsp; [**🧰 Full Stack Onboarding ↗**](https://github.com/bbcawodu/engineering-rfcs/blob/main/docs/TECH_STACK_ONBOARDING.md) &nbsp;·&nbsp; [**📖 README →**](./README.md) &nbsp;·&nbsp; [**🧭 Codebase Tour →**](./CODEBASE_TOUR.md) &nbsp;·&nbsp; [**🎬 Visual Demo →**](./DEMO.md) &nbsp;·&nbsp; [**📐 Engineering RFCs ↗**](https://github.com/bbcawodu/engineering-rfcs) &nbsp;·&nbsp; [**🔒 Security Policy →**](./SECURITY.md) &nbsp;·&nbsp; [**🤝 Code of Conduct →**](./CODE_OF_CONDUCT.md)
 
 </div>
 
@@ -36,6 +36,8 @@ This repository is **Layer 0** of the multi-organization workspace:
 - Personal RFCs & CS Guides: https://github.com/bbcawodu/engineering-rfcs
 - Platform Org (this repo, `@build-once-spa/*`): https://github.com/build-once-spa/Build-Once-SPA-Platform
 - Client Ecosystem Org (`@openwebclient/*`, Composer, Security Plane): https://github.com/openwebclient
+
+- **Cross-Org Governance Auth (Zero PAT Sprawl):** Cross-repository ticket sync (`@build-once-spa/governance`) uses a single least-privilege GitHub App stored in Organization Actions Secrets (`GOV_APP_ID` + `GOV_APP_PRIVATE_KEY`) minting 1-hour RS256 per-owner tokens—see the canonical [**Full Tech Stack Onboarding Guide ↗**](https://github.com/bbcawodu/engineering-rfcs/blob/main/docs/TECH_STACK_ONBOARDING.md) for the complete Layers 0–5 setup across all repositories.
 
 Always land and publish Layer 0 (`@build-once-spa/*`) changes **before** updating downstream Layer 1 (`openwebclient/openwebclient`) or Layer 2 (`best-media-software-system-ever`, `openclient-security-plane`) repositories.
 
@@ -67,7 +69,7 @@ npm run quality:check
 
 ---
 
-## 3. Coding & Architecture Standards (`RFC-001 v2.5`)
+## 3. Coding & Architecture Standards (`RFC-001 v2.6`)
 
 - **Strict TypeScript (`0 any`):** Never use `: any`, `as any`, `@ts-ignore`, `@ts-expect-error`, or `@ts-nocheck`.
 - **Modularity & Filesystem-to-Package Bijection:** Keep every publishable `@build-once-spa/*` package directly under `packages/<pkg>/`, keep non-test source files `<= 150 LOC` soft target (`<= 250 LOC` hard ceiling), export at most one class per file, and include a barrel `index.ts` in every source subdirectory.
@@ -80,7 +82,7 @@ npm run quality:check
 
 ## 4. npm Publishing Onboarding (`@build-once-spa/*` on `npmjs.org`)
 
-All 7 `@build-once-spa/*` packages publish directly to public `npmjs.org` via `.github/workflows/publish-packages.yml` on every push to `main` (skipping versions that are already live).
+All 8 `@build-once-spa/*` packages publish directly to public `npmjs.org` via `.github/workflows/publish-packages.yml` on every push to `main` (skipping versions that are already live).
 
 ### A. One-Time Org Maintainer Setup
 
