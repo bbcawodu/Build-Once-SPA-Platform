@@ -83,6 +83,7 @@ export function buildOnceSpaVitePlugin(
 
   return {
     name: 'build-once-spa-runtime-base-path',
+    enforce: 'post',
     config() {
       return {
         base: './',
