@@ -188,6 +188,15 @@ export const MISSION_CONSOLE_STYLES = `
   .cold-start-strip { background: #0d1d31; border: 1px solid rgba(56, 217, 245, 0.42); border-inline-start: 4px solid #38d9f5; border-radius: 12px; padding: 0.85rem 1rem; display: grid; gap: 0.6rem; font-size: 0.82rem; }
   .cold-steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 0.55rem; }
   .cold-step { background: rgba(5, 11, 20, 0.68); border: 1px solid rgba(148, 184, 218, 0.2); border-radius: 8px; padding: 0.55rem 0.7rem; color: #c8def2; }
+  abbr[title] { text-decoration: underline dotted #38d9f5; text-underline-offset: 3px; cursor: help; }
+  .glossary-panel { background: #0a1524; border: 1px solid rgba(148, 184, 218, 0.28); border-radius: 12px; padding: 0.72rem 0.95rem; font-size: 0.82rem; }
+  .glossary-summary { list-style: none; cursor: pointer; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem; color: #dbeafe; }
+  .glossary-summary::-webkit-details-marker { display: none; }
+  .glossary-grid { margin-top: 0.75rem; display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 0.55rem; }
+  .glossary-card { background: #060d17; border: 1px solid rgba(148, 184, 218, 0.18); border-radius: 9px; padding: 0.6rem 0.75rem; display: grid; gap: 0.22rem; }
+  .glossary-term { color: #38d9f5; font-size: 0.81rem; }
+  .glossary-formal { color: #e2e8f0; font-weight: 600; }
+  .glossary-plain { color: #9db8d4; font-size: 0.78rem; line-height: 1.45; }
   a { color: #38d9f5; }
   @media (max-width: 860px) { .fmv-grid, .cost-row, .diff-grid { grid-template-columns: 1fr; } }
 `;
