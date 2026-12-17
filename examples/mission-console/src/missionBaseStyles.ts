@@ -1,6 +1,7 @@
 /** Shared obsidian layout, topbar, hero, panel, button, and diff-card CSS for Defense FMV Console. */
 export const MISSION_BASE_STYLES = `
   :root {
+    color-scheme: dark;
     --bg: #090a0f;
     --surface: #11131a;
     --surface-inset: #0c0e14;
