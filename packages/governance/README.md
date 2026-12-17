@@ -2,12 +2,12 @@
 
 # `@build-once-spa/governance`
 
-**CI-agnostic engineering governance CLI & programmatic API: parameterized `.ts`/`.json`/`package.json` config, composable presets, RFC-001 AST linting, coverage floors, executable RFC scoring, PR/publish-safety gates, and vendor-neutral issue-tracker sync.**
+**CI-agnostic engineering governance CLI & programmatic API: parameterized `.ts`/`.mjs`/`.json`/`package.json` config, composable presets, RFC-001/004 AST linting, coverage floors, executable RFC scoring, PR/publish-safety gates, and vendor-neutral issue-tracker sync.**
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](../../LICENSE)
 [![Node >= 22.18](https://img.shields.io/badge/Node-%3E%3D22.18-brightgreen.svg)](../../.nvmrc)
 
-**Jump to:** [**Quickstart →**](#quickstart) · [**Config & Presets →**](#config--presets) · [**Commands →**](#commands) · [**Tracker Adapter →**](#vendor-neutral-issue-tracker-adapter)
+**Jump to:** [**Quickstart →**](#quickstart) · [**Config Discovery & Precedence →**](#configuration-discovery--precedence) · [**Full Schema Reference →**](#governanceconfig-data-contract) · [**Presets Matrix →**](#built-in-preset-expansions) · [**CLI Reference →**](#cli-commands-flags--env-vars) · [**Adapter Contract →**](#issuetrackeradapter-contract)
 
 </div>
 
@@ -17,7 +17,9 @@
 
 Copying 200+ lines of GitHub Actions YAML, inline `node -e` PR checks, and hardcoded repo-specific lint allowlists across every repository creates silent policy drift (`20/21` PRs merging without auto-linked tickets) and high cross-repo maintenance overhead (`~180 eng-hrs/yr` at 30-repo scale).
 
-`@build-once-spa/governance` extracts every CI-agnostic governance invariant into a single strict-TypeScript package with zero SPA/browser/AWS dependencies, usable equally by SPAs, backend services, shared libraries, and RFC repos.
+`@build-once-spa/governance` extracts every CI-agnostic governance invariant into a single strict-TypeScript package with zero SPA, browser, or AWS dependencies—usable equally by SPAs, backend services, shared libraries, and RFC repositories.
+
+---
 
 ## Quickstart
 
@@ -26,9 +28,7 @@ npm install -D @build-once-spa/governance
 npx build-once-gov --help
 ```
 
-## Config & Presets
-
-Create `build-once-spa.config.ts` at your repository root (or `.mjs`, `.json`, or `"buildOnceSpa"` inside `package.json`). Resolution precedence: **CLI flags → Env vars → `build-once-spa.config.ts` → `.json` → `package.json#buildOnceSpa` → Defaults**.
+Create `build-once-spa.config.ts` at your repository root (or `.mjs`, `.json`, or `"buildOnceSpa"` inside `package.json`):
 
 ```ts
 import { defineGovernanceConfig } from '@build-once-spa/governance';
@@ -40,31 +40,184 @@ export default defineGovernanceConfig({
 });
 ```
 
-Built-in composable presets: `rfc-001`, `zero-framework`, `spa-app`, `backend-service`, `docs-only`.
+---
 
-## Commands
+## Configuration Discovery & Precedence
 
-- `build-once-gov lint` — Parameterized zero-escape-hatch RFC-001 AST & §7.5 readability linter.
-- `build-once-gov coverage-gate` — Node native test coverage floor enforcement (`80/75/80` defaults).
-- `build-once-gov rfc-score` — Executable RFC manifest compliance scorer with Markdown & SARIF output.
-- `build-once-gov check-quality` — Verifies repository PR template sections.
-- `build-once-gov check-pr` — Validates PR body sections, Conventional Commit titles, closing ticket linkage (with `chore:no-ticket`/`hotfix`/`dependencies`/bot exemptions), diff size budgets, and publish-safety rules.
-- `build-once-gov sync-parent-issue` — Upserts an idempotent sub-issue progress comment on the parent Epic and auto-closes the parent when `100%` of sub-issues close.
-- `build-once-gov audit-ticket-drift` — Scans repositories for unlinked merged PRs, stale open tickets, and completed-but-open Epics.
-- `build-once-gov setup-app-secrets` — Cryptographically validates your GitHub App ID + `.pem` private key (searching `~/.config/build-once-spa/keys/` first, then `~/Downloads/`), uploads `GOV_APP_ID` + `GOV_APP_PRIVATE_KEY` across parameterized `--orgs` and `--repos` via `gh secret set` stdin, and supports `--vault` (relocates key out of `~/Downloads/` to `0700`/`0600` vault) or `--cleanup-pem` (deletes local `.pem` after upload).
+`loadGovernanceConfig(rootDir, explicitPath?)` loads configuration deterministically. Higher layers override lower layers:
 
-## Vendor-Neutral Issue Tracker Adapter & Multi-Org GitHub App Auth
+1. **CLI flags** (e.g., `--min-lines 90`, `--ref v2.8`, `--no-ticket-required`)
+2. **Environment variables** (`GOV_APP_ID`, `GOV_APP_PRIVATE_KEY`, `SYNC_TOKEN`, `GITHUB_TOKEN`, `PR_TITLE`, `PR_BODY`, `PR_AUTHOR`, `PR_HEAD_BRANCH`)
+3. **Explicit `--config <path>`** (if passed on the CLI)
+4. **Auto-discovered root config file** (first match wins):
+   1. `build-once-spa.config.ts` *(default-export object or sync/async factory function)*
+   2. `build-once-spa.config.mjs` *(default-export object or sync/async factory function)*
+   3. `build-once-spa.config.json`
+   4. `package.json` under `"buildOnceSpa": { ... }`
+5. **`presets: [...]`** applied left-to-right on top of `extends`
+6. **`extends: "<relative-or-package-path>"`** resolved recursively (circular `extends` throws an error)
+7. **Built-in `DEFAULT_GOVERNANCE_CONFIG`**
 
-`sync-parent-issue`, `audit-ticket-drift`, and remote `check-pr` operate strictly against the `IssueTrackerAdapter` contract. `createGitHubTrackerAdapter` ships out of the box (supporting both `github.com` and GitHub Enterprise Server via `apiBaseUrl`), while Jira, Linear, or GitLab adapters plug into the same engines with zero changes to governance logic.
+> [!NOTE]
+> **Array Merge Semantics:** In the schema tables below, **Union (dedupe)** means your array values are appended to the base/preset array and deduplicated; **Replace** means your array replaces the base/preset array completely.
 
-For multi-org cross-repo Epic rollups and drift audits without `O(N)` personal PAT rotation toil:
-- Register **one** GitHub App with least-privilege permissions (`Issues: Read and write`, `Pull requests: Read-only`, zero code-write access) and install it across all target user/org accounts.
-- Store `GOV_APP_ID` and `GOV_APP_PRIVATE_KEY` **once per GitHub Organization** (Organization Actions Secrets inherited by all repos).
-- `@build-once-spa/governance` signs an RS256 App JWT via Node's built-in `node:crypto` (zero external deps) and dynamically mints + caches a 1-hour installation token per target repository owner (`GET /repos/{owner}/{repo}/installation` → `POST /app/installations/{id}/access_tokens`). Falls back to `SYNC_TOKEN` / `GITHUB_TOKEN` when App credentials are omitted.
+---
+
+## `GovernanceConfig` Data Contract
+
+All TypeScript interfaces are exported directly from `@build-once-spa/governance` (`src/config/types.ts`).
+
+### Top-Level Fields (`GovernanceConfig`)
+
+| Field | Type | Default | Merge | Description |
+| :--- | :--- | :--- | :--- | :--- |
+| `extends` | `string` | `undefined` | Recursive | Relative path (e.g. `./base.config.ts`) or module specifier for a parent config. Throws on cycles. |
+| `presets` | `readonly GovernancePresetName[]` | `['rfc-001']` | Union (dedupe) | Ordered preset IDs: `'rfc-001' \| 'zero-framework' \| 'spa-app' \| 'backend-service' \| 'docs-only'`. |
+| `lint` | `LintConfig` | `DEFAULT_LINT_CONFIG` | Deep merge | RFC-001/004 AST linter, boundary folders, forbidden imports, and §7.5 readability rules. |
+| `coverage` | `CoverageConfig` | `80 / 75 / 80` | Deep merge | Native Node test-runner coverage floors and test/file globs. |
+| `rfcScore` | `RfcScoreConfig` | `bbcawodu/engineering-rfcs@v2.7` | Deep merge | Executable RFC manifest coordinates, thresholds, and optional non-blocking AI advisory. |
+| `prPolicy` | `PrPolicyConfig` | `DEFAULT_PR_POLICY` | Deep merge | PR template, body sections, Conventional Commit titles, diff budgets, publish safety, and ticket linkage. |
+| `ticketSync` | `TicketSyncConfig` | `DEFAULT_TICKET_SYNC_POLICY` | Deep merge | Issue tracker API coordinates, parent Epic rollup, Projects v2 sync, and weekly drift audit. |
+
+### `lint` (`LintConfig`)
+
+| Field | Type | Default | Merge | Description |
+| :--- | :--- | :--- | :--- | :--- |
+| `lint.skipDirs` | `readonly string[]` | `['node_modules', 'dist', 'dist-lib', 'dist-legacy', 'dist-packages', 'dist-workbench', '.git', 'cdk.out', 'coverage']` | Union (dedupe) | Directory basenames skipped during recursive lint traversal. |
+| `lint.allowedCastFiles` | `readonly string[]` | `[]` | Union (dedupe) | File basenames permitted to contain narrow low-level DOM/adapter casts. |
+| `lint.forbiddenImports` | `readonly string[]` | `[]` | Union (dedupe) | Exact package/module specifiers banned from `import` / `require` statements. |
+| `lint.boundaryDirs.platform` | `readonly string[]` | `['platform']` | Replace | Folder names allowed to read `navigator.userAgent` / OEM vendor globals. |
+| `lint.boundaryDirs.selectors` | `readonly string[]` | `['selectors', 'store']` | Replace | Folder names allowed to read nested `store.getState().*` state directly. |
+| `lint.boundaryDirs.controllers` | `readonly string[]` | `['controllers']` | Replace | Folder names forbidden from reading `process.env.*` directly (use DI config). |
+| `lint.readability.maxBlockStatements` | `number` | `7` | Replace | Maximum consecutive executable statements before requiring a blank-line phase break (RFC-001 §7.5). |
+| `lint.readability.minStatementsForSpanCheck` | `number` | `4` | Replace | Minimum statements in a block before `maxBlockLines` span checking activates. |
+| `lint.readability.maxBlockLines` | `number` | `12` | Replace | Maximum line span for a single unbroken executable block. |
+| `lint.readability.requireExportedJsDoc` | `boolean` | `true` | Replace | Requires intent-level JSDoc on exported `interface`, object `type`, and object-literal `const` declarations. |
+
+### `coverage` (`CoverageConfig`)
+
+| Field | Type | Default | Merge | Description |
+| :--- | :--- | :--- | :--- | :--- |
+| `coverage.minLines` | `number` | `80` | Replace | Minimum required line coverage percentage (`0`–`100`). |
+| `coverage.minBranches` | `number` | `75` | Replace | Minimum required branch coverage percentage (`0`–`100`). |
+| `coverage.minFuncs` | `number` | `80` | Replace | Minimum required function coverage percentage (`0`–`100`). |
+| `coverage.includes` | `readonly string[]` | `[]` | Replace | Glob patterns passed to Node `--test-coverage-include`. |
+| `coverage.excludes` | `readonly string[]` | `['**/__tests__/**']` | Union (dedupe) | Glob patterns passed to Node `--test-coverage-exclude`. |
+| `coverage.tests` | `readonly string[]` | `[]` | Replace | Default test file paths/globs run when `--tests` is omitted on the CLI. |
+
+### `rfcScore` (`RfcScoreConfig`)
+
+| Field | Type | Default | Merge | Description |
+| :--- | :--- | :--- | :--- | :--- |
+| `rfcScore.rfcRepo` | `string` | `'bbcawodu/engineering-rfcs'` | Replace | GitHub `owner/repo` hosting the compiled `rfc-manifest.json`. |
+| `rfcScore.rfcRef` | `string` | `'v2.7'` | Replace | Pinned Git tag or commit SHA (floating branches like `main` are rejected in hard-gate mode unless `--allow-floating-ref` is passed). |
+| `rfcScore.rawBaseUrl` | `string` | `'https://raw.githubusercontent.com'` | Replace | Base URL for raw manifest fetches (override for GitHub Enterprise / internal mirrors). |
+| `rfcScore.manifestPath` | `string` | `'rules/rfc-manifest.json'` | Replace | Path inside `rfcRepo` to the compiled JSON rule manifest. |
+| `rfcScore.baseRef` | `string` | `'origin/main'` | Replace | Git diff base ref used to scope evaluation to changed files (unless `--all` is set). |
+| `rfcScore.failUnder` | `number` | `85` | Replace | Score threshold below which `rfc-score` exits non-zero (`422`). |
+| `rfcScore.warnUnder` | `number` | `95` | Replace | Score threshold below which `rfc-score` reports `WARN` status while still passing `>= failUnder`. |
+| `rfcScore.failOnMust` | `boolean` | `true` | Replace | When `true`, any Tier 1 `MUST` violation fails the gate regardless of total score. |
+| `rfcScore.floatingRefs` | `readonly string[]` | `['main', 'master', 'head', 'develop']` | Replace | Case-insensitive ref names blocked as floating refs under `FM-1`. |
+| `rfcScore.fetchTimeoutMs` | `number` | `5000` | Replace | Remote manifest fetch timeout in milliseconds before falling back to bundled offline manifest (`FM-4`). |
+| `rfcScore.aiEndpoint` | `string` | `'https://models.github.ai/inference/chat/completions'` | Replace | Optional OpenAI-compatible endpoint used only when `--ai-advisory` is passed (strictly non-blocking, `FM-2`). |
+| `rfcScore.aiModel` | `string` | `'openai/gpt-4o-mini'` | Replace | Model identifier sent to `aiEndpoint` during `--ai-advisory` runs. |
+
+### `prPolicy` (`PrPolicyConfig`)
+
+| Field | Type | Default | Merge | Description |
+| :--- | :--- | :--- | :--- | :--- |
+| `prPolicy.templatePaths` | `readonly string[]` | `['.github/PULL_REQUEST_TEMPLATE.md', '.github/pull_request_template.md']` | Replace | Candidate PR template paths verified by `check-quality`. |
+| `prPolicy.requiredTemplateSections` | `readonly string[]` | `['PR Checklist', 'Overview', 'Description', 'Reviewer Roles', 'Testing Instructions', 'Operational Readiness Checklist']` | Replace | Markdown headings required inside the repository PR template. |
+| `prPolicy.requiredPrBodySections` | `readonly string[]` | `['Overview', 'Description', 'Testing Instructions', 'Operational Readiness Checklist']` | Replace | Markdown headings required inside every Pull Request description. |
+| `prPolicy.previewCommentMarker` | `string` | `'<!-- build-once-spa-preview-comment -->'` | Replace | HTML marker for idempotent PR preview comment updates. |
+| `prPolicy.previewRetentionDays` | `number` | `14` | Replace | Default preview lifecycle retention days metadata. |
+| `prPolicy.conventionalTitle` | `boolean \| ConventionalTitleConfig` | `{ enabled: true, types: ['feat','fix','refactor','docs','chore','ci','test','perf','build','revert'], requireScope: false }` | Merge | Pass `false` to disable, or configure `enabled`, allowed `types[]`, and `requireScope`. |
+| `prPolicy.diffSizeBudget.warnLines` | `number` | `600` | Replace | Non-blocking warning threshold for changed lines. |
+| `prPolicy.diffSizeBudget.maxLines` | `number \| undefined` | `undefined` | Replace | Optional hard ceiling for PR diff lines (unset = no hard block). |
+| `prPolicy.diffSizeBudget.excludeGlobs` | `readonly string[]` | `['**/package-lock.json', '**/pnpm-lock.yaml', '**/yarn.lock', '**/__baselines__/**']` | Union (dedupe) | Lockfiles and generated baselines excluded from diff size accounting. |
+| `prPolicy.publishSafety.enabled` | `boolean` | `true` | Replace | Enables pre-publish secret and forbidden-file scanning. |
+| `prPolicy.publishSafety.forbiddenFiles` | `readonly string[]` | `['**/.env', '**/.env.*', '**/.DS_Store', '**/*.pem', '**/*.key']` | Union (dedupe) | File globs rejected if tracked or modified. |
+| `prPolicy.publishSafety.forbiddenContentPatterns` | `readonly string[]` | `['AKIA[0-9A-Z]{16}', '-----BEGIN (?:RSA \|EC \|OPENSSH )?PRIVATE KEY-----']` | Union (dedupe) | Regex strings rejected if matched in scanned content. |
+| `prPolicy.ticketPolicy.required` | `boolean` | `true` | Replace | Requires a closing ticket reference (`Closes #N` / `Closes owner/repo#N`) unless exempt. |
+| `prPolicy.ticketPolicy.closingKeywords` | `readonly string[]` | `['close','closes','closed','fix','fixes','fixed','resolve','resolves','resolved']` | Replace | Case-insensitive keywords recognized as valid closing links (`Refs #N` is intentionally excluded). |
+| `prPolicy.ticketPolicy.exemptLabels` | `readonly string[]` | `['chore:no-ticket', 'hotfix', 'dependencies']` | Union (dedupe) | PR labels that bypass `ticketPolicy.required`. |
+| `prPolicy.ticketPolicy.exemptActors` | `readonly string[]` | `['dependabot[bot]', 'renovate[bot]', 'github-actions[bot]']` | Union (dedupe) | Bot/automation authors exempt from ticket linkage. |
+| `prPolicy.ticketPolicy.exemptBranches` | `readonly string[]` | `['release/*']` | Union (dedupe) | Head branch glob prefixes exempt from ticket linkage. |
+| `prPolicy.ticketPolicy.allowCrossRepo` | `boolean` | `true` | Replace | Permits `Closes owner/other-repo#123` cross-repository ticket references. |
+
+### `ticketSync` (`TicketSyncConfig`)
+
+| Field | Type | Default | Merge | Description |
+| :--- | :--- | :--- | :--- | :--- |
+| `ticketSync.apiBaseUrl` | `string` | `'https://api.github.com'` | Replace | REST API root URL (override for GitHub Enterprise Server). |
+| `ticketSync.graphqlUrl` | `string` | `'https://api.github.com/graphql'` | Replace | GraphQL endpoint used for sub-issue hierarchy and Projects v2 queries. |
+| `ticketSync.timeoutMs` | `number` | `10000` | Replace | Per-request `AbortSignal` HTTP timeout in milliseconds. |
+| `ticketSync.autoCloseParent` | `boolean` | `true` | Replace | Automatically closes a parent Epic when `100%` of its child sub-issues are closed. |
+| `ticketSync.idempotentProgressComment` | `boolean` | `true` | Replace | Updates one marked rollup comment in place instead of spamming duplicate comments. |
+| `ticketSync.progressCommentMarker` | `string` | `'<!-- bos-parent-issue-sync -->'` | Replace | Hidden HTML marker used to locate and update the rollup comment. |
+| `ticketSync.projectBoard` | `ProjectBoardSyncConfig \| undefined` | `undefined` | Shallow merge | Optional GitHub Projects v2 coordinates: `projectId`, `statusFieldId`, `inProgressOptionId`, `inReviewOptionId`, `doneOptionId`. |
+| `ticketSync.driftAudit.lookbackDays` | `number` | `7` | Replace | Rolling window (days) scanned for unlinked merged PRs. |
+| `ticketSync.driftAudit.maxOpenHoursAfterMerge` | `number` | `24` | Replace | Grace window (hours) before an open issue with a merged linked PR flags `OPEN_ISSUE_WITH_MERGED_PR`. |
+| `ticketSync.driftAudit.ignoreRepos` | `readonly string[]` | `[]` | Union (dedupe) | `owner/repo` slugs skipped during org-wide drift audits. |
+| `ticketSync.driftAudit.ignoreLabels` | `readonly string[]` | `['chore:no-ticket', 'hotfix', 'dependencies']` | Union (dedupe) | PR/issue labels excluded from drift anomaly reporting. |
+
+---
+
+## Built-In Preset Expansions
+
+Presets are plain `GovernanceConfig` overlays (`src/config/presets.ts`) merged in declared order before your repo overrides:
+
+| Preset Name | Exact Expanded Settings |
+| :--- | :--- |
+| `'rfc-001'` | `coverage: { minLines: 80, minBranches: 75, minFuncs: 80 }`, `rfcScore: { failUnder: 85, warnUnder: 95, failOnMust: true }` |
+| `'zero-framework'` | `lint: { forbiddenImports: ['react', 'vue', '@angular/core', 'svelte'] }` |
+| `'spa-app'` | `lint: { skipDirs: ['dist', 'dist-lib', 'dist-legacy', 'dist-workbench'] }`, `prPolicy: { diffSizeBudget: { warnLines: 750 } }` |
+| `'backend-service'` | `lint: { boundaryDirs: { controllers: ['controllers', 'handlers'] } }`, `coverage: { minLines: 80, minBranches: 75, minFuncs: 80 }` |
+| `'docs-only'` | `coverage: { minLines: 0, minBranches: 0, minFuncs: 0 }`, `prPolicy: { conventionalTitle: true, ticketPolicy: { required: true }, publishSafety: { enabled: true } }` |
+
+---
+
+## CLI Commands, Flags & Env Vars
+
+Every `build-once-gov <command>` accepts `--root <dir>` (defaults to `process.cwd()`) and `--config <path>` (explicit config file override). All commands return structured JSON (or Markdown when `--format markdown` is specified) and exit with code `0` on `200`, or non-zero on `400` (missing/invalid flag or config error), `404` (unknown command), or `422` (policy/gate violation).
+
+| Command | Flags (`--flag <value>` / boolean) | Defaults & Env Fallbacks |
+| :--- | :--- | :--- |
+| `lint` | `--root`, `--config`, `--no-frameworks` | Merges `config.lint`; `--no-frameworks` adds React/Vue/Angular/Svelte import bans. |
+| `coverage-gate` | `--root`, `--config`, `--tests <csv>` *(required unless set in config)*, `--min-lines <n>`, `--min-branches <n>`, `--min-funcs <n>`, `--include <csv>`, `--exclude <csv>` | Defaults to `config.coverage` (`80`/`75`/`80`). |
+| `rfc-score` | `--root`, `--config`, `--rfc-source <path-or-url>`, `--rfc-repo <owner/repo>`, `--ref <tag-or-sha>`, `--raw-base-url <url>`, `--manifest-path <path>`, `--base <git-ref>`, `--all`, `--fail-under <n>`, `--warn-under <n>`, `--warn-only`, `--allow-floating-ref`, `--strict-remote`, `--ai-advisory`, `--ai-endpoint <url>`, `--ai-model <id>`, `--format <json\|markdown>`, `--markdown-out <file>`, `--sarif-out <file>` | Defaults to `config.rfcScore`. `--format` defaults to `json`. |
+| `check-quality` | `--root`, `--config` | Verifies `prPolicy.templatePaths` contain all `prPolicy.requiredTemplateSections`. |
+| `check-pr` | **Remote mode:** `--repo <owner/repo>`, `--pr <num>`, `--token <tok>`, `--app-id <id>`, `--api-base-url <url>`<br>**Local mode:** `--title <str>`, `--body <str>`, `--body-file <path>`, `--author <user>`, `--head-branch <name>`, `--labels <csv>`<br>**Shared:** `--root`, `--config`, `--no-ticket-required` | Local env fallbacks: `PR_TITLE`, `PR_BODY`, `PR_AUTHOR`, `PR_HEAD_BRANCH`. Auth precedence: `--token` → `GOV_APP_ID` + `GOV_APP_PRIVATE_KEY` → `SYNC_TOKEN` → `GITHUB_TOKEN`. |
+| `sync-parent-issue` | `--repo <owner/repo>` *(required)*, `--issue <num>` *(required)*, `--dry-run`, `--token`, `--app-id`, `--api-base-url`, `--root`, `--config` | Uses same tracker auth precedence as `check-pr`. |
+| `audit-ticket-drift` | `--repos <owner/repo,...>` *(required)*, `--lookback-days <n>`, `--format <json\|markdown>`, `--token`, `--app-id`, `--api-base-url`, `--root`, `--config` | Exits `422` when any `DriftAnomaly` is detected. |
+| `setup-app-secrets` | `--app-id <id>` *(required)*, `--orgs <csv>`, `--repos <csv>`, `--pem <path>`, `--vault-dir <dir>`, `--visibility <all\|private\|selected>`, `--app-id-secret <name>`, `--key-secret <name>`, `--vault`, `--cleanup-pem`, `--dry-run` | Requires at least one `--orgs` or `--repos` target. `--visibility` defaults to `all`. Searches `~/.config/build-once-spa/keys/` before `~/Downloads/`. |
+
+---
+
+## `IssueTrackerAdapter` Contract
+
+`syncParentIssue`, `auditTicketDrift`, and remote `check-pr` depend exclusively on the vendor-neutral `IssueTrackerAdapter` interface (`src/tracker/types.ts`). `createGitHubTrackerAdapter` ships built-in (supporting `github.com`, GitHub Enterprise Server via `apiBaseUrl`, and automatic multi-org RS256 GitHub App token minting via `createGitHubAppTokenProvider`). Implement these 6 methods to plug in Jira, Linear, or GitLab:
+
+```ts
+export interface IssueTrackerAdapter {
+  getPullRequest(ref: IssueRef): Promise<PullRequestRecord>;
+  getIssueHierarchy(ref: IssueRef): Promise<IssueHierarchyRecord>;
+  updateIssueState(ref: IssueRef, state: 'open' | 'closed'): Promise<void>;
+  upsertMarkedComment(ref: IssueRef, marker: string, body: string): Promise<void>;
+  listRecentMergedPrs(owner: string, repo: string, sinceIso: string): Promise<readonly PullRequestRecord[]>;
+  listOpenIssues(owner: string, repo: string): Promise<readonly OpenIssueRecord[]>;
+}
+```
+
+### Multi-Org GitHub App Auth Flow
+1. Register **one** GitHub App with `Issues: Read and write` + `Pull requests: Read-only` (zero code-write access) and install it across all target user/org accounts.
+2. Store `GOV_APP_ID` and `GOV_APP_PRIVATE_KEY` once per Organization in GitHub Organization Actions Secrets (via `npx build-once-gov setup-app-secrets --app-id <id> --orgs ... --vault`).
+3. At runtime, `createGitHubAppTokenProvider` signs an RS256 App JWT with Node's native `node:crypto` and caches a 1-hour installation token per target repository owner (`GET /repos/{owner}/{repo}/installation` → `POST /app/installations/{id}/access_tokens`). Falls back to `SYNC_TOKEN` or `GITHUB_TOKEN` when App credentials are omitted.
 
 ---
 
 ## Where to Go Next
 
 - [← Platform Monorepo Hub](../../README.md)
-- [`@build-once-spa/deploy-cli`](../deploy-cli/package.json) — Deployment, static stamping, and headless browser smoke verification
+- [`@build-once-spa/deploy-cli`](../deploy-cli/README.md) — Immutable `version.json` stamping, static host adapters, and live Chromium smoke verification
+- [`bbcawodu/engineering-rfcs`](https://github.com/bbcawodu/engineering-rfcs) — Executable RFC-001 through RFC-004 specifications and compiled JSON rule manifest
