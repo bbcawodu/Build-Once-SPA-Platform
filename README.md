@@ -90,6 +90,19 @@ Every package in this monorepo exists to eliminate a concrete, expensive operati
   - Topologically sorts workspaces (with cycle detection), validates built `dist/` outputs, skips already-published versions idempotently, emits secret-free `${ENV_VAR}` `.npmrc` configs, and pairs optionally with least-privilege AWS CodeArtifact IaC (`CodeArtifactRegistryConstruct`).
 - **Drop-In Package:** [`@build-once-spa/npm-publisher`](./packages/npm-publisher/README.md).
 
+### Problem 6 — Coordinated Multi-Agent AI Engineering Drift, Stub Leakage & Merge Collisions
+> [!NOTE]
+> **Scope Boundary (No Hype):** `Build-Once-SPA-Platform` is **not** an LLM runtime or prompt framework (it does not replace LangGraph, CrewAI, or model tool loops). Instead, it provides the **deterministic verification harness, isolation boundaries, and cross-repo governance layer** required to run parallel coding agents (Claude Code, Codex, Gemini/Antigravity, Cursor) safely across production repositories.
+
+- **Real-World Case:**
+  - *Parallel Agent Chaos:* Teams fanning out 3–10 concurrent coding agents across a multi-repo stack quickly hit four deterministic bottlenecks: (1) agents ship `TODO: implement` stubs, `: any` escapes, or hallucinated "all green" claims; (2) monolithic 1,500-LOC files cause constant merge collisions; (3) high PR velocity leaves sprint boards and cross-repo epics out of sync; and (4) unit-only verification misses broken subpath previews, memory leaks, or bundle regressions.
+- **How `Build-Once-SPA-Platform` Directly Solves It:**
+  - **Deterministic Hard Gates Only (`RFC-004` + `@build-once-spa/governance`):** Evaluates every PR against pinned `engineering-rfcs@v2.8` rules (`FM-1`/`FM-2`: zero flaky LLM judges in CI), blocking placeholder stubs (`RFC-004 §3.6`), strict-TS escapes, circular DAG imports, and oversized modules (`> 250 LOC`) in `< 5s`.
+  - **Parallel-Safe Modularity & Topological Publishing:** Strict `<= 150 LOC` soft boundaries + workspace package isolation prevent cross-agent merge collisions while `@build-once-spa/npm-publisher` orders multi-package releases deterministically.
+  - **Zero-Friction Org-Wide Ticket Sync & Isolated Preview Verification:** Multi-org GitHub App `ticket-sync` auto-closes linked issues/epics across orgs on merge, while `/previews/pr-N/` + `verify --browser` + `version.json` SHA proof verify real rendered browser output before human merge approval (`RFC-004 §3.3`).
+- **Conservative Measurable Delta (5–12 Engineer Team Running Parallel Coding Agents):** Reclaims **`~12–20 eng-hrs/mo`** (`$14.4K–$24K/yr` at `$100/hr`) in Senior/Staff PR rework, merge-conflict resolution, and manual sprint triage—while preventing unverified stubs and broken subpath rollouts from reaching production.
+- **Drop-In Packages:** [`@build-once-spa/governance`](./packages/governance/README.md) + [`@build-once-spa/deploy-cli`](./packages/deploy-cli/README.md) + [`RFC-004`](https://github.com/bbcawodu/engineering-rfcs/blob/main/rfcs/rfc-004/README.md).
+
 ### Problem-by-Problem Before vs. After Cost & Time Savings Analysis
 
 *Transparent modeling baseline: a **12-engineer frontend / streaming / web platform team** shipping ~20 deployments/day across 5 environments (`dev`, `qa`, `staging`, `prod`, plus TV/packaged targets), ~50 PRs/month, ~100 GB/month CDN egress, and a conservative `$100/hr` blended fully-loaded engineering rate (`$200K/yr`). Adjust linearly for your team size.*
@@ -130,7 +143,7 @@ Every package in this monorepo exists to eliminate a concrete, expensive operati
 #### Problem 4 — Fragile Bash CI Scripts & Architecture/RFC Drift (`@build-once-spa/deploy-cli` + `rfc-score`)
 - **Before (Hand-Rolled CI YAML + Manual Staff PR Policing):**
   - **Manual Review & Drift Tax:** ~20–24 Senior/Staff hrs/mo catching circular dependencies, `any` leaks, stale `version.json` SHAs, and broken deep links manually → **`~$2,200/mo`**.
-- **After (`deploy-cli verify --browser`, `lint`, `coverage-gate`, and `rfc-score --ref v2.7` DAG Cycle Gate):**
+- **After (`deploy-cli verify --browser`, `lint`, `coverage-gate`, and `rfc-score --ref v2.8` DAG Cycle & AI Stub Gate):**
   - **Automated Deterministic Gates:** **`$0.00/mo`** (MIT open source), catches regressions before merge with `0–100` PR scorecards and SARIF inline annotations.
 - **Net Savings Over Time:**
   - **Monthly:** `~20–24 Staff eng-hrs` (`~$2,200/mo` review leverage reclaimed)
