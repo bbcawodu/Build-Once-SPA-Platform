@@ -7,6 +7,7 @@ import {
   type EnclaveTargetProfile,
   type FmvSourceTab,
 } from './missionData.ts';
+import { renderMissionGlossaryHtml } from './missionGlossary.ts';
 import { MISSION_CONSOLE_STYLES } from './missionStyles.ts';
 
 /** Snapshot of active enclave, Sky-High/Single view, SHA provenance, FMV tab, live fetch proof, and ROI state. */
@@ -82,11 +83,11 @@ export function renderMissionConsoleHtml(vm: MissionConsoleModel): string {
     <main class="wrap">
       <header class="hero">
         <div>
-          <div class="kicker">AWS GovCloud · Air-Gapped Build-Once SPA · Flight-Test FMV Console</div>
-          <h1>Zero-Rebuild Enclave Delivery &amp; Offline FMV Telemetry Console</h1>
-          <p class="sub">Start from the <strong>Sky-High 4-Enclave Overview</strong> to see one immutable SHA-256 artifact span NIPR Dev, GovCloud IL4/5 PR Previews, Air-Gapped SCIFs, and Offline <code>file://</code> Lab Rigs — then isolate into any enclave to test edge gates and offline EO/IR flight-test playback.</p>
+          <div class="kicker">AWS GovCloud · Air-Gapped Build-Once SPA · Flight-Test Full-Motion Video (FMV) Console</div>
+          <h1>Zero-Rebuild Enclave Delivery &amp; Offline Flight-Test Video Console</h1>
+          <p class="sub">Start from the <strong>Sky-High 4-Enclave Overview</strong> to watch one cryptographically verified (<abbr title="Secure Hash Algorithm 256-bit — unique tamper-evident file fingerprint">SHA-256</abbr>) web bundle run unchanged across <abbr title="Non-classified Internet Protocol Router Network — unclassified dev network">NIPR</abbr> Dev, <abbr title="AWS GovCloud Impact Level 4/5 — isolated US government cloud for controlled data">GovCloud IL4/5</abbr> previews, air-gapped <abbr title="Sensitive Compartmented Information Facility — physically disconnected classified network">SCIF</abbr> networks, and offline <code>file://</code> lab rigs — paired with an offline <abbr title="Electro-Optical daylight & Infrared thermal camera feeds">EO/IR</abbr> flight-test video &amp; telemetry console. Hover dotted terms or open the glossary below for plain-English definitions.</p>
         </div>
-        <span class="status-pill">● 0 External PaaS · 0 NAT Gateways</span>
+        <span class="status-pill">● 0 External PaaS · 0 <abbr title="Fixed-cost VPC network routers (~$32+/mo each) avoided by serverless S3/CloudFront">NAT Gateways</abbr></span>
       </header>
 
       <section class="cold-start-strip" aria-label="30-Second Guided Walk-In Proof">
@@ -103,11 +104,13 @@ export function renderMissionConsoleHtml(vm: MissionConsoleModel): string {
             : ''
         }
         <div class="cold-steps">
-          <div class="cold-step"><strong>1. View All 4 Enclaves:</strong> Compare NIPR, GovCloud IL4/5, Air-Gapped SCIF &amp; <code>file://</code> sharing one live Web Crypto <code>SHA-256</code> hash with 0 rebuilds.</div>
-          <div class="cold-step"><strong>2. Probe Security Boundaries:</strong> Click <strong>Isolate &amp; Inspect Enclave →</strong> or <strong>▶ Run 4-Enclave Audit</strong> to verify HTTP 403 GovCloud preview gates &amp; 0-egress rules.</div>
-          <div class="cold-step"><strong>3. Test Offline FMV Console:</strong> Switch Daylight / FLIR Thermal / Local Video, step frames (<code>-1/+1</code>), tag anomalies &amp; export JSON offline.</div>
+          <div class="cold-step"><strong>1. View All 4 Enclaves:</strong> Compare unclassified <abbr title="Unclassified dev network">NIPR</abbr>, <abbr title="AWS GovCloud Impact Level 4/5">GovCloud IL4/5</abbr>, air-gapped <abbr title="Disconnected classified network">SCIF</abbr> &amp; local <code>file://</code> sharing one live <code>SHA-256</code> file fingerprint with 0 rebuilds.</div>
+          <div class="cold-step"><strong>2. Probe Security Boundaries:</strong> Click <strong>Isolate &amp; Inspect Enclave →</strong> or <strong>▶ Run 4-Enclave Audit</strong> to verify HTTP 403 preview locks &amp; zero outbound network calls (0-egress).</div>
+          <div class="cold-step"><strong>3. Test Offline Flight-Test Video (<abbr title="Full-Motion Video">FMV</abbr>):</strong> Switch Daylight / <abbr title="Forward-Looking Infrared thermal sensor">FLIR</abbr> Thermal / Local Video, step frames (<code>-1/+1</code>), tag anomalies &amp; export JSON offline.</div>
         </div>
       </section>
+
+      ${renderMissionGlossaryHtml()}
 
       <section class="panel" aria-label="Air-Gapped Low-to-High Enclave Promotion">
         <div class="panel-head">
