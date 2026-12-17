@@ -78,7 +78,12 @@ export function defaultGhSecretSetter(target: SecretTarget, value: string): void
 
   const proc = spawnSync('gh', args, { input: value, encoding: 'utf8' });
   if (proc.status !== 0) {
-    throw new Error(`gh ${args.join(' ')} failed: ${(proc.stderr || proc.stdout || '').trim()}`);
+    const detail = (proc.stderr || proc.stdout || '').trim();
+    const hint =
+      target.scope === 'org' && /403|admin|permission/i.test(detail)
+        ? ' Run `gh auth refresh -s admin:org` first to grant org-secrets scope.'
+        : '';
+    throw new Error(`gh ${args.join(' ')} failed: ${detail}${hint}`);
   }
 }
 
