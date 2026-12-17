@@ -1,2 +1,2 @@
-/** Mounts the interactive mission console with live EO/IR gimbal playback & enclave promotion proof. */
+/** Mounts the interactive mission console with real history.pushState URLs, live SHA-256 probe & EO/IR gimbal. */
 export declare function mountMissionConsole(rootEl: HTMLElement | null): void;

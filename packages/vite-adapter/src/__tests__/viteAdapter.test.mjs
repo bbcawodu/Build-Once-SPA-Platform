@@ -103,11 +103,20 @@ test('buildOnceSpaVitePlugin configures relative base, experimental.renderBuiltU
     { relative: true },
   );
 
-  const htmlResult = plugin.transformIndexHtml('<html><head></head><body></body></html>');
+  const htmlResult = plugin.transformIndexHtml(
+    '<html><head><script type="module" crossorigin src="./assets/app.Ab12Cd34.js"></script><link rel="stylesheet" crossorigin href="./assets/app.Xy98Zw76.css"></head><body></body></html>',
+  );
   assert.equal(htmlResult.tags.length, 1);
   assert.equal(htmlResult.tags[0].tag, 'script');
   assert.equal(htmlResult.tags[0].injectTo, 'head-prepend');
   assert.match(htmlResult.tags[0].children || '', /__BUILD_ONCE_RESOLVE_ASSET__/);
+  assert.equal(
+    htmlResult.html.includes('src="./assets/app.Ab12Cd34.js"'),
+    false,
+    'Must rewrite static relative module script so Chromium preload scanner cannot 404 on deep subpaths',
+  );
+  assert.match(htmlResult.html, /window\.__BUILD_ONCE_RESOLVE_ASSET__\("assets\/app\.Ab12Cd34\.js"\)/);
+  assert.match(htmlResult.html, /window\.__BUILD_ONCE_RESOLVE_ASSET__\("assets\/app\.Xy98Zw76\.css"\)/);
 });
 
 test('Vite bootstrap script resolves root, PR preview deep links, pinned releases, and injects <base>', () => {

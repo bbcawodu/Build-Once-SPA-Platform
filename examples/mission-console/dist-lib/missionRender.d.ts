@@ -1,10 +1,13 @@
+import type { MissionNetworkProof } from './liveNetworkProof.ts';
 import { type EnclaveTargetProfile, type FmvSourceTab } from './missionData.ts';
-/** Snapshot of active enclave, SHA provenance, FMV tab, and ROI calculator state. */
+/** Snapshot of active enclave, SHA provenance, FMV tab, live fetch proof, and ROI calculator state. */
 export interface MissionConsoleModel {
     enclave: EnclaveTargetProfile;
     resolvedBasePath: string;
+    browserPathname: string;
     assetUrl: string;
     versionSha: string;
+    networkProof: MissionNetworkProof;
     previewUnlocked: boolean;
     activeSourceId: FmvSourceTab['id'];
     activeClipLabel: string;

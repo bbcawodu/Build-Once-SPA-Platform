@@ -1,5 +1,6 @@
 import { resolveBasePath, resolveStaticAssetUrl } from '@build-once-spa/runtime-base-path';
 import { drawFmvSensorFrame } from './fmvCanvasRenderer.ts';
+import { runMissionNetworkProbe, type MissionNetworkProof } from './liveNetworkProof.ts';
 import {
   bindFmvTransport,
   bindRoiCalculator,
@@ -9,9 +10,17 @@ import {
 import { ENCLAVE_PROFILES, FMV_SOURCE_TABS } from './missionData.ts';
 import { renderMissionConsoleHtml } from './missionRender.ts';
 
+function buildEnclaveBrowserPath(realBasePath: string, enclaveId: string): string {
+  const base = realBasePath === '/' ? '' : realBasePath.replace(/\/+$/, '');
+  return `${base}/enclave/${enclaveId}`;
+}
+
 function createInitialState(): MissionConsoleState {
+  const pathname = typeof location !== 'undefined' ? location.pathname : '';
+  const initialEnclave = ENCLAVE_PROFILES.find((p) => pathname.includes(`/enclave/${p.id}`)) ?? ENCLAVE_PROFILES[0]!;
+
   return {
-    enclave: ENCLAVE_PROFILES[0]!,
+    enclave: initialEnclave,
     previewUnlocked: false,
     versionSha: 'loading version.json...',
     activeSourceId: 'eo-daylight',
@@ -26,7 +35,7 @@ function createInitialState(): MissionConsoleState {
   };
 }
 
-/** Mounts the interactive mission console with live EO/IR gimbal playback & enclave promotion proof. */
+/** Mounts the interactive mission console with real history.pushState URLs, live SHA-256 probe & EO/IR gimbal. */
 export function mountMissionConsole(rootEl: HTMLElement | null): void {
   if (!rootEl) return;
 
@@ -34,6 +43,19 @@ export function mountMissionConsole(rootEl: HTMLElement | null): void {
   const realBasePath = resolveBasePath();
   let rafId = 0;
   let lastTickMs = 0;
+  let networkProof: MissionNetworkProof = {
+    brokenUrl: '/assets/mission-console.js',
+    brokenHttpStatus: 'probing...',
+    liveHttpStatus: 'probing...',
+    liveBytes: 0,
+    liveSha256: 'computing...',
+  };
+
+  const pushEnclaveUrl = (enclaveId: string): void => {
+    if (typeof history !== 'undefined' && typeof history.pushState === 'function') {
+      history.pushState({ enclaveId }, '', buildEnclaveBrowserPath(realBasePath, enclaveId));
+    }
+  };
 
   const stopLoop = (): void => {
     if (rafId && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(rafId);
@@ -43,6 +65,9 @@ export function mountMissionConsole(rootEl: HTMLElement | null): void {
   const render = (): void => {
     stopLoop();
 
+    const browserPathname = typeof location !== 'undefined'
+      ? location.pathname
+      : buildEnclaveBrowserPath(realBasePath, state.enclave.id);
     const simulatedBase = resolveBasePath({
       runtimeGlobal: { location: { protocol: state.enclave.protocol, pathname: state.enclave.pathname } },
       mountPatterns: [/^\/(?:dev-nipr|govcloud\/previews\/pr-\d+|scif-enclave\/ops-v4)/],
@@ -53,9 +78,10 @@ export function mountMissionConsole(rootEl: HTMLElement | null): void {
     });
 
     rootEl.innerHTML = renderMissionConsoleHtml({
-      enclave: state.enclave, resolvedBasePath: simulatedBase, assetUrl, versionSha: state.versionSha,
-      previewUnlocked: state.previewUnlocked, activeSourceId: state.activeSourceId,
-      activeClipLabel: state.activeClipLabel, isPlaying: state.isPlaying, markers: state.markers,
+      enclave: state.enclave, resolvedBasePath: simulatedBase, browserPathname, assetUrl,
+      versionSha: state.versionSha, networkProof, previewUnlocked: state.previewUnlocked,
+      activeSourceId: state.activeSourceId, activeClipLabel: state.activeClipLabel,
+      isPlaying: state.isPlaying, markers: state.markers,
       calcEnclaves: state.calcEnclaves, calcReleasesPerMonth: state.calcReleasesPerMonth,
     });
 
@@ -99,21 +125,18 @@ export function mountMissionConsole(rootEl: HTMLElement | null): void {
     rootEl.querySelectorAll<HTMLButtonElement>('button[data-enclave-id]').forEach((b) => {
       b.addEventListener('click', () => {
         const next = ENCLAVE_PROFILES.find((p) => p.id === b.dataset['enclaveId']);
-        if (next) { state.enclave = next; render(); }
+        if (next) { state.enclave = next; pushEnclaveUrl(next.id); render(); }
       });
     });
 
     rootEl.querySelector('#btn-promote-next')?.addEventListener('click', () => {
       const idx = ENCLAVE_PROFILES.findIndex((p) => p.id === state.enclave.id);
       state.enclave = ENCLAVE_PROFILES[(idx + 1) % ENCLAVE_PROFILES.length]!;
+      pushEnclaveUrl(state.enclave.id);
       render();
     });
 
-    rootEl.querySelector('#btn-unlock-gov')?.addEventListener('click', () => {
-      state.previewUnlocked = true;
-      render();
-    });
-
+    rootEl.querySelector('#btn-unlock-gov')?.addEventListener('click', () => { state.previewUnlocked = true; render(); });
     rootEl.querySelectorAll<HTMLButtonElement>('button[data-fmv-source]').forEach((b) => {
       b.addEventListener('click', () => {
         const tab = FMV_SOURCE_TABS.find((t) => t.id === b.dataset['fmvSource']);
@@ -134,7 +157,14 @@ export function mountMissionConsole(rootEl: HTMLElement | null): void {
     }
   };
 
+  if (typeof history !== 'undefined' && typeof history.replaceState === 'function') {
+    if (typeof location !== 'undefined' && !location.pathname.includes('/enclave/')) {
+      history.replaceState({ enclaveId: state.enclave.id }, '', buildEnclaveBrowserPath(realBasePath, state.enclave.id));
+    }
+  }
+
   render();
+  void runMissionNetworkProbe(realBasePath).then((p) => { networkProof = p; render(); });
 
   const versionUrl = resolveStaticAssetUrl('version.json', { basePath: realBasePath });
   void globalThis

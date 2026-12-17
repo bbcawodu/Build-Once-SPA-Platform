@@ -27,8 +27,16 @@ describe('Air-Gapped GovCloud Build-Once & Flight-Test FMV Console POC', () => {
     const html = renderMissionConsoleHtml({
       enclave: gov,
       resolvedBasePath: '/govcloud/previews/pr-208',
+      browserPathname: '/Build-Once-SPA-Platform/defense/enclave/govcloud-stg',
       assetUrl: '/govcloud/previews/pr-208/assets/mission-console.js',
       versionSha: 'abc12345',
+      networkProof: {
+        brokenUrl: '/assets/mission-console.js',
+        brokenHttpStatus: '404 Not Found',
+        liveHttpStatus: '200 OK',
+        liveBytes: 18500,
+        liveSha256: 'cafebabe12345678',
+      },
       previewUnlocked: false,
       activeSourceId: 'flir-thermal',
       activeClipLabel: 'FLIR Thermal IR (Offline 24fps)',
@@ -41,7 +49,7 @@ describe('Air-Gapped GovCloud Build-Once & Flight-Test FMV Console POC', () => {
     assert.ok(html.includes('HTTP 403 GovCloud Preview Gate'));
     assert.ok(html.includes('LIVE SYNCHRONIZED TELEMETRY'));
     assert.ok(html.includes('class="active" data-fmv-source="flir-thermal"'));
-    assert.ok(html.includes('Standard Hardcoded SPA'));
+    assert.ok(html.includes('cafebabe12345678'));
     assert.equal(html.includes('<iframe'), false);
     assert.equal(DEFENSE_COST_ROWS.length, 4);
   });

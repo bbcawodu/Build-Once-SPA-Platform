@@ -54,6 +54,20 @@ export function createRenderBuiltUrl(
   };
 }
 
+function rewriteStaticPreloadTags(html: string, resolverName: string): string {
+  const withScripts = html.replace(
+    /<script\b[^>]*\btype=["']module["'][^>]*\bsrc=["']\.\/([^"']+\.js)["'][^>]*><\/script>/gi,
+    (_match, relPath: string) =>
+      `<script>(function(){var s=document.createElement('script');s.type='module';s.src=window.${resolverName}(${JSON.stringify(relPath)});document.head.appendChild(s);})();</script>`,
+  );
+
+  return withScripts.replace(
+    /<link\b[^>]*\brel=["']stylesheet["'][^>]*\bhref=["']\.\/([^"']+\.css)["'][^>]*\/?>/gi,
+    (_match, relPath: string) =>
+      `<script>(function(){var l=document.createElement('link');l.rel='stylesheet';l.href=window.${resolverName}(${JSON.stringify(relPath)});document.head.appendChild(l);})();</script>`,
+  );
+}
+
 /**
  * Drop-in Vite plugin enabling build-once runtime base-path resolution for
  * SPAs deployed to S3/CloudFront subpaths or packaged Smart TV containers.
@@ -61,12 +75,14 @@ export function createRenderBuiltUrl(
 export function buildOnceSpaVitePlugin(
   options: BuildOnceVitePluginOptions = {},
 ): VitePluginLike {
+  const resolverName = assertSafeIdentifier(
+    options.resolverGlobalName ?? DEFAULT_RESOLVER_GLOBAL,
+  );
   const renderBuiltUrl = createRenderBuiltUrl(options);
   const bootstrapScript = createViteRuntimeBootstrapScript(options);
 
   return {
     name: 'build-once-spa-runtime-base-path',
-    enforce: 'pre',
     config() {
       return {
         base: './',
@@ -75,7 +91,7 @@ export function buildOnceSpaVitePlugin(
     },
     transformIndexHtml(html: string) {
       return {
-        html,
+        html: rewriteStaticPreloadTags(html, resolverName),
         tags: [{ tag: 'script', children: bootstrapScript, injectTo: 'head-prepend' }],
       };
     },

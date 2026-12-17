@@ -1,3 +1,4 @@
+import type { MissionNetworkProof } from './liveNetworkProof.ts';
 import {
   DEFENSE_COST_ROWS,
   ENCLAVE_PROFILES,
@@ -7,12 +8,14 @@ import {
 } from './missionData.ts';
 import { MISSION_CONSOLE_STYLES } from './missionStyles.ts';
 
-/** Snapshot of active enclave, SHA provenance, FMV tab, and ROI calculator state. */
+/** Snapshot of active enclave, SHA provenance, FMV tab, live fetch proof, and ROI calculator state. */
 export interface MissionConsoleModel {
   enclave: EnclaveTargetProfile;
   resolvedBasePath: string;
+  browserPathname: string;
   assetUrl: string;
   versionSha: string;
+  networkProof: MissionNetworkProof;
   previewUnlocked: boolean;
   activeSourceId: FmvSourceTab['id'];
   activeClipLabel: string;
@@ -68,21 +71,21 @@ export function renderMissionConsoleHtml(vm: MissionConsoleModel): string {
         }
         <div class="diff-grid">
           <div class="diff-card diff-fail">
-            <span class="diff-title">✕ Standard Hardcoded SPA (Breaks &amp; Forces Rebuild)</span>
-            <div class="diff-code">${escapeHtml(vm.enclave.standardSpaFailure)}</div>
-            <div>Result: Must re-run CI inside target enclave → produces a <strong>new SHA-256 hash</strong> → triggers repeat ATO/security review.</div>
+            <span class="diff-title">✕ Live Browser Probe: Standard Hardcoded SPA</span>
+            <div class="diff-code">fetch("${escapeHtml(vm.networkProof.brokenUrl)}") → ${escapeHtml(vm.networkProof.brokenHttpStatus)}</div>
+            <div>${escapeHtml(vm.enclave.standardSpaFailure)}</div>
           </div>
           <div class="diff-card diff-pass">
-            <span class="diff-title">✓ Build-Once-SPA Runtime Resolution (0 Rebuilds · Same SHA)</span>
-            <div class="diff-code">${escapeHtml(vm.enclave.buildOnceProof)}</div>
-            <div>Live resolved asset URI: <code>${escapeHtml(vm.assetUrl)}</code> · Verified SHA: <strong>${escapeHtml(vm.versionSha)}</strong></div>
+            <span class="diff-title">✓ Live Browser Probe: Build-Once-SPA (0 Rebuilds · Same SHA)</span>
+            <div class="diff-code">fetch(resolvedBundle) → ${escapeHtml(vm.networkProof.liveHttpStatus)} · ${(vm.networkProof.liveBytes / 1024).toFixed(1)} KB · SHA-256: ${escapeHtml(vm.networkProof.liveSha256)}</div>
+            <div>${escapeHtml(vm.enclave.buildOnceProof)} · Live URL: <code>${escapeHtml(vm.browserPathname)}</code></div>
           </div>
         </div>
         <div class="kv-grid">
-          <div class="kv-box"><span class="kv-label">Simulated Mount / Protocol</span><span class="kv-val">${escapeHtml(vm.enclave.protocol)}//${escapeHtml(vm.enclave.pathname)}</span></div>
+          <div class="kv-box"><span class="kv-label">Live Browser Address Bar Path</span><span class="kv-val">${escapeHtml(vm.browserPathname)}</span></div>
           <div class="kv-box"><span class="kv-label">Resolved Runtime Base Path</span><span class="kv-val">${escapeHtml(vm.resolvedBasePath || '(relative ./ offline)')}</span></div>
+          <div class="kv-box"><span class="kv-label">Stamped Commit (version.json)</span><span class="kv-val">${escapeHtml(vm.versionSha)}</span></div>
           <div class="kv-box"><span class="kv-label">Enclave Security Posture</span><span class="kv-val">${escapeHtml(vm.enclave.classificationTier)}</span></div>
-          <div class="kv-box"><span class="kv-label">Edge / Delivery Contract</span><span class="kv-val">${escapeHtml(vm.enclave.edgeArchitecture)}</span></div>
         </div>
       </section>
 
