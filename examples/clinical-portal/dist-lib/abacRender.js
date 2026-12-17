@@ -26,7 +26,7 @@ function renderSkyHighView(vm) {
     const siteCounts = (siteId) => siteId === '*' ? vm.cases.length : vm.cases.filter((c) => c.institutionId === siteId).length;
     return `
     <div class="subhead-row">
-      <h3>☁️ Sky-High Control-Plane Inventory — All Sites, Groups &amp; Roles (${vm.cases.length} Shared-Table Rows)</h3>
+      <h3>Sky-High Control-Plane Inventory — All Sites, Groups &amp; Roles (${vm.cases.length} Shared-Table Rows)</h3>
       <button type="button" class="primary" id="btn-run-boundary-suite">▶ Run Full Boundary Verification Suite (7 Probes)</button>
     </div>
     <p class="hint-txt">Start here as a <strong>Control-Plane Super-Admin</strong> seeing every hospital/enclave stored in the same DynamoDB table. Click <strong>Isolate as Role →</strong> on any row below to drop into that user's IAM session and prove they cannot read neighboring partitions.</p>
@@ -89,7 +89,7 @@ function renderIsolatedRoleView(vm) {
             .join('')}
       </div>
       <div class="partition-col block-col">
-        <h3>🚫 Partition-Blocked in SAME Shared Table (${blockedRows.length} rows — Click to Attack!)</h3>
+        <h3>Partition-Blocked in SAME Shared Table (${blockedRows.length} rows — Click to Attack)</h3>
         ${blockedRows.length === 0
         ? '<div class="audit-empty">Super-Admin has break-glass access to all partitions. Select a site role above to inspect isolation.</div>'
         : blockedRows
@@ -98,7 +98,7 @@ function renderIsolatedRoleView(vm) {
                       <span class="case-id">${esc(c.caseId)}</span><strong>[REDACTED BY IAM LEADINGKEYS]</strong>
                       <div class="matrix-meta"><code class="pk-tag">PK=TENANT#${esc(c.institutionId)}</code> · Group: <code>${esc(c.group)}</code></div>
                     </div>
-                    <button type="button" class="danger-btn" data-probe-action="GetItem" data-probe-case="${esc(c.caseId)}">⚠ Attempt Cross-Tenant Read</button>
+                    <button type="button" class="danger-btn" data-probe-action="GetItem" data-probe-case="${esc(c.caseId)}">Attempt Cross-Tenant Read</button>
                   </div>`)
             .join('')}
       </div>
@@ -109,12 +109,12 @@ function renderIsolatedRoleView(vm) {
 export function renderAbacSimulatorSection(vm) {
     const isSkyHigh = vm.viewMode === 'sky-high-admin';
     return `
-    <section class="panel" aria-label="Tenant Isolation and ABAC Demo">
+    <section class="panel" id="abac-proof-results" aria-label="Tenant Isolation and ABAC Demo">
       <div class="subhead-row">
         <h2>2. Interactive Tenant Isolation &amp; IAM LeadingKeys ABAC Simulator</h2>
         <div class="btn-row" role="tablist" aria-label="ABAC Simulator View Mode">
-          <button type="button" role="tab" aria-selected="${isSkyHigh}" class="${isSkyHigh ? 'active' : ''}" data-abac-view="sky-high-admin">☁️ Sky-High Admin View (All Sites · Roles)</button>
-          <button type="button" role="tab" aria-selected="${!isSkyHigh}" class="${!isSkyHigh ? 'active' : ''}" data-abac-view="isolated-role">🔒 Isolated Role &amp; Boundary Tester</button>
+          <button type="button" role="tab" aria-selected="${isSkyHigh}" class="${isSkyHigh ? 'active' : ''}" data-abac-view="sky-high-admin">Sky-High Admin View (All Sites · Roles)</button>
+          <button type="button" role="tab" aria-selected="${!isSkyHigh}" class="${!isSkyHigh ? 'active' : ''}" data-abac-view="isolated-role">Isolated Role &amp; Boundary Tester</button>
         </div>
       </div>
       <div class="diff-grid">
@@ -129,7 +129,7 @@ export function renderAbacSimulatorSection(vm) {
       </div>
       ${vm.suiteSummary ? `<div class="gate-box"><div>${esc(vm.suiteSummary)}</div></div>` : ''}
       ${isSkyHigh ? renderSkyHighView(vm) : renderIsolatedRoleView(vm)}
-      <div class="audit-panel" aria-label="Live IAM Policy Evaluation Trace">
+      <div class="audit-panel" id="abac-audit-panel" aria-label="Live IAM Policy Evaluation Trace">
         <div class="subhead-row"><h3>Live IAM Policy Evaluation &amp; Boundary Audit Trace</h3></div>
         ${renderAuditTrace(vm.auditLog)}
       </div>
