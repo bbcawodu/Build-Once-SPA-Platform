@@ -1,3 +1,15 @@
+export {
+  defaultGhSecretSetter,
+  findLatestPemFile,
+  getDefaultKeyVaultDir,
+  setupGitHubAppSecrets,
+} from './appSecretsSetup.ts';
+export type {
+  GitHubSecretSetter,
+  SecretTarget,
+  SetupGitHubAppSecretsOptions,
+  SetupGitHubAppSecretsResult,
+} from './appSecretsSetup.ts';
 export { auditTicketDrift, formatDriftAuditMarkdown } from './auditTicketDrift.ts';
 export {
   createGitHubAppJwt,

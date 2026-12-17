@@ -6,8 +6,10 @@ import { runRfcScore } from '../rfc/rfcScoreEngine.ts';
 import {
   auditTicketDrift,
   createGitHubTrackerAdapter,
+  setupGitHubAppSecrets,
   syncParentIssue,
 } from '../tracker/index.ts';
+import { handleSetupAppSecrets } from './appSecretsController.ts';
 import {
   handleCheckQuality,
   handleCoverageGate,
@@ -62,6 +64,7 @@ export function createGovernanceServices(
     createGitHubTrackerAdapter,
     syncParentIssue,
     auditTicketDrift,
+    setupGitHubAppSecrets,
     resolveEnv: (name: string) => process.env[name],
     ...overrides,
   };
@@ -79,6 +82,7 @@ const COMMAND_HANDLERS: Readonly<Record<string, CommandHandler>> = {
   'check-pr': handleCheckPr,
   'sync-parent-issue': handleSyncParentIssue,
   'audit-ticket-drift': handleAuditTicketDrift,
+  'setup-app-secrets': handleSetupAppSecrets,
 };
 
 /** Dispatches a `build-once-gov` command invocation with injected services. */

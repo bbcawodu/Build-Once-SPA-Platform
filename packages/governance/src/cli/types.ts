@@ -7,6 +7,7 @@ import type {
   IssueTrackerAdapter,
   auditTicketDrift,
   createGitHubTrackerAdapter,
+  setupGitHubAppSecrets,
   syncParentIssue,
 } from '../tracker/index.ts';
 
@@ -24,6 +25,7 @@ export interface GovernanceCliServices {
   readonly createGitHubTrackerAdapter: typeof createGitHubTrackerAdapter;
   readonly syncParentIssue: typeof syncParentIssue;
   readonly auditTicketDrift: typeof auditTicketDrift;
+  readonly setupGitHubAppSecrets: typeof setupGitHubAppSecrets;
   readonly trackerAdapter?: IssueTrackerAdapter;
   readonly resolveEnv: (name: string) => string | undefined;
 }
