@@ -9,17 +9,9 @@
       type="image/svg+xml"
       href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23070c14'/%3E%3Cpolygon points='32,10 54,50 32,40 10,50' fill='%2338d9f5'/%3E%3C/svg%3E"
     />
-    <!-- __BUILD_ONCE_BOOTSTRAP__ -->
   </head>
   <body>
     <div id="mission-root">Booting Air-Gapped Mission &amp; FMV Console...</div>
-    <script>
-      (function () {
-        var s = document.createElement('script');
-        s.type = 'module';
-        s.src = window.__BUILD_ONCE_RESOLVE_ASSET__('assets/mission-console.js');
-        document.body.appendChild(s);
-      })();
-    </script>
+    <script type="module" src="/src/missionApp.ts"></script>
   </body>
 </html>
