@@ -14,34 +14,34 @@ const REPO_ROOT = path.resolve(__dirname, '../..');
 const CLINICAL_DIST = path.join(REPO_ROOT, 'examples/clinical-portal/dist');
 const DEFENSE_DIST = path.join(REPO_ROOT, 'examples/mission-console/dist');
 
-const MIME_TYPES = {
+const MIME_TYPES: Record<string, string> = {
   '.html': 'text/html; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8',
   '.json': 'application/json; charset=utf-8',
   '.css': 'text/css; charset=utf-8',
 };
 
-function findChromeBinary() {
+function findChromeBinary(): string | null {
   const candidates = [
     process.env['CHROME_BIN'],
     '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
     '/usr/bin/google-chrome',
     '/usr/bin/chromium',
     '/usr/bin/chromium-browser',
-  ].filter(Boolean);
+  ].filter((p): p is string => Boolean(p));
 
   return candidates.find((p) => fs.existsSync(p)) ?? null;
 }
 
-function injectMetaBasePath(html, basePath) {
+function injectMetaBasePath(html: string, basePath: string): string {
   return html.replace('<head>', `<head>\n    <meta name="app-base-path" content="${basePath}" />`);
 }
 
 async function startSubpathServer() {
-  const unexpected404s = [];
+  const unexpected404s: string[] = [];
 
   const server = http.createServer(async (req, res) => {
-    const pathname = (req.url || '/').split('?')[0];
+    const pathname = (req.url || '/').split('?')[0] ?? '/';
     const isDefense = pathname.startsWith('/Build-Once-SPA-Platform/defense');
     const mountPrefix = isDefense ? '/Build-Once-SPA-Platform/defense' : '/Build-Once-SPA-Platform';
     const distRoot = isDefense ? DEFENSE_DIST : CLINICAL_DIST;
@@ -80,8 +80,12 @@ async function startSubpathServer() {
     res.end(indexHtml);
   });
 
-  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
-  const { port } = server.address();
+  await new Promise<void>((resolve) => {
+    server.listen(0, '127.0.0.1', resolve);
+  });
+  const address = server.address();
+  assert.ok(address && typeof address !== 'string');
+  const { port } = address;
   return { server, baseUrl: `http://127.0.0.1:${port}`, unexpected404s };
 }
 
@@ -95,7 +99,7 @@ describe('Live Headless Browser Subpath Routing & Hydration E2E (RFC-001 SHOULD 
 
     const { server, baseUrl, unexpected404s } = await startSubpathServer();
     try {
-      const runChrome = async (urlPath) => {
+      const runChrome = async (urlPath: string): Promise<string> => {
         const { stdout } = await execFileAsync(
           chrome,
           ['--headless=new', '--disable-gpu', '--no-sandbox', '--disable-dev-shm-usage', '--virtual-time-budget=3500', '--dump-dom', `${baseUrl}${urlPath}`],
@@ -131,7 +135,9 @@ describe('Live Headless Browser Subpath Routing & Hydration E2E (RFC-001 SHOULD 
 
       assert.deepEqual(unexpected404s, [], `Expected 0 unexpected asset 404s, got: ${unexpected404s.join(', ')}`);
     } finally {
-      await new Promise((resolve) => server.close(resolve));
+      await new Promise<void>((resolve) => {
+        server.close(() => resolve());
+      });
     }
   });
 });

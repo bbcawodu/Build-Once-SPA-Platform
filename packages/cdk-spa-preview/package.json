@@ -19,7 +19,7 @@
   "scripts": {
     "typecheck": "tsc --noEmit",
     "build": "tsc",
-    "test": "node --test src/__tests__/*.test.mjs"
+    "test": "node --test src/__tests__/*.test.ts"
   },
   "peerDependencies": {
     "aws-cdk-lib": "^2.150.0",

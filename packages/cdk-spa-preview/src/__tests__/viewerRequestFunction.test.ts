@@ -3,12 +3,45 @@ import assert from 'node:assert/strict';
 import vm from 'node:vm';
 
 import { createViewerRequestFunctionCode } from '../viewerRequestSource.ts';
+import type { ViewerRequestFunctionOptions } from '../viewerRequestSource.ts';
 
-function compileHandler(subpathRoots) {
+interface CfValueEntry {
+  value: string;
+}
+
+interface CfCookieEntry {
+  value: string;
+  attributes: string;
+}
+
+interface CfViewerRequestEvent {
+  viewer?: { ip: string };
+  request: {
+    uri: string;
+    querystring?: Record<string, CfValueEntry>;
+    headers?: Record<string, CfValueEntry>;
+    cookies?: Record<string, CfValueEntry>;
+  };
+}
+
+interface CfHandlerResult {
+  uri?: string;
+  statusCode?: number;
+  headers?: Record<string, CfValueEntry>;
+  cookies?: Record<string, CfCookieEntry>;
+}
+
+type ViewerRequestHandler = (event: CfViewerRequestEvent) => CfHandlerResult;
+
+function compileHandler(
+  subpathRoots?: readonly string[] | ViewerRequestFunctionOptions,
+): ViewerRequestHandler {
   const source = createViewerRequestFunctionCode(subpathRoots);
-  const context = vm.createContext({});
+  const sandbox: { __handler?: ViewerRequestHandler } = {};
+  const context = vm.createContext(sandbox);
   vm.runInContext(`${source}\nthis.__handler = handler;`, context);
-  return context.__handler;
+  assert.ok(sandbox.__handler, 'Expected compiled viewer-request handler');
+  return sandbox.__handler;
 }
 
 test('CloudFront viewer-request redirects bare subpath mount to trailing slash', () => {
@@ -22,7 +55,7 @@ test('CloudFront viewer-request redirects bare subpath mount to trailing slash',
   });
 
   assert.equal(response.statusCode, 302);
-  assert.equal(response.headers.location.value, '/previews/pr-142/?tab=metrics');
+  assert.equal(response.headers?.location?.value, '/previews/pr-142/?tab=metrics');
 });
 
 test('CloudFront viewer-request rewrites subpath deep links to subpath index.html', () => {
@@ -90,7 +123,7 @@ test('preview access gating blocks unauthorized /previews/* while keeping root a
     request: { uri: '/previews/pr-142/items/99' },
   });
   assert.equal(blocked.statusCode, 403);
-  assert.equal(blocked.headers['cache-control'].value, 'no-store');
+  assert.equal(blocked.headers?.['cache-control']?.value, 'no-store');
 
   // Public production root & pinned releases remain unaffected
   const publicRoot = handler({
@@ -144,9 +177,9 @@ test('preview access gating blocks unauthorized /previews/* while keeping root a
     },
   });
   assert.equal(byQuery.statusCode, 302);
-  assert.equal(byQuery.headers.location.value, '/previews/pr-142/?tab=playback');
-  assert.equal(byQuery.cookies.spa_preview_token.value, 'qa-secret-token');
-  assert.match(byQuery.cookies.spa_preview_token.attributes, /HttpOnly; Secure/);
+  assert.equal(byQuery.headers?.location?.value, '/previews/pr-142/?tab=playback');
+  assert.equal(byQuery.cookies?.spa_preview_token?.value, 'qa-secret-token');
+  assert.match(byQuery.cookies?.spa_preview_token?.attributes ?? '', /HttpOnly; Secure/);
 });
 
 test('canary edge routing supports overrides, sticky cookies, deterministic percentage split, and never hijacks previews', () => {

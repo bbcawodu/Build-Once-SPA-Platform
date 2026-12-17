@@ -16,11 +16,17 @@ import {
   syncConsumerPackageDependencies,
   topologicalSortPackages,
 } from '../index.ts';
+import type { PackageManifestLike } from '../index.ts';
+
+interface RegistryPackageVersion {
+  name: string;
+  version: string;
+}
 
 async function createTempMultiPackageDir() {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), 'bosp-pub-test-'));
 
-  const writePkg = async (folder, manifest) => {
+  const writePkg = async (folder: string, manifest: PackageManifestLike) => {
     const dir = path.join(root, folder);
     await fs.mkdir(path.join(dir, 'dist'), { recursive: true });
     await fs.writeFile(path.join(dir, 'dist', 'index.js'), 'export const ok = true;\n', 'utf8');
@@ -101,7 +107,7 @@ describe('@build-once-spa/npm-publisher', () => {
   });
 
   it('plans and executes idempotent publishes against a live custom HTTP npm registry', async () => {
-    const publishedRegistry = new Map([
+    const publishedRegistry = new Map<string, Record<string, RegistryPackageVersion>>([
       ['@openclient/core', { '0.2.0': { name: '@openclient/core', version: '0.2.0' } }],
     ]);
 
@@ -116,8 +122,12 @@ describe('@build-once-spa/npm-publisher', () => {
       res.writeHead(200, { 'content-type': 'application/json' });
       res.end(JSON.stringify({ name: pkgName, versions }));
     });
-    await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
-    const registryUrl = `http://127.0.0.1:${server.address().port}/`;
+    await new Promise<void>((resolve) => {
+      server.listen(0, '127.0.0.1', resolve);
+    });
+    const address = server.address();
+    assert.ok(address && typeof address !== 'string');
+    const registryUrl = `http://127.0.0.1:${address.port}/`;
     const dir = await createTempMultiPackageDir();
 
     try {
@@ -130,17 +140,19 @@ describe('@build-once-spa/npm-publisher', () => {
       assert.equal(plan.counts.total, 3);
       assert.equal(plan.counts.skipExisting, 1);
       assert.equal(plan.counts.publish, 2);
-      assert.equal(plan.entries[0].name, '@openclient/core');
-      assert.equal(plan.entries[0].action, 'skip-existing');
-      assert.equal(plan.entries[1].name, '@openclient/ui');
-      assert.equal(plan.entries[1].action, 'publish');
+      assert.equal(plan.entries[0]?.name, '@openclient/core');
+      assert.equal(plan.entries[0]?.action, 'skip-existing');
+      assert.equal(plan.entries[1]?.name, '@openclient/ui');
+      assert.equal(plan.entries[1]?.action, 'publish');
 
-      const executed = [];
+      const executed: Array<{ cmd: string; args: readonly string[]; cwd: string }> = [];
       const report = await executePublishPlan(plan, {
         dryRun: false,
         runner: async (cmd, args, opts) => {
           executed.push({ cmd, args, cwd: opts.cwd });
-          const pkg = JSON.parse(await fs.readFile(path.join(opts.cwd, 'package.json'), 'utf8'));
+          const pkg = JSON.parse(
+            await fs.readFile(path.join(opts.cwd, 'package.json'), 'utf8'),
+          ) as RegistryPackageVersion;
           publishedRegistry.set(pkg.name, { [pkg.version]: pkg });
           return { ok: true, code: 0, stdout: 'published', stderr: '' };
         },
@@ -148,7 +160,7 @@ describe('@build-once-spa/npm-publisher', () => {
 
       assert.equal(report.ok, true);
       assert.equal(executed.length, 2);
-      assert.ok(executed[0].args.includes(registryUrl));
+      assert.ok(executed[0]?.args.includes(registryUrl));
       assert.deepEqual(
         report.results.map((r) => [r.name, r.status]),
         [
@@ -174,7 +186,9 @@ describe('@build-once-spa/npm-publisher', () => {
       assert.equal(sync.dependencies['@openclient/ui'], '^0.2.0');
       assert.ok(sync.npmrc.includes(`@openclient:registry=${registryUrl}`));
     } finally {
-      await new Promise((resolve) => server.close(resolve));
+      await new Promise<void>((resolve) => {
+        server.close(() => resolve());
+      });
       await fs.rm(dir, { recursive: true, force: true });
     }
   });
@@ -191,8 +205,8 @@ describe('@build-once-spa/npm-publisher', () => {
       },
       { '@openclient/core': '0.1.0' },
     );
-    assert.equal(rewritten.dependencies['@openclient/core'], '^0.1.0');
-    assert.equal(rewritten.dependencies['shaka-player'], '^5.3.8');
+    assert.equal(rewritten.dependencies?.['@openclient/core'], '^0.1.0');
+    assert.equal(rewritten.dependencies?.['shaka-player'], '^5.3.8');
 
     const npmrcRes = await dispatchPublishCliCommand([
       'render-npmrc',
@@ -202,6 +216,6 @@ describe('@build-once-spa/npm-publisher', () => {
       '@openclient',
     ]);
     assert.equal(npmrcRes.ok, true);
-    assert.ok(npmrcRes.rawText.includes('@openclient:registry=https://registry.internal.example/npm/'));
+    assert.ok(npmrcRes.rawText?.includes('@openclient:registry=https://registry.internal.example/npm/'));
   });
 });

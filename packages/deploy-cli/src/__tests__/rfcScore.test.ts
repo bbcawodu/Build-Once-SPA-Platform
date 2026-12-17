@@ -12,6 +12,7 @@ import {
   loadRfcManifest,
   runRfcScore,
 } from '../index.ts';
+import type { RfcFetchLike } from '../index.ts';
 
 const SAMPLE_MANIFEST = {
   schemaVersion: '1.0',
@@ -80,7 +81,7 @@ const SAMPLE_MANIFEST = {
   ],
 };
 
-function createTempRepo(files) {
+function createTempRepo(files: Record<string, string>): string {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rfc-score-test-'));
   for (const [rel, content] of Object.entries(files)) {
     const full = path.join(dir, rel);
@@ -93,7 +94,7 @@ function createTempRepo(files) {
 describe('rfcManifestLoader (injectable source & FM-1/FM-4 invariants)', () => {
   it('should default to bbcawodu/engineering-rfcs@v2.6 while allowing any custom repo/ref', async () => {
     let requestedUrl = '';
-    const fetchImpl = async (url) => {
+    const fetchImpl: RfcFetchLike = async (url) => {
       requestedUrl = url;
       return { ok: true, status: 200, text: async () => JSON.stringify(SAMPLE_MANIFEST) };
     };

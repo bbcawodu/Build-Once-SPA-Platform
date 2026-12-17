@@ -1,0 +1,14 @@
+{
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "rootDir": ".",
+    "types": ["node"]
+  },
+  "include": [
+    "packages/*/src/__tests__/**/*.test.ts",
+    "packages/*/test/**/*.test.ts",
+    "examples/cdk-app/test/**/*.test.ts",
+    "tests/**/*.test.ts"
+  ]
+}

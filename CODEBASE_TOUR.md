@@ -45,6 +45,6 @@
 
 ## 4. Common Engineering Recipes ("Where Do I Edit?")
 
-- **Add a new CLI subcommand:** Add a thin controller in [`packages/deploy-cli/src/controllers/`](./packages/deploy-cli/src/controllers/), register it in [`router/index.ts`](./packages/deploy-cli/src/router/index.ts), and add behavioral specs in [`cliRouter.test.mjs`](./packages/deploy-cli/src/__tests__/cliRouter.test.mjs).
+- **Add a new CLI subcommand:** Add a thin controller in [`packages/deploy-cli/src/controllers/`](./packages/deploy-cli/src/controllers/), register it in [`router/index.ts`](./packages/deploy-cli/src/router/index.ts), and add behavioral specs in [`cliRouter.test.ts`](./packages/deploy-cli/src/__tests__/cliRouter.test.ts).
 - **Tighten RFC-001 static checks:** Edit [`tools/rfc-readability-checks.ts`](./tools/rfc-readability-checks.ts) or [`tools/lint-rfc001.ts`](./tools/lint-rfc001.ts), then verify with `npm run typecheck && npm run lint`.
-- **Test edge routing locally without AWS:** Run `npm run dev:edge` and inspect [`tests/integration/localEdgeInstance.test.mjs`](./tests/integration/localEdgeInstance.test.mjs).
+- **Test edge routing locally without AWS:** Run `npm run dev:edge` and inspect [`tests/integration/localEdgeInstance.test.ts`](./tests/integration/localEdgeInstance.test.ts).

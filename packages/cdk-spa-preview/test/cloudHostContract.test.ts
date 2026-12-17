@@ -4,6 +4,7 @@ import {
   CLOUD_SPA_ADAPTER_MAP,
   resolveSpaHostPolicy,
 } from '../dist/index.js';
+import type { CloudProviderId } from '../dist/index.js';
 
 describe('Cloud-Agnostic SPA Host Contract (RFC-002 §2.5)', () => {
   it('should resolve free-tier-aware dev defaults and normalize mount prefixes', () => {
@@ -34,7 +35,15 @@ describe('Cloud-Agnostic SPA Host Contract (RFC-002 §2.5)', () => {
     assert.equal(prod.noncurrentVersionExpirationDays, 30);
     assert.equal(prod.retainOnDestroy, true);
 
-    for (const provider of ['aws', 'gcp', 'cloudflare', 'heroku', 'github-pages', 'self-hosted']) {
+    const providers: readonly CloudProviderId[] = [
+      'aws',
+      'gcp',
+      'cloudflare',
+      'heroku',
+      'github-pages',
+      'self-hosted',
+    ];
+    for (const provider of providers) {
       assert.ok(CLOUD_SPA_ADAPTER_MAP[provider].objectStore);
       assert.ok(CLOUD_SPA_ADAPTER_MAP[provider].edgeRouter);
       assert.ok(CLOUD_SPA_ADAPTER_MAP[provider].previewGate);

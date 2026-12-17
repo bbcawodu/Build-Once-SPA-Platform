@@ -25,7 +25,7 @@
     "typecheck": "tsc --noEmit",
     "build": "tsc && tsc -p tsconfig.legacy.json",
     "build:legacy": "tsc -p tsconfig.legacy.json",
-    "test": "node --test src/__tests__/*.test.mjs"
+    "test": "node --test src/__tests__/*.test.ts"
   },
   "keywords": [
     "spa",

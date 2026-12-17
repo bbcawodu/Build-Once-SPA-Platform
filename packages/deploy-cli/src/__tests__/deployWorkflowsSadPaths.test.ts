@@ -13,6 +13,7 @@ import {
   renderPrPreviewComment,
   verifyBrowserSmoke,
 } from '../index.ts';
+import type { BrowserSmokeObservation, DeployPlan } from '../index.ts';
 import {
   checkBareSubpathRedirect,
   checkDeepLinkHtmlRewrite,
@@ -96,13 +97,13 @@ describe('deploy-cli workflow validation and sad-path behavior', () => {
     });
 
     it('should throw a descriptive error when an executed deploy step exits non-zero or fails to spawn', () => {
-      const failingExitPlan = {
+      const failingExitPlan: DeployPlan = {
         mode: 'preview',
         invalidationPaths: [],
         steps: [
           {
             description: 'Simulated non-zero exit',
-            command: process.execPath,
+            command: process.execPath as 'aws',
             args: ['-e', 'process.exit(2)'],
           },
         ],
@@ -113,13 +114,14 @@ describe('deploy-cli workflow validation and sad-path behavior', () => {
         /Step failed \(Simulated non-zero exit\) with exit code 2/,
       );
 
-      const missingBinaryPlan = {
+      const missingBinaryCmd: string = 'nonexistent-cli-binary-xyz-99999';
+      const missingBinaryPlan: DeployPlan = {
         mode: 'preview',
         invalidationPaths: [],
         steps: [
           {
             description: 'Missing binary',
-            command: 'nonexistent-cli-binary-xyz-99999',
+            command: missingBinaryCmd as 'aws',
             args: [],
           },
         ],
@@ -183,6 +185,7 @@ describe('deploy-cli workflow validation and sad-path behavior', () => {
 
       assert.equal(report.ok, false);
       const domCheck = report.checks.find((c) => c.name === 'browser-dom-render');
+      assert.ok(domCheck);
       assert.equal(domCheck.ok, false);
       assert.match(domCheck.detail, /document body is empty/);
     });
@@ -205,12 +208,13 @@ describe('deploy-cli workflow validation and sad-path behavior', () => {
 
       assert.equal(report.ok, false);
       const domCheck = report.checks.find((c) => c.name === 'browser-dom-render');
+      assert.ok(domCheck);
       assert.equal(domCheck.ok, false);
       assert.match(domCheck.detail, /Expected text "Expected Heading" not found/);
     });
 
     it('should ignore favicon 404 by default and flag it when ignoreFavicon404 is false', async () => {
-      const baseObservation = {
+      const baseObservation: BrowserSmokeObservation = {
         engine: 'custom',
         finalUrl: 'https://portal.example.com/',
         title: 'SPA',
@@ -236,14 +240,13 @@ describe('deploy-cli workflow validation and sad-path behavior', () => {
     });
 
     it('should return engine unavailable when runner resolves to null', async () => {
-      const report = await verifyBrowserSmoke({
-        url: 'https://portal.example.com/',
-        runner: async () => null,
-      });
+      const report = await (Reflect.apply(verifyBrowserSmoke, undefined, [
+        { url: 'https://portal.example.com/', runner: async () => null },
+      ]) as ReturnType<typeof verifyBrowserSmoke>);
 
       assert.equal(report.ok, false);
       assert.equal(report.engine, 'unavailable');
-      assert.equal(report.checks[0].name, 'browser-engine');
+      assert.equal(report.checks[0]?.name, 'browser-engine');
     });
   });
 
@@ -281,8 +284,12 @@ describe('deploy-cli workflow validation and sad-path behavior', () => {
         res.end('{}');
       });
 
-      await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
-      const origin = `http://127.0.0.1:${server.address().port}`;
+      await new Promise<void>((resolve) => {
+        server.listen(0, '127.0.0.1', resolve);
+      });
+      const address = server.address();
+      assert.ok(address && typeof address !== 'string');
+      const origin = `http://127.0.0.1:${address.port}`;
 
       try {
         const missing = await checkVersionManifest({

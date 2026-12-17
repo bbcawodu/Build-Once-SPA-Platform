@@ -9,6 +9,7 @@ import {
   normalizeStaticBasePath,
   stampStaticHost,
 } from '../../dist/index.js';
+import type { StampStaticHostResult } from '../../dist/index.js';
 
 describe('stampStaticHost & build-once-spa stamp-static CLI (injectable per platform)', () => {
   it('should normalize base paths and idempotently inject or update <meta name="app-base-path">', () => {
@@ -39,7 +40,8 @@ describe('stampStaticHost & build-once-spa stamp-static CLI (injectable per plat
         '--base-path', '/shared-browser-client-components',
       ]);
       assert.equal(ghRes.ok, true);
-      assert.deepEqual(ghRes.body.data.filesWritten, ['index.html', '404.html', '.nojekyll']);
+      const ghData = ghRes.body.data as StampStaticHostResult | undefined;
+      assert.deepEqual(ghData?.filesWritten, ['index.html', '404.html', '.nojekyll']);
       const gh404 = await fs.readFile(path.join(ghDir, '404.html'), 'utf8');
       assert.ok(gh404.includes('<meta name="app-base-path" content="/shared-browser-client-components" />'));
 

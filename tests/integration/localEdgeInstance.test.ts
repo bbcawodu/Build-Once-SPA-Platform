@@ -1,20 +1,27 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { createLocalEdgeServer } from '../../tools/local-edge-server/server.mjs';
+import { createLocalEdgeServer } from '../../tools/local-edge-server/server.ts';
+import type { LocalEdgeServerOptions } from '../../tools/local-edge-server/server.ts';
 import {
   findSystemChromeExecutable,
   verifyLiveDeployment,
 } from '../../packages/deploy-cli/src/index.ts';
 
-async function startEphemeralServer(options = {}) {
+async function startEphemeralServer(options: LocalEdgeServerOptions = {}) {
   const server = createLocalEdgeServer(options);
-  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  await new Promise<void>((resolve) => {
+    server.listen(0, '127.0.0.1', resolve);
+  });
   const address = server.address();
+  assert.ok(address && typeof address !== 'string');
   const baseUrl = `http://127.0.0.1:${address.port}`;
   return {
     baseUrl,
-    close: () => new Promise((resolve) => server.close(resolve)),
+    close: () =>
+      new Promise<void>((resolve) => {
+        server.close(() => resolve());
+      }),
   };
 }
 
@@ -96,7 +103,7 @@ test('local edge instance enforces preview access gating and TV query-token cook
     assert.match(setCookie, /HttpOnly/);
 
     // Subsequent deep-link request with the cookie succeeds with 200
-    const cookiePair = setCookie.split(';', 1)[0];
+    const cookiePair = setCookie.split(';', 1)[0] ?? '';
     const authed = await fetch(`${instance.baseUrl}/previews/pr-142/items/99`, {
       headers: { cookie: cookiePair },
     });
