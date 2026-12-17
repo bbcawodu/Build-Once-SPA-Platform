@@ -70,6 +70,15 @@ describe('Air-Gapped GovCloud Build-Once & Flight-Test FMV Console POC', () => {
     assert.ok(html.includes('<abbr title='), 'Acronyms must include hover definitions');
     assert.ok(html.includes('id="cold-start-audit-banner"'), 'Cold-start strip must display immediate inline enclave audit status');
     assert.ok(html.includes('id="enclave-audit-results"'), 'Audit verdicts container must expose scroll anchor');
+    assert.ok(html.includes('id="enclave-pm-scorecard"'), 'Audit panel must render prominent PM Plain-English Scorecard');
+    assert.ok(html.includes('4 of 4 Enclave Checks Passed — 0 Rebuilds · 0 Internet Leaks · 1 Security Sign-Off (ATO) Instead of 4'), 'Scorecard must state plain-English enclave verdict');
+    assert.ok(html.includes('What Just Happened (Plain English):'), 'Scorecard must explain what the 4-enclave audit proved');
+    assert.ok(html.includes('✓ PASS · ATTACK BLOCKED (PROTECTED)'), 'Blocked unauthenticated preview must render green/teal PASS protected badge');
+    assert.ok(html.includes('✓ PASS · 0 INTERNET LEAKS'), 'Air-gapped enclaves must render green/teal PASS 0 internet leaks badge');
+    assert.ok(html.includes('✓ PASS · AUTHORIZED ACCESS'), 'Authorized enclave must render green PASS authorized badge');
+    assert.ok(html.includes('HTTP 403') && html.includes('HTTP 200'), 'Technical HTTP status pills must appear alongside PM badges');
+    assert.ok(html.includes('Scenario Tested:') && html.includes('What Happened &amp; Why It Matters:') && html.includes('Technical Proof:'), 'Each verdict card must expose 3 scannable lines');
+    assert.equal(html.includes('✕ DENY') || html.includes('DENY 403') || html.includes('DENY BLOCKED'), false, 'Expected defensive blocks must never render confusing DENY prefixes');
     assert.ok(html.includes('HTTP 403 GovCloud Preview Gate'));
     assert.ok(html.includes('LIVE SYNCHRONIZED TELEMETRY'));
     assert.ok(html.includes('class="active" data-fmv-source="flir-thermal"'));

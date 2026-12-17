@@ -1,3 +1,4 @@
+export * from "./abacPlainCopy.js";
 export * from "./abacRender.js";
 export * from "./abacSimulator.js";
 export * from "./liveNetworkProof.js";

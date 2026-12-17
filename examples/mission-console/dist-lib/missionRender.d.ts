@@ -1,4 +1,4 @@
-import type { EnclaveBoundaryVerdict } from './enclaveAudit.ts';
+import { type EnclaveBoundaryVerdict } from './enclaveAudit.ts';
 import type { MissionNetworkProof } from './liveNetworkProof.ts';
 import { type EnclaveTargetProfile, type FmvSourceTab } from './missionData.ts';
 /** Snapshot of active enclave, Sky-High/Single view, SHA provenance, FMV tab, live fetch proof, and ROI state. */

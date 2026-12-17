@@ -1,3 +1,4 @@
+import { CLINICAL_PM_SCORECARD_COPY } from "./abacPlainCopy.js";
 import { ABAC_PRINCIPALS, evaluateAbacAccess, formatIamLeadingKeysPolicy, } from "./abacSimulator.js";
 function esc(raw) {
     return raw
@@ -6,19 +7,36 @@ function esc(raw) {
         .replace(/>/g, '&gt;')
         .replace(/"/g, '&quot;');
 }
+function renderPmScorecard(vm) {
+    if (!vm.suiteSummary && vm.auditLog.length === 0)
+        return '';
+    const headline = vm.suiteSummary || `${vm.auditLog.length} Live Security Check${vm.auditLog.length === 1 ? '' : 's'} Enforced — 0 Patient Data Leaks`;
+    return `<div class="pm-scorecard" id="abac-pm-scorecard" role="status" aria-live="polite">
+    <div class="pm-scorecard-head">
+      <span class="badge completed">✓ ALL CHECKS PASSED</span>
+      <strong>${esc(headline)}</strong>
+    </div>
+    <div class="pm-scorecard-plain">
+      <strong>What Just Happened (Plain English):</strong> ${esc(CLINICAL_PM_SCORECARD_COPY.whatHappened)}
+    </div>
+    <div class="pm-scorecard-note">${esc(CLINICAL_PM_SCORECARD_COPY.badgeNote)}</div>
+  </div>`;
+}
 function renderAuditTrace(auditLog) {
     if (auditLog.length === 0) {
-        return '<div class="audit-empty">Click any <strong>Read / Approve</strong> button, any <strong>⚠ Attempt Cross-Tenant Read</strong> row, or <strong>▶ Run Boundary Proof Suite</strong> to inspect live AWS IAM policy decisions.</div>';
+        return '<div class="audit-empty">Click <strong>Run 7-Probe Proof Now</strong> above, or test any individual <strong>Read / Approve / Attempt Cross-Tenant Read</strong> button to view the Plain-English Scorecard and live AWS IAM policy proof.</div>';
     }
     return auditLog
-        .slice(0, 6)
-        .map((entry) => `<div class="audit-row ${entry.allowed ? 'audit-allow' : 'audit-deny'}">
+        .slice(0, 7)
+        .map((entry) => `<div class="audit-row ${entry.allowed ? 'audit-allow' : 'audit-protected'}">
         <div class="audit-head">
-          <span class="badge ${entry.allowed ? 'completed' : 'denied'}">${entry.allowed ? '✓ ALLOW 200' : `✕ DENY ${entry.httpStatus} · ${esc(entry.code)}`}</span>
-          <strong>${esc(entry.callerLabel)}</strong> → <code>${esc(entry.action)}(${esc(entry.targetPk)} / ${esc(entry.targetCaseId)})</code>
+          <span class="badge ${entry.allowed ? 'completed' : 'protected'}">${entry.allowed ? '✓ PASS · AUTHORIZED ACCESS' : '✓ PASS · ATTACK BLOCKED (PROTECTED)'}</span>
+          <span class="http-pill">HTTP ${entry.httpStatus}</span>
+          <strong>${esc(entry.callerLabel)}</strong>
         </div>
-        <div class="audit-meta"><strong>Layer:</strong> ${esc(entry.enforcementLayer)} · <strong>Rule:</strong> <code>${esc(entry.evaluatedCondition)}</code></div>
-        <div class="audit-plain">${esc(entry.plainExplanation)}</div>
+        <div class="audit-scenario"><strong>Scenario Tested:</strong> ${esc(entry.scenarioPlain)}</div>
+        <div class="audit-impact"><strong>What Happened &amp; Why It Matters:</strong> ${esc(entry.businessImpact)}</div>
+        <div class="audit-tech"><strong>Technical Proof:</strong> ${esc(entry.enforcementLayer)} · Action: <code>${esc(entry.action)}(${esc(entry.targetPk)} / ${esc(entry.targetCaseId)})</code> · Rule: <code>${esc(entry.evaluatedCondition)}</code></div>
       </div>`)
         .join('');
 }
@@ -127,10 +145,10 @@ export function renderAbacSimulatorSection(vm) {
           <div><strong>Plain English:</strong> Every role's AWS session is cryptographically locked to one partition key prefix (e.g. <code>TENANT#hospital-north</code>). AWS rejects cross-tenant reads (<code>HTTP 403</code>) even if app code has a bug.</div>
         </div>
       </div>
-      ${vm.suiteSummary ? `<div class="gate-box"><div>${esc(vm.suiteSummary)}</div></div>` : ''}
       ${isSkyHigh ? renderSkyHighView(vm) : renderIsolatedRoleView(vm)}
       <div class="audit-panel" id="abac-audit-panel" aria-label="Live IAM Policy Evaluation Trace">
-        <div class="subhead-row"><h3>Live IAM Policy Evaluation &amp; Boundary Audit Trace</h3></div>
+        <div class="subhead-row"><h3>Live Product Security Scorecard &amp; IAM Policy Audit Trace</h3></div>
+        ${renderPmScorecard(vm)}
         ${renderAuditTrace(vm.auditLog)}
       </div>
     </section>

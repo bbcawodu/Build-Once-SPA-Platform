@@ -1,3 +1,4 @@
+export * from './abacPlainCopy.ts';
 export * from './abacRender.ts';
 export * from './abacSimulator.ts';
 export * from './liveNetworkProof.ts';

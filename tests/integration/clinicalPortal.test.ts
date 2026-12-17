@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 
 import {
   ABAC_PRINCIPALS,
+  CLINICAL_PM_SCORECARD_COPY,
   INSTITUTION_MOUNTS,
   SYNTHETIC_INTAKE_CASES,
   evaluateAbacAccess,
@@ -125,7 +126,7 @@ describe('Regulated Clinical & GovCloud Enclave Build-Once Portal', () => {
     const firstPrincipal = ABAC_PRINCIPALS[0];
     assert.ok(firstMount && firstPrincipal);
 
-    const summary = '✓ Automated Boundary Proof Complete: 7/7 IAM LeadingKeys & RBAC assertions enforced.';
+    const summary = CLINICAL_PM_SCORECARD_COPY.headline;
     const postProofHtml = renderClinicalPortalHtml({
       activeMount: firstMount,
       resolvedBasePath: '/hospital-north',
@@ -153,6 +154,15 @@ describe('Regulated Clinical & GovCloud Enclave Build-Once Portal', () => {
     assert.ok(postProofHtml.includes('id="cold-start-proof-banner"'), 'Cold-start strip must display immediate inline proof status');
     assert.ok(postProofHtml.includes('Re-Run 7-Probe Proof (7/7 Passed)'), 'Cold-start CTA label must confirm completion inline');
     assert.ok(postProofHtml.includes('id="abac-proof-results"') && postProofHtml.includes('id="abac-audit-panel"'), 'Scroll anchors for Section 2 audit trace must render');
+    assert.ok(postProofHtml.includes('id="abac-pm-scorecard"'), 'Audit panel must render prominent PM Plain-English Scorecard');
+    assert.ok(postProofHtml.includes('7 of 7 Security Checks Passed — 0 Patient Data Leaks · Safe for Multi-Hospital Scale'), 'Scorecard must state plain-English PM verdict');
+    assert.ok(postProofHtml.includes('What Just Happened (Plain English):'), 'Scorecard must explain what the audit simulated in plain English');
+    assert.ok(postProofHtml.includes('✓ PASS · ATTACK BLOCKED (PROTECTED)'), 'Blocked probes must render green/teal PASS protected badge');
+    assert.ok(postProofHtml.includes('✓ PASS · AUTHORIZED ACCESS'), 'Authorized probes must render green PASS authorized badge');
+    assert.ok(postProofHtml.includes('HTTP 403') && postProofHtml.includes('HTTP 200'), 'Technical HTTP status pills must appear alongside PM badges');
+    assert.ok(postProofHtml.includes('Scenario Tested:') && postProofHtml.includes('What Happened &amp; Why It Matters:') && postProofHtml.includes('Technical Proof:'), 'Each probe card must expose 3 scannable lines');
+    assert.equal(postProofHtml.includes('✕ DENY'), false, 'Expected defensive blocks must never render confusing red ✕ DENY badges');
+    assert.equal((postProofHtml.match(/class="audit-row /g) ?? []).length, 7, 'All 7 boundary suite probes must render without truncation');
   });
 
   it('should emit content-hashed clinical-portal.<hash>.js, runtime bootstrap, and version.json', async () => {

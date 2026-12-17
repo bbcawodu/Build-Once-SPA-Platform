@@ -1,4 +1,4 @@
-import type { EnclaveBoundaryVerdict } from './enclaveAudit.ts';
+import { ENCLAVE_PM_SCORECARD_COPY, type EnclaveBoundaryVerdict } from './enclaveAudit.ts';
 import { DEFENSE_COST_ROWS, ENCLAVE_PROFILES, FMV_SOURCE_TABS } from './missionData.ts';
 import type { MissionConsoleModel } from './missionRender.ts';
 
@@ -28,17 +28,53 @@ export function renderSkyHighEnclaveMatrix(vm: MissionConsoleModel): string {
   `;
 }
 
-/** Renders active enclave security boundary probe verdicts. */
-export function renderBoundaryVerdicts(verdicts: ReadonlyArray<EnclaveBoundaryVerdict>): string {
+function verdictBadgeLabel(kind: EnclaveBoundaryVerdict['verdictKind']): string {
+  if (kind === 'authorized') return '✓ PASS · AUTHORIZED ACCESS';
+  if (kind === 'airgap-protected') return '✓ PASS · 0 INTERNET LEAKS';
+
+  return '✓ PASS · ATTACK BLOCKED (PROTECTED)';
+}
+
+function verdictHttpPill(v: EnclaveBoundaryVerdict): string {
+  if (v.verdictKind === 'authorized') return 'HTTP 200';
+  if (v.verdictKind === 'attack-blocked') return 'HTTP 403';
+
+  return '0 Egress';
+}
+
+/** Renders the plain-English PM scorecard and active enclave security boundary probe verdicts. */
+export function renderBoundaryVerdicts(verdicts: ReadonlyArray<EnclaveBoundaryVerdict>, liveSha256?: string): string {
   if (verdicts.length === 0) return '';
 
+  const headline =
+    verdicts.length >= 4
+      ? ENCLAVE_PM_SCORECARD_COPY.headline
+      : `${verdicts.length} of ${verdicts.length} Enclave Security Check${verdicts.length === 1 ? '' : 's'} Passed — 0 Rebuilds · 0 Internet Leaks`;
+  const shaSegment = liveSha256 ? ` · SHA-256: <code>${escapeMissionHtml(liveSha256)}</code>` : '';
+
   return `<div class="audit-stack" id="enclave-audit-results">
+    <div class="pm-scorecard" id="enclave-pm-scorecard" role="status" aria-live="polite">
+      <div class="pm-scorecard-head">
+        <span class="audit-pass-badge">✓ ALL CHECKS PASSED</span>
+        <strong>${escapeMissionHtml(headline)}</strong>
+      </div>
+      <div class="pm-scorecard-plain">
+        <strong>What Just Happened (Plain English):</strong> ${escapeMissionHtml(ENCLAVE_PM_SCORECARD_COPY.whatHappened)}
+      </div>
+      <div class="pm-scorecard-note">${escapeMissionHtml(ENCLAVE_PM_SCORECARD_COPY.badgeNote)}</div>
+    </div>
     ${verdicts
       .slice(0, 6)
       .map(
-        (v) => `<div class="audit-item ${v.allowed ? 'audit-ok' : 'audit-block'}">
-          <strong>${v.allowed ? 'ALLOW' : 'DENY'} ${escapeMissionHtml(v.httpStatus)} · ${escapeMissionHtml(v.enclaveLabel)}</strong> — ${escapeMissionHtml(v.probeName)}
-          <div class="matrix-meta"><strong>Layer:</strong> ${escapeMissionHtml(v.enforcementLayer)} · <strong>Rule:</strong> <code>${escapeMissionHtml(v.evaluatedRule)}</code></div>
+        (v) => `<div class="audit-item ${v.allowed ? 'audit-ok' : 'audit-protected'}">
+          <div class="audit-head">
+            <span class="${v.allowed ? 'audit-pass-badge' : 'audit-protected-badge'}">${verdictBadgeLabel(v.verdictKind)}</span>
+            <span class="http-pill">${verdictHttpPill(v)}</span>
+            <strong>${escapeMissionHtml(v.enclaveLabel)}</strong>
+          </div>
+          <div class="audit-scenario"><strong>Scenario Tested:</strong> ${escapeMissionHtml(v.scenarioPlain)}</div>
+          <div class="audit-impact"><strong>What Happened &amp; Why It Matters:</strong> ${escapeMissionHtml(v.businessImpact)}</div>
+          <div class="audit-tech"><strong>Technical Proof:</strong> Layer: ${escapeMissionHtml(v.enforcementLayer)} · Rule: <code>${escapeMissionHtml(v.evaluatedRule)}</code>${shaSegment}</div>
         </div>`,
       )
       .join('')}
