@@ -133,5 +133,34 @@ export const CLINICAL_PORTAL_STYLES = `
   }
   .badge.completed { background: rgba(34, 197, 94, 0.16); color: #86efac; }
   .badge.pending { background: rgba(245, 185, 66, 0.16); color: #fde047; }
+  .badge.denied { background: rgba(239, 68, 68, 0.2); color: #fca5a5; }
+  .subhead-row { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.6rem; }
+  .subhead-row h3 { margin: 0; font-size: 0.92rem; color: #dbeafe; }
+  .hint-txt { margin: 0; font-size: 0.85rem; color: #9ec0de; }
+  .matrix-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 0.7rem; }
+  .matrix-card { background: #091320; border: 1px solid rgba(148, 184, 218, 0.2); border-radius: 10px; padding: 0.8rem 0.9rem; display: grid; gap: 0.45rem; }
+  .matrix-top { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; font-size: 0.88rem; }
+  .matrix-meta { font-size: 0.78rem; color: #9ec0de; }
+  .pk-tag { background: rgba(56, 217, 245, 0.12); color: #7dd3fc; padding: 0.12rem 0.38rem; border-radius: 5px; font: 600 0.74rem ui-monospace, monospace; }
+  .policy-box { background: #091320; border: 1px solid rgba(56, 217, 245, 0.28); border-radius: 10px; padding: 0.85rem 1rem; display: grid; gap: 0.55rem; font-size: 0.85rem; }
+  .split-tables { display: grid; grid-template-columns: 1fr 1fr; gap: 0.85rem; }
+  .partition-col { border-radius: 11px; padding: 0.85rem; display: grid; gap: 0.55rem; align-content: start; }
+  .partition-col h3 { margin: 0; font-size: 0.86rem; }
+  .allow-col { background: rgba(34, 197, 94, 0.06); border: 1px solid rgba(34, 197, 94, 0.34); }
+  .block-col { background: rgba(239, 68, 68, 0.06); border: 1px solid rgba(239, 68, 68, 0.38); }
+  .blocked-row { border-color: rgba(239, 68, 68, 0.32); background: rgba(30, 12, 18, 0.72); }
+  .danger-btn { border-color: rgba(239, 68, 68, 0.55); background: rgba(153, 27, 27, 0.38); color: #fecaca; }
+  .audit-panel { background: #070f19; border: 1px solid rgba(148, 184, 218, 0.2); border-radius: 11px; padding: 0.85rem 1rem; display: grid; gap: 0.55rem; }
+  .audit-empty { font-size: 0.83rem; color: #8eb0cf; }
+  .audit-row { border-radius: 9px; padding: 0.65rem 0.8rem; display: grid; gap: 0.25rem; font-size: 0.81rem; }
+  .audit-allow { background: rgba(34, 197, 94, 0.09); border-left: 3px solid #22c55e; }
+  .audit-deny { background: rgba(239, 68, 68, 0.1); border-left: 3px solid #ef4444; }
+  .audit-head { display: flex; flex-wrap: wrap; align-items: center; gap: 0.45rem; }
+  .audit-meta { color: #b6d0e8; font-size: 0.77rem; }
+  .audit-plain { color: #dcebf9; font-size: 0.79rem; }
+  .cold-start-strip { background: #0f2035; border: 1px solid rgba(56, 217, 245, 0.42); border-inline-start: 4px solid #38d9f5; border-radius: 12px; padding: 0.85rem 1rem; display: grid; gap: 0.6rem; font-size: 0.83rem; }
+  .cold-steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 0.55rem; }
+  .cold-step { background: rgba(6, 14, 24, 0.65); border: 1px solid rgba(148, 184, 218, 0.2); border-radius: 8px; padding: 0.58rem 0.72rem; color: #c8def2; }
+  @media (max-width: 860px) { .split-tables { grid-template-columns: 1fr; } }
   a { color: #38d9f5; }
 `;

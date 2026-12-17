@@ -176,6 +176,18 @@ export const MISSION_CONSOLE_STYLES = `
     flex-wrap: wrap;
     gap: 0.65rem;
   }
+  .matrix-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(245px, 1fr)); gap: 0.7rem; }
+  .matrix-card { background: #070e18; border: 1px solid rgba(148, 184, 218, 0.22); border-radius: 10px; padding: 0.78rem 0.88rem; display: grid; gap: 0.42rem; font-size: 0.82rem; }
+  .matrix-active { border-color: #38d9f5; box-shadow: 0 0 0 1px rgba(56, 217, 245, 0.35); }
+  .matrix-meta { font-size: 0.77rem; color: #9ec0de; word-break: break-all; }
+  .badge-chip { font: 700 0.69rem ui-monospace, monospace; padding: 0.16rem 0.48rem; border-radius: 999px; background: rgba(56, 217, 245, 0.14); color: #7dd3fc; }
+  .audit-stack { display: grid; gap: 0.45rem; }
+  .audit-item { border-radius: 8px; padding: 0.62rem 0.8rem; font-size: 0.8rem; display: grid; gap: 0.2rem; }
+  .audit-ok { background: rgba(34, 197, 94, 0.09); border-left: 3px solid #22c55e; }
+  .audit-block { background: rgba(245, 185, 66, 0.11); border-left: 3px solid #f5b942; }
+  .cold-start-strip { background: #0d1d31; border: 1px solid rgba(56, 217, 245, 0.42); border-inline-start: 4px solid #38d9f5; border-radius: 12px; padding: 0.85rem 1rem; display: grid; gap: 0.6rem; font-size: 0.82rem; }
+  .cold-steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 0.55rem; }
+  .cold-step { background: rgba(5, 11, 20, 0.68); border: 1px solid rgba(148, 184, 218, 0.2); border-radius: 8px; padding: 0.55rem 0.7rem; color: #c8def2; }
   a { color: #38d9f5; }
   @media (max-width: 860px) { .fmv-grid, .cost-row, .diff-grid { grid-template-columns: 1fr; } }
 `;

@@ -1,3 +1,4 @@
+import type { EnclaveBoundaryVerdict } from './enclaveAudit.ts';
 import type { MissionNetworkProof } from './liveNetworkProof.ts';
 import {
   DEFENSE_COST_ROWS,
@@ -8,9 +9,11 @@ import {
 } from './missionData.ts';
 import { MISSION_CONSOLE_STYLES } from './missionStyles.ts';
 
-/** Snapshot of active enclave, SHA provenance, FMV tab, live fetch proof, and ROI calculator state. */
+/** Snapshot of active enclave, Sky-High/Single view, SHA provenance, FMV tab, live fetch proof, and ROI state. */
 export interface MissionConsoleModel {
   enclave: EnclaveTargetProfile;
+  enclaveViewMode: 'sky-high-matrix' | 'single-enclave';
+  boundaryVerdicts: ReadonlyArray<EnclaveBoundaryVerdict>;
   resolvedBasePath: string;
   browserPathname: string;
   assetUrl: string;
@@ -29,10 +32,47 @@ function escapeHtml(raw: string): string {
   return raw.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
 
+function renderSkyHighEnclaveMatrix(vm: MissionConsoleModel): string {
+  return `
+    <div class="matrix-grid">
+      ${ENCLAVE_PROFILES.map((p) => {
+        const isCurrent = p.id === vm.enclave.id;
+        return `<div class="matrix-card ${isCurrent ? 'matrix-active' : ''}">
+          <div class="panel-head">
+            <strong>${escapeHtml(p.label)}</strong>
+            <span class="badge-chip">${escapeHtml(p.previewGate ? 'Edge 403 Gated' : p.protocol === 'file:' ? 'Offline file://' : 'Same SHA · 200')}</span>
+          </div>
+          <div class="matrix-meta">Tier: <strong>${escapeHtml(p.classificationTier)}</strong></div>
+          <div class="matrix-meta">Mount: <code>${escapeHtml(p.pathname)}</code></div>
+          <div class="matrix-meta">Artifact SHA-256: <code>${escapeHtml(vm.networkProof.liveSha256)}</code> (0 rebuilds)</div>
+          <button type="button" class="${isCurrent ? 'active' : ''}" data-enclave-id="${escapeHtml(p.id)}">Isolate &amp; Inspect Enclave →</button>
+        </div>`;
+      }).join('')}
+    </div>
+  `;
+}
+
+function renderBoundaryVerdicts(verdicts: ReadonlyArray<EnclaveBoundaryVerdict>): string {
+  if (verdicts.length === 0) return '';
+
+  return `<div class="audit-stack">
+    ${verdicts
+      .slice(0, 6)
+      .map(
+        (v) => `<div class="audit-item ${v.allowed ? 'audit-ok' : 'audit-block'}">
+          <strong>${v.allowed ? '✓' : '🛡'} ${escapeHtml(v.httpStatus)} · ${escapeHtml(v.enclaveLabel)}</strong> — ${escapeHtml(v.probeName)}
+          <div class="matrix-meta"><strong>Layer:</strong> ${escapeHtml(v.enforcementLayer)} · <strong>Rule:</strong> <code>${escapeHtml(v.evaluatedRule)}</code></div>
+        </div>`,
+      )
+      .join('')}
+  </div>`;
+}
+
 /** Pure HTML renderer for the Air-Gapped GovCloud Build-Once & Flight-Test FMV Console. */
 export function renderMissionConsoleHtml(vm: MissionConsoleModel): string {
   const gated = vm.enclave.previewGate && !vm.previewUnlocked;
   const isLocal = vm.activeSourceId === 'local-file';
+  const isSkyHigh = vm.enclaveViewMode === 'sky-high-matrix';
   const avoidedRebuildsYr = Math.max(1, vm.calcEnclaves - 1) * vm.calcReleasesPerMonth * 12;
   const savedHoursYr = Math.round(avoidedRebuildsYr * 1.4);
   const savedDollarsYr = savedHoursYr * 135;
@@ -44,17 +84,38 @@ export function renderMissionConsoleHtml(vm: MissionConsoleModel): string {
         <div>
           <div class="kicker">AWS GovCloud · Air-Gapped Build-Once SPA · Flight-Test FMV Console</div>
           <h1>Zero-Rebuild Enclave Delivery &amp; Offline FMV Telemetry Console</h1>
-          <p class="sub">Standard web apps hardcode <code>/assets/</code> at build time, forcing separate CI rebuilds and security re-scans for every enclave. This live console runs the <strong>exact same SHA-256 artifact</strong> across NIPR Dev, GovCloud PR Previews, Air-Gapped SCIFs, and Offline <code>file://</code> Lab Rigs — paired with an offline EO/IR &amp; local-file FMV review console.</p>
+          <p class="sub">Start from the <strong>Sky-High 4-Enclave Overview</strong> to see one immutable SHA-256 artifact span NIPR Dev, GovCloud IL4/5 PR Previews, Air-Gapped SCIFs, and Offline <code>file://</code> Lab Rigs — then isolate into any enclave to test edge gates and offline EO/IR flight-test playback.</p>
         </div>
         <span class="status-pill">● 0 External PaaS · 0 NAT Gateways</span>
       </header>
 
+      <section class="cold-start-strip" aria-label="30-Second Guided Walk-In Proof">
+        <div class="panel-head">
+          <strong>🧭 Walk In Cold? 30-Second Guided Proof (Dev · Program Lead · Flight-Test Operator)</strong>
+          <button type="button" class="primary" id="btn-cold-start-audit">▶ Run 4-Enclave Audit Now</button>
+        </div>
+        <div class="cold-steps">
+          <div class="cold-step"><strong>1. View All 4 Enclaves:</strong> Compare NIPR, GovCloud IL4/5, Air-Gapped SCIF &amp; <code>file://</code> sharing one live Web Crypto <code>SHA-256</code> hash with 0 rebuilds.</div>
+          <div class="cold-step"><strong>2. Probe Security Boundaries:</strong> Click <strong>Isolate &amp; Inspect Enclave →</strong> or <strong>▶ Run 4-Enclave Audit</strong> to verify HTTP 403 GovCloud preview gates &amp; 0-egress rules.</div>
+          <div class="cold-step"><strong>3. Test Offline FMV Console:</strong> Switch Daylight / FLIR Thermal / Local Video, step frames (<code>-1/+1</code>), tag anomalies &amp; export JSON offline.</div>
+        </div>
+      </section>
+
       <section class="panel" aria-label="Air-Gapped Low-to-High Enclave Promotion">
         <div class="panel-head">
-          <h2>1. Air-Gapped Low-to-High Enclave Promotion (Zero Rebuild Proof)</h2>
-          <button type="button" class="secondary-cta" id="btn-promote-next">Promote Same SHA to Next Enclave →</button>
+          <h2>1. Air-Gapped Low-to-High Enclave Promotion (Sky-High Overview → Isolated Probe)</h2>
+          <div class="btn-row" role="tablist" aria-label="Enclave View Mode">
+            <button type="button" role="tab" aria-selected="${isSkyHigh}" class="${isSkyHigh ? 'active' : ''}" data-enclave-view="sky-high-matrix">☁️ Sky-High All-Enclave Matrix (4)</button>
+            <button type="button" role="tab" aria-selected="${!isSkyHigh}" class="${!isSkyHigh ? 'active' : ''}" data-enclave-view="single-enclave">🔒 Single-Enclave Boundary Inspector</button>
+          </div>
         </div>
-        <p class="problem-note"><strong>What this proves:</strong> Click each enclave step below to simulate moving one compiled artifact from Unclassified Dev → GovCloud → Air-Gapped SCIF → Offline Test-Stand. Watch the left card (where a standard React/Vite SPA breaks with 404s and forces a rebuild) vs. the right card (where <code>@build-once-spa/runtime-base-path</code> resolves assets live with <strong>zero rebuilds and an identical SHA-256 hash</strong>).</p>
+        <p class="problem-note"><strong>Why this matters:</strong> Standard web apps hardcode <code>/assets/</code> at compile time, forcing 4 separate CI rebuilds and invalidating ATO hashes on the high side. Use the Sky-High Matrix to inspect all 4 enclaves at once, or click any enclave below to verify live <code>fetch()</code> + Web Crypto <code>SHA-256</code> parity and test boundary enforcement.</p>
+        <div class="btn-row">
+          <button type="button" class="primary" id="btn-audit-all-enclaves">▶ Verify All 4 Enclave Boundaries (Zero-Rebuild Audit)</button>
+          <button type="button" class="secondary-cta" id="btn-promote-next">Promote Same SHA to Next Enclave →</button>
+          <button type="button" id="btn-probe-enclave-boundary">⚠ Probe Active Enclave Security Boundary</button>
+        </div>
+        ${isSkyHigh ? renderSkyHighEnclaveMatrix(vm) : ''}
         <div class="btn-row" role="tablist" aria-label="Enclave Promotion Stages">
           ${ENCLAVE_PROFILES.map((p) => {
             const on = p.id === vm.enclave.id;
@@ -69,6 +130,7 @@ export function renderMissionConsoleHtml(vm: MissionConsoleModel): string {
               </div>`
             : ''
         }
+        ${renderBoundaryVerdicts(vm.boundaryVerdicts)}
         <div class="diff-grid">
           <div class="diff-card diff-fail">
             <span class="diff-title">✕ Live Browser Probe: Standard Hardcoded SPA</span>

@@ -106,6 +106,11 @@ describe('Live Headless Browser Subpath Routing & Hydration E2E (RFC-001 SHOULD 
 
       const clinicalRootDom = await runChrome('/Build-Once-SPA-Platform/');
       assert.equal(clinicalRootDom.includes('Loading Regulated Build-Once Portal'), false, 'Clinical portal must not hang on boot placeholder');
+      assert.ok(clinicalRootDom.includes('30-Second Guided Proof'), 'RFC-001 §10.6 Level 1: Cold-start 30-second walk-in strip must render');
+      assert.ok(clinicalRootDom.includes('Sky-High Control-Plane Inventory'), 'RFC-001 §10.6 Level 1: Sky-High overview baseline must render populated');
+      assert.ok(clinicalRootDom.includes('CASE-1042') && clinicalRootDom.includes('ATO-9001'), 'RFC-001 §10.6 Level 1: Populated non-empty initial records required');
+      assert.ok(clinicalRootDom.includes('aria-selected="true" class="active"'), 'RFC-001 §10.6 Level 1: Active tab affordance must be highlighted');
+      assert.ok(clinicalRootDom.includes('diff-fail') && clinicalRootDom.includes('diff-pass'), 'RFC-001 §10.6 Level 1: Before-vs-After contrast must render');
       assert.ok(clinicalRootDom.includes('/Build-Once-SPA-Platform/hospital-north/cases'), 'Clinical portal must push real subpath URL');
       assert.ok(/SHA-256:\s*[a-f0-9]{16}/.test(clinicalRootDom), 'Clinical portal must compute live browser Web Crypto SHA-256');
       assert.ok(clinicalRootDom.includes('404 Not Found'), 'Clinical portal live probe must prove unprefixed /assets/ fails with 404');
@@ -115,6 +120,8 @@ describe('Live Headless Browser Subpath Routing & Hydration E2E (RFC-001 SHOULD 
 
       const defenseRootDom = await runChrome('/Build-Once-SPA-Platform/defense/');
       assert.equal(defenseRootDom.includes('Booting Air-Gapped Mission'), false, 'Defense console must not hang on boot placeholder');
+      assert.ok(defenseRootDom.includes('30-Second Guided Proof'), 'RFC-001 §10.6 Level 1: Defense console cold-start strip must render');
+      assert.ok(defenseRootDom.includes('Sky-High All-Enclave Matrix'), 'RFC-001 §10.6 Level 1: Sky-High 4-enclave matrix must render');
       assert.ok(defenseRootDom.includes('/Build-Once-SPA-Platform/defense/#/enclave/nipr-dev'), 'Defense console must push real enclave URL');
       assert.ok(defenseRootDom.includes('class="active" data-fmv-source="eo-daylight"'), 'Active FMV tab must highlight');
       assert.ok(/SHA-256:\s*[a-f0-9]{16}/.test(defenseRootDom), 'Defense console must compute live browser Web Crypto SHA-256');

@@ -8,14 +8,16 @@ import {
   DEFENSE_COST_ROWS,
   ENCLAVE_PROFILES,
   computeTelemetryAtTime,
+  evaluateEnclaveBoundaryProbe,
   renderMissionConsoleHtml,
+  runAllEnclaveBoundaryAudit,
 } from '../../examples/mission-console/dist-lib/index.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const MISSION_DIST = path.resolve(__dirname, '../../examples/mission-console/dist');
 
 describe('Air-Gapped GovCloud Build-Once & Flight-Test FMV Console POC', () => {
-  it('should compute deterministic frame telemetry and render all 4 enclave profiles + cost rows', () => {
+  it('should compute deterministic frame telemetry, enforce enclave boundary probes, and render Sky-High + Single views', () => {
     const t0 = computeTelemetryAtTime(0);
     const t10 = computeTelemetryAtTime(10);
     assert.equal(t0.frameNum, 0);
@@ -23,11 +25,27 @@ describe('Air-Gapped GovCloud Build-Once & Flight-Test FMV Console POC', () => {
     assert.ok(t10.altitudeFt > 27000 && t10.airspeedKts > 350);
 
     const gov = ENCLAVE_PROFILES.find((e) => e.id === 'govcloud-stg');
-    assert.ok(gov);
+    const scif = ENCLAVE_PROFILES.find((e) => e.id === 'airgap-scif');
+    assert.ok(gov && scif);
+
+    const govBlock = evaluateEnclaveBoundaryProbe(gov, 'unauthenticated-access', false);
+    assert.equal(govBlock.allowed, false);
+    assert.equal(govBlock.httpStatus, '403 Forbidden');
+
+    const scifBlock = evaluateEnclaveBoundaryProbe(scif, 'external-cdn-egress', false);
+    assert.equal(scifBlock.allowed, false);
+    assert.equal(scifBlock.httpStatus, 'BLOCKED (0 Egress)');
+
+    const audit = runAllEnclaveBoundaryAudit(false);
+    assert.equal(audit.totalChecks, 4);
+    assert.equal(audit.enforcedChecks, 4);
+
     const html = renderMissionConsoleHtml({
       enclave: gov,
+      enclaveViewMode: 'sky-high-matrix',
+      boundaryVerdicts: audit.verdicts,
       resolvedBasePath: '/govcloud/previews/pr-208',
-      browserPathname: '/Build-Once-SPA-Platform/defense/enclave/govcloud-stg',
+      browserPathname: '/Build-Once-SPA-Platform/defense/#/enclave/govcloud-stg',
       assetUrl: '/govcloud/previews/pr-208/assets/mission-console.js',
       versionSha: 'abc12345',
       networkProof: {
@@ -46,6 +64,7 @@ describe('Air-Gapped GovCloud Build-Once & Flight-Test FMV Console POC', () => {
       calcReleasesPerMonth: 8,
     });
 
+    assert.ok(html.includes('Sky-High All-Enclave Matrix'));
     assert.ok(html.includes('HTTP 403 GovCloud Preview Gate'));
     assert.ok(html.includes('LIVE SYNCHRONIZED TELEMETRY'));
     assert.ok(html.includes('class="active" data-fmv-source="flir-thermal"'));

@@ -1,3 +1,5 @@
+import { renderAbacSimulatorSection } from './abacRender.ts';
+import type { AbacPolicyDecision, AbacPrincipalProfile } from './abacSimulator.ts';
 import type { LiveNetworkProof } from './liveNetworkProof.ts';
 import {
   INSTITUTION_MOUNTS,
@@ -6,17 +8,19 @@ import {
 } from './portalData.ts';
 import { CLINICAL_PORTAL_STYLES } from './portalStyles.ts';
 
-/** Runtime telemetry, live fetch proof, ABAC audit, and cost calculator state. */
+/** Runtime telemetry, live fetch proof, Sky-High/Isolated ABAC state, and cost calculator state. */
 export interface PortalViewModel {
   activeMount: InstitutionMountProfile;
   resolvedBasePath: string;
   browserPathname: string;
   assetUrl: string;
   previewUnlocked: boolean;
-  statusFilter: string;
+  abacViewMode: 'sky-high-admin' | 'isolated-role';
+  activePrincipal: AbacPrincipalProfile;
   versionSha: string;
   cases: ReadonlyArray<SyntheticIntakeCase>;
-  abacAuditMessage: string;
+  auditLog: ReadonlyArray<AbacPolicyDecision>;
+  suiteSummary: string;
   networkProof: LiveNetworkProof;
   calcTenants: number;
   calcSeats: number;
@@ -30,13 +34,8 @@ function escapeHtml(raw: string): string {
     .replace(/"/g, '&quot;');
 }
 
-/** Pure HTML renderer proving live URL subpath routing, browser SHA-256 verification, and ABAC isolation. */
+/** Pure HTML renderer proving live URL subpath routing, browser SHA-256 verification, and 4-stage ABAC isolation. */
 export function renderClinicalPortalHtml(vm: PortalViewModel): string {
-  const filteredCases = vm.cases.filter(
-    (c) =>
-      (c.institutionId === vm.activeMount.id || vm.statusFilter === 'all-orgs') &&
-      (vm.statusFilter === 'all' || vm.statusFilter === 'all-orgs' || c.status === vm.statusFilter),
-  );
   const blockedByGate = vm.activeMount.previewTokenRequired && !vm.previewUnlocked;
   const paasAnnual = vm.calcTenants * 4800 + vm.calcSeats * 2400 + 18000;
   const awsAnnual = Math.max(12, vm.calcTenants * 6);
@@ -49,13 +48,25 @@ export function renderClinicalPortalHtml(vm: PortalViewModel): string {
         <div>
           <div class="kicker">Build-Once-SPA-Platform · Regulated AWS Private Residency Proof</div>
           <h1>${escapeHtml(vm.activeMount.name)}</h1>
-          <p class="sub">Proves <strong>one immutable SHA-256 web bundle</strong> runs unchanged across hospital subpaths, gated clinical PR previews, and GovCloud enclaves — changing the <strong>real browser URL</strong> and running a <strong>live browser fetch() + SHA-256 check</strong> with zero rebuilds and zero third-party PaaS transit.</p>
+          <p class="sub">Proves <strong>one immutable SHA-256 web bundle</strong> runs unchanged across hospital subpaths, gated clinical PR previews, and GovCloud enclaves — paired with a <strong>Sky-High Admin → Isolated Site/Role IAM LeadingKeys ABAC</strong> proof console.</p>
         </div>
         <span class="pill">● ${escapeHtml(vm.activeMount.sector)}</span>
       </header>
 
+      <section class="cold-start-strip" aria-label="30-Second Guided Walk-In Proof">
+        <div class="subhead-row">
+          <strong>🧭 Walk In Cold? 30-Second Guided Proof (Dev · Product · Operator)</strong>
+          <button type="button" class="primary" id="btn-cold-start-proof">▶ Run 7-Probe Proof Now</button>
+        </div>
+        <div class="cold-steps">
+          <div class="cold-step"><strong>1. Switch Hospital Prefix:</strong> Click any tab in Section 1 and watch your real browser URL + live Web Crypto <code>SHA-256</code> stay byte-identical with 0 rebuilds.</div>
+          <div class="cold-step"><strong>2. Drop Admin → Isolated Role:</strong> In Section 2, see all sites in <em>Sky-High Admin</em>, then click <strong>Isolate as Role →</strong> to lock the session to one hospital.</div>
+          <div class="cold-step"><strong>3. Attack Neighboring Tenant:</strong> Click <strong>⚠ Attempt Cross-Tenant Read</strong> on any redacted row to verify AWS IAM <code>dynamodb:LeadingKeys</code> blocks it (<code>HTTP 403</code>).</div>
+        </div>
+      </section>
+
       <section class="panel" aria-label="Multi-Institution Mount Switcher">
-        <div class="btn-row" style="justify-content:space-between;align-items:center;">
+        <div class="subhead-row">
           <h2>1. Live Browser Subpath Routing &amp; Real fetch() SHA-256 Proof</h2>
           <button type="button" id="btn-run-probe">↻ Re-Run Live fetch() + SHA-256 Check</button>
         </div>
@@ -66,6 +77,14 @@ export function renderClinicalPortalHtml(vm: PortalViewModel): string {
             return `<button type="button" role="tab" aria-selected="${on}" class="${on ? 'active' : ''}" data-mount-id="${escapeHtml(m.id)}">${escapeHtml(m.name)} (${escapeHtml(m.mountPrefix)})</button>`;
           }).join('')}
         </div>
+        ${
+          blockedByGate
+            ? `<div class="gate-box">
+                <div><strong>HTTP 403 Preview Gate Active:</strong> Ephemeral preview <code>/previews/pr-142</code> blocks unauthenticated viewers at CloudFront until a signed <code>?preview_token</code> sets an <code>HttpOnly; Secure</code> cookie.</div>
+                <button type="button" class="primary" id="btn-unlock-preview">Simulate ?preview_token=clinical-qa-2026 (302 Cookie)</button>
+              </div>`
+            : ''
+        }
         <div class="diff-grid">
           <div class="diff-card diff-fail">
             <span class="diff-title">✕ Live Browser Probe: Standard Hardcoded SPA</span>
@@ -86,36 +105,13 @@ export function renderClinicalPortalHtml(vm: PortalViewModel): string {
         </div>
       </section>
 
-      <section class="panel" aria-label="Tenant Isolation and ABAC Demo">
-        <h2>2. Interactive Tenant Isolation &amp; IAM LeadingKeys ABAC Simulator</h2>
-        <p class="problem-note"><strong>Why this section exists:</strong> Sharing one build-once frontend across multiple hospitals or enclaves only works in HIPAA/GovCloud if tenant data is strictly isolated at the AWS IAM layer (<code>dynamodb:LeadingKeys</code> = <code>TENANT#${escapeHtml(vm.activeMount.id)}</code>). Try adding a tenant-scoped synthetic case or triggering an illegal cross-tenant read below.</p>
-        ${
-          blockedByGate
-            ? `<div class="gate-box">
-                <div><strong>HTTP 403 Preview Gate Active:</strong> Ephemeral preview <code>/previews/pr-142</code> blocks unauthenticated viewers at CloudFront until a signed <code>?preview_token</code> sets an <code>HttpOnly; Secure</code> cookie.</div>
-                <button type="button" class="primary" id="btn-unlock-preview">Simulate ?preview_token=clinical-qa-2026 (302 Cookie)</button>
-              </div>`
-            : `<div class="btn-row">
-                <button type="button" class="${vm.statusFilter === 'all' ? 'active' : ''}" data-status="all">Active Tenant Queue (${filteredCases.length})</button>
-                <button type="button" class="${vm.statusFilter === 'ready' ? 'active' : ''}" data-status="ready">Ready</button>
-                <button type="button" class="${vm.statusFilter === 'pending' ? 'active' : ''}" data-status="pending">Pending</button>
-                <button type="button" class="${vm.statusFilter === 'completed' ? 'active' : ''}" data-status="completed">Completed</button>
-                <button type="button" class="primary" id="btn-add-case">+ Add Tenant-Scoped Case</button>
-                <button type="button" id="btn-cross-tenant-attack">⚠ Test Cross-Tenant Read Attack</button>
-              </div>
-              ${vm.abacAuditMessage ? `<div class="gate-box"><div>${escapeHtml(vm.abacAuditMessage)}</div></div>` : ''}
-              <div class="case-list">
-                ${filteredCases
-                  .map(
-                    (c) => `<div class="case-row">
-                      <div><span class="case-id">${escapeHtml(c.caseId)}</span><strong>${escapeHtml(c.program)}</strong> · <span>${escapeHtml(c.coordinator)}</span> <small style="color:#7ea3c4;">(PK: TENANT#${escapeHtml(c.institutionId)})</small></div>
-                      <div><span class="badge ${escapeHtml(c.status)}">${escapeHtml(c.status)}</span> <small>${escapeHtml(c.slaLabel)}</small></div>
-                    </div>`,
-                  )
-                  .join('')}
-              </div>`
-        }
-      </section>
+      ${renderAbacSimulatorSection({
+        viewMode: vm.abacViewMode,
+        activePrincipal: vm.activePrincipal,
+        cases: vm.cases,
+        auditLog: vm.auditLog,
+        suiteSummary: vm.suiteSummary,
+      })}
 
       <section class="panel" aria-label="Private AWS Cost Calculator">
         <h2>3. Interactive Private AWS vs. Enterprise PaaS + HIPAA BAA Cost Calculator</h2>

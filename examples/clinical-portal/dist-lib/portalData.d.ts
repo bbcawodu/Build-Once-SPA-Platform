@@ -12,6 +12,7 @@ export interface InstitutionMountProfile {
 export interface SyntheticIntakeCase {
     caseId: string;
     institutionId: string;
+    group: string;
     program: string;
     coordinator: string;
     status: 'pending' | 'ready' | 'completed';

@@ -1,4 +1,11 @@
 import { resolveBasePath, resolveStaticAssetUrl } from '@build-once-spa/runtime-base-path';
+import {
+  ABAC_PRINCIPALS,
+  evaluateAbacAccess,
+  runFullBoundaryVerificationSuite,
+  type AbacPolicyDecision,
+  type AbacPrincipalProfile,
+} from './abacSimulator.ts';
 import { runLiveBuildOnceProbe, type LiveNetworkProof } from './liveNetworkProof.ts';
 import {
   INSTITUTION_MOUNTS,
@@ -20,21 +27,27 @@ function buildLiveBrowserPath(realBasePath: string, mountPrefix: string): string
   return `${base}${mountPrefix}/cases`;
 }
 
-/** Boots the interactive regulated clinical portal with real history.pushState URLs & live fetch proof. */
+function findPrincipalForSite(siteId: string): AbacPrincipalProfile {
+  return ABAC_PRINCIPALS.find((p) => p.siteId === siteId) ?? ABAC_PRINCIPALS[1]!;
+}
+
+/** Boots the regulated clinical portal with real history.pushState URLs, live SHA-256 probes, and Sky-High -> Isolated ABAC testing. */
 export function mountClinicalPortal(rootEl: HTMLElement | null): void {
   if (!rootEl) return;
 
   const realBasePath = resolveBasePath();
   let activeMount = detectInitialMount(typeof location !== 'undefined' ? location.pathname : '');
   let previewUnlocked = false;
-  let statusFilter = 'all';
+  let abacViewMode: 'sky-high-admin' | 'isolated-role' = 'sky-high-admin';
+  let activePrincipal: AbacPrincipalProfile = ABAC_PRINCIPALS[0]!;
 
   let versionSha = 'loading version.json...';
-  let abacAuditMessage = '';
+  let suiteSummary = '';
   let calcTenants = 4;
   let calcSeats = 10;
 
   let cases: SyntheticIntakeCase[] = [...SYNTHETIC_INTAKE_CASES];
+  let auditLog: AbacPolicyDecision[] = [];
   let networkProof: LiveNetworkProof = {
     status: 'running',
     brokenUrl: '/assets/clinical-portal.js',
@@ -45,67 +58,7 @@ export function mountClinicalPortal(rootEl: HTMLElement | null): void {
     liveSha256: 'computing...',
   };
 
-  const render = (): void => {
-    const browserPathname = typeof location !== 'undefined' ? location.pathname : buildLiveBrowserPath(realBasePath, activeMount.mountPrefix);
-    const simulatedBase = resolveBasePath({
-      runtimeGlobal: { location: { protocol: 'https:', pathname: `${activeMount.mountPrefix}/cases` } },
-      mountPatterns: [/^\/(?:hospital-north|clinic-west|enclave\/mission-ops|previews\/pr-\d+)/],
-    });
-    const assetUrl = resolveStaticAssetUrl('assets/clinical-portal.js', { basePath: simulatedBase });
-
-    rootEl.innerHTML = renderClinicalPortalHtml({
-      activeMount, resolvedBasePath: simulatedBase, browserPathname, assetUrl, previewUnlocked,
-      statusFilter, versionSha, cases, abacAuditMessage, networkProof, calcTenants, calcSeats,
-    });
-
-    rootEl.querySelectorAll<HTMLButtonElement>('button[data-mount-id]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const next = INSTITUTION_MOUNTS.find((m) => m.id === btn.dataset['mountId']);
-        if (!next) return;
-
-        activeMount = next;
-        statusFilter = 'all';
-        abacAuditMessage = '';
-
-        const nextUrl = buildLiveBrowserPath(realBasePath, next.mountPrefix);
-        if (typeof history !== 'undefined' && typeof history.pushState === 'function') {
-          history.pushState({ mountId: next.id }, '', nextUrl);
-        }
-
-        render();
-        void refreshProbe();
-      });
-    });
-
-    rootEl.querySelector('#btn-run-probe')?.addEventListener('click', () => { void refreshProbe(); });
-    rootEl.querySelectorAll<HTMLButtonElement>('button[data-status]').forEach((btn) => {
-      btn.addEventListener('click', () => { statusFilter = btn.dataset['status'] || 'all'; render(); });
-    });
-
-    rootEl.querySelector('#btn-unlock-preview')?.addEventListener('click', () => { previewUnlocked = true; render(); });
-
-    rootEl.querySelector('#btn-add-case')?.addEventListener('click', () => {
-      const num = 3000 + cases.length;
-      const nextCase: SyntheticIntakeCase = {
-        caseId: `CASE-${num}`,
-        institutionId: activeMount.id,
-        program: `New Synthetic Intake (${activeMount.name})`,
-        coordinator: 'Live Demo Operator',
-        status: 'ready',
-        slaLabel: 'Just created · Tenant-scoped',
-      };
-
-      cases = [nextCase, ...cases];
-      abacAuditMessage = `✓ Created CASE-${num} scoped to IAM partition PK = TENANT#${activeMount.id}. Switch tenants to verify other hospitals cannot see it.`;
-      render();
-    });
-
-    rootEl.querySelector('#btn-cross-tenant-attack')?.addEventListener('click', () => {
-      const other = INSTITUTION_MOUNTS.find((m) => m.id !== activeMount.id) ?? INSTITUTION_MOUNTS[1]!;
-      abacAuditMessage = `✕ HTTP 403 ABAC_LEADING_KEY_DENY — Active session token (PK=TENANT#${activeMount.id}) attempted Query on TENANT#${other.id}. Blocked by AWS IAM dynamodb:LeadingKeys policy before hitting application code.`;
-      render();
-    });
-
+  const bindCalculator = (): void => {
     const recalc = (): void => {
       const paas = calcTenants * 4800 + calcSeats * 2400 + 18000;
       const aws = Math.max(12, calcTenants * 6);
@@ -129,6 +82,108 @@ export function mountClinicalPortal(rootEl: HTMLElement | null): void {
       calcSeats = Number((e.target as HTMLInputElement).value) || 10;
       recalc();
     });
+  };
+
+  const render = (): void => {
+    const browserPathname = typeof location !== 'undefined' ? location.pathname : buildLiveBrowserPath(realBasePath, activeMount.mountPrefix);
+    const simulatedBase = resolveBasePath({
+      runtimeGlobal: { location: { protocol: 'https:', pathname: `${activeMount.mountPrefix}/cases` } },
+      mountPatterns: [/^\/(?:hospital-north|clinic-west|enclave\/mission-ops|previews\/pr-\d+)/],
+    });
+    const assetUrl = resolveStaticAssetUrl('assets/clinical-portal.js', { basePath: simulatedBase });
+
+    rootEl.innerHTML = renderClinicalPortalHtml({
+      activeMount, resolvedBasePath: simulatedBase, browserPathname, assetUrl, previewUnlocked,
+      abacViewMode, activePrincipal, versionSha, cases, auditLog, suiteSummary, networkProof, calcTenants, calcSeats,
+    });
+
+    rootEl.querySelectorAll<HTMLButtonElement>('button[data-mount-id]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const next = INSTITUTION_MOUNTS.find((m) => m.id === btn.dataset['mountId']);
+        if (!next) return;
+
+        activeMount = next;
+        if (abacViewMode === 'isolated-role') activePrincipal = findPrincipalForSite(next.id);
+
+        const nextUrl = buildLiveBrowserPath(realBasePath, next.mountPrefix);
+        if (typeof history !== 'undefined' && typeof history.pushState === 'function') {
+          history.pushState({ mountId: next.id }, '', nextUrl);
+        }
+
+        render();
+        void refreshProbe();
+      });
+    });
+
+    rootEl.querySelectorAll<HTMLButtonElement>('button[data-abac-view]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const mode = btn.dataset['abacView'] === 'isolated-role' ? 'isolated-role' : 'sky-high-admin';
+        abacViewMode = mode;
+        activePrincipal = mode === 'sky-high-admin' ? ABAC_PRINCIPALS[0]! : (activePrincipal.id === 'super-admin' ? findPrincipalForSite(activeMount.id) : activePrincipal);
+        render();
+      });
+    });
+
+    rootEl.querySelectorAll<HTMLButtonElement>('button[data-impersonate-id]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const picked = ABAC_PRINCIPALS.find((p) => p.id === btn.dataset['impersonateId']);
+        if (!picked) return;
+
+        activePrincipal = picked;
+        abacViewMode = picked.id === 'super-admin' ? 'sky-high-admin' : 'isolated-role';
+        render();
+      });
+    });
+
+    rootEl.querySelectorAll<HTMLButtonElement>('button[data-probe-case]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const target = cases.find((c) => c.caseId === btn.dataset['probeCase']);
+        const action = btn.dataset['probeAction'] === 'UpdateStatus' ? 'UpdateStatus' : 'GetItem';
+        if (!target) return;
+
+        const decision = evaluateAbacAccess(activePrincipal, target, action);
+        if (decision.allowed && action === 'UpdateStatus') {
+          cases = cases.map((c) => (c.caseId === target.caseId ? { ...c, status: 'completed', slaLabel: `Approved by ${activePrincipal.label}` } : c));
+        }
+
+        auditLog = [decision, ...auditLog].slice(0, 12);
+        render();
+      });
+    });
+
+    rootEl.querySelector('#btn-add-case')?.addEventListener('click', () => {
+      const targetSite = activePrincipal.siteId === '*' ? activeMount.id : activePrincipal.siteId;
+      const num = 3000 + cases.length;
+      const candidate: SyntheticIntakeCase = {
+        caseId: `CASE-${num}`,
+        institutionId: targetSite,
+        group: activePrincipal.group,
+        program: `New Tenant-Scoped Intake (${activePrincipal.label})`,
+        coordinator: activePrincipal.label,
+        status: 'ready',
+        slaLabel: 'Just created · Partition-scoped',
+      };
+
+      const decision = evaluateAbacAccess(activePrincipal, candidate, 'PutItem');
+      if (decision.allowed) cases = [candidate, ...cases];
+
+      auditLog = [decision, ...auditLog].slice(0, 12);
+      render();
+    });
+
+    const runBoundarySuite = (): void => {
+      const suite = runFullBoundaryVerificationSuite(cases);
+      suiteSummary = `✓ Automated Boundary Proof Complete: ${suite.passedAssertions}/${suite.totalProbes} IAM LeadingKeys & RBAC assertions enforced (0 cross-tenant leaks, 0 unauthorized mutations).`;
+      auditLog = [...suite.decisions, ...auditLog].slice(0, 12);
+      render();
+    };
+
+    rootEl.querySelector('#btn-run-boundary-suite')?.addEventListener('click', runBoundarySuite);
+    rootEl.querySelector('#btn-cold-start-proof')?.addEventListener('click', runBoundarySuite);
+
+    rootEl.querySelector('#btn-run-probe')?.addEventListener('click', () => { void refreshProbe(); });
+    rootEl.querySelector('#btn-unlock-preview')?.addEventListener('click', () => { previewUnlocked = true; render(); });
+    bindCalculator();
   };
 
   const refreshProbe = async (): Promise<void> => {

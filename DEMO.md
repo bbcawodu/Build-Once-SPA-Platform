@@ -6,14 +6,29 @@
 
 [![Platform README](https://img.shields.io/badge/Docs-Platform%20README-0ea5e9.svg)](./README.md)
 [![Packages Covered: 7/7](https://img.shields.io/badge/Packages%20Covered-7%2F7-22c55e.svg)](#individual-package-walkthroughs)
-[![Tests: 43 Passing](https://img.shields.io/badge/Tests-41%20Unit%2FE2E%20%2B%202%20CDK-6366f1.svg)](#optional-live-runbook-interactive-local-execution)
+[![Tests: 138+ Passing](https://img.shields.io/badge/Tests-138%2B%20Unit%2FE2E%2FCDK-6366f1.svg)](#optional-live-runbook-interactive-local-execution)
 
-[<kbd>&nbsp;Package Walkthroughs&nbsp;</kbd>](#individual-package-walkthroughs) [<kbd>&nbsp;Coverage Matrix&nbsp;</kbd>](#coverage-matrix-happy-paths--sad-paths) [<kbd>&nbsp;Presenter Guide&nbsp;</kbd>](#step-by-step-3-minute-demo-instructions-presenter-guide) [<kbd>&nbsp;FAQ&nbsp;</kbd>](#technical-faq) [<kbd>&nbsp;Live Runbook&nbsp;</kbd>](#optional-live-runbook-interactive-local-execution)
+**Jump to:** &nbsp; [**☁️ Live Interactive Consoles →**](#sky-high-control-plane-overview--live-interactive-boundary-consoles) &nbsp;·&nbsp; [**📦 Package Walkthroughs →**](#individual-package-walkthroughs) &nbsp;·&nbsp; [**✅ Coverage Matrix →**](#coverage-matrix-happy-paths--sad-paths) &nbsp;·&nbsp; [**🎤 Presenter Guide →**](#step-by-step-3-minute-demo-instructions-presenter-guide) &nbsp;·&nbsp; [**🛠 Live Runbook →**](#optional-live-runbook-interactive-local-execution)
 
 </div>
 
 > [!NOTE]
-> Every screenshot, HTTP header, and JSON output in this guide was captured directly from this repository's local CloudFront + S3 edge simulator (`tools/local-edge-server/server.mjs`), `@build-once-spa/deploy-cli`, and `@build-once-spa/npm-publisher`—zero AWS credentials or external npm registries required.
+> Every screenshot, HTTP header, and live browser proof in this guide was verified against this repository's compiled `dist/` bundles, local CloudFront + S3 edge simulator (`tools/local-edge-server/server.mjs`), headless Chromium E2E gate (`tests/integration/liveBrowserE2E.test.mjs`), `@build-once-spa/deploy-cli`, and `@build-once-spa/npm-publisher`—zero AWS credentials or external npm registries required.
+
+## Sky-High Control-Plane Overview & Live Interactive Boundary Consoles
+
+Both live interactive POCs built with this platform follow the **Overview-to-Isolation Boundary Proof Standard**: start from a **Sky-High Control-Plane View** showing every site, enclave, group, and role in one shared system, then drop into any isolated scope to trigger adversarial cross-tenant, cross-role, or edge-gate probes and inspect the exact `ALLOW` / `DENY` enforcement trace.
+
+- **Regulated Healthcare / Multi-Tenant IAM `LeadingKeys` ABAC Portal (Live):**
+  https://build-once-spa.github.io/Build-Once-SPA-Platform/
+- **Defense / GovCloud 4-Enclave Promotion & Offline EO/IR Flight-Test Console (Live):**
+  https://build-once-spa.github.io/Build-Once-SPA-Platform/defense/
+
+| Boundary Surface | Stage 1: Sky-High Baseline ("God-View") | Stage 2: Isolated Scope Projection | Stage 3: Active Adversarial Probe | Stage 4: Blast-Radius Contrast |
+| :--- | :--- | :--- | :--- | :--- |
+| **Multi-Hospital / Enclave Data (`examples/clinical-portal`)** | Super-Admin table showing all 4 sites, 6 roles & exact `PK=TENANT#*` keys | Drop into any Site Admin, Care Coordinator, Auditor, or Anonymous PR Viewer to see **Allowed** vs. **Redacted / Partition-Blocked** rows | Click `⚠ Attempt Cross-Tenant Read` on any redacted row or run the 7-probe suite → live `HTTP 403 IAM_LEADING_KEYS_DENY` / `RBAC_ROLE_DENY` trace | Naive SQL/app `WHERE tenant_id` leaks everything on 1 bug; AWS IAM `LeadingKeys` blocks cross-tenant queries at infrastructure level |
+| **4-Enclave Low-to-High Delivery (`examples/mission-console`)** | Sky-High Matrix showing NIPR Dev, GovCloud IL4/5 Preview, Air-Gapped SCIF & `file://` Rig sharing 1 live `SHA-256` | Isolate any single enclave to inspect its live browser URL, resolved asset path & edge posture | Fire `⚠ Probe Active Enclave Security Boundary` or `▶ Verify All 4 Enclave Boundaries` → `HTTP 403` GovCloud gate & `0 Egress` air-gap proof | Hardcoded `/assets/` SPAs 404 on subpaths and force 4 rebuilds that invalidate ATO hashes |
+| **Edge Routing & PR Previews (`Demo 1–3` below)** | Root `/`, `/previews/pr-142/`, `/releases/v2.5.0-rc1` sharing one S3 origin & identical `commitSha` | Switch between public root, gated preview, and deterministic canary traffic splits | Hit `/previews/pr-142/` without cookie (`403 no-store`) or `/assets/missing.js` (`404 text/plain`, never HTML) | Prevents preview leaks, cache poisoning between stable/canary, and opaque HTML-for-JS boot crashes |
 
 <details>
 <summary><b>Table of Contents</b></summary>

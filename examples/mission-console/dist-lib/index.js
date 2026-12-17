@@ -1,3 +1,4 @@
+export * from "./enclaveAudit.js";
 export * from "./fmvCanvasRenderer.js";
 export * from "./liveNetworkProof.js";
 export * from "./missionApp.js";

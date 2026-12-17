@@ -1,4 +1,5 @@
 import { resolveBasePath, resolveStaticAssetUrl } from '@build-once-spa/runtime-base-path';
+import { evaluateEnclaveBoundaryProbe, runAllEnclaveBoundaryAudit } from "./enclaveAudit.js";
 import { drawFmvSensorFrame } from "./fmvCanvasRenderer.js";
 import { runMissionNetworkProbe } from "./liveNetworkProof.js";
 import { bindFmvTransport, bindRoiCalculator, updateTelemetryDom, } from "./missionControls.js";
@@ -13,6 +14,8 @@ function createInitialState() {
     const initialEnclave = ENCLAVE_PROFILES.find((p) => currentUrl.includes(`/enclave/${p.id}`)) ?? ENCLAVE_PROFILES[0];
     return {
         enclave: initialEnclave,
+        enclaveViewMode: currentUrl.includes('/enclave/') ? 'single-enclave' : 'sky-high-matrix',
+        boundaryVerdicts: [],
         previewUnlocked: false,
         versionSha: 'loading version.json...',
         activeSourceId: 'eo-daylight',
@@ -26,7 +29,7 @@ function createInitialState() {
         markers: [],
     };
 }
-/** Mounts the interactive mission console with real history.pushState URLs, live SHA-256 probe & EO/IR gimbal. */
+/** Mounts the interactive mission console with Sky-High 4-Enclave Overview, real URLs, live SHA-256 probe & EO/IR gimbal. */
 export function mountMissionConsole(rootEl) {
     if (!rootEl)
         return;
@@ -65,7 +68,8 @@ export function mountMissionConsole(rootEl) {
             runtimeGlobal: { location: { protocol: state.enclave.protocol, pathname: state.enclave.pathname } },
         });
         rootEl.innerHTML = renderMissionConsoleHtml({
-            enclave: state.enclave, resolvedBasePath: simulatedBase, browserPathname, assetUrl,
+            enclave: state.enclave, enclaveViewMode: state.enclaveViewMode, boundaryVerdicts: state.boundaryVerdicts,
+            resolvedBasePath: simulatedBase, browserPathname, assetUrl,
             versionSha: state.versionSha, networkProof, previewUnlocked: state.previewUnlocked,
             activeSourceId: state.activeSourceId, activeClipLabel: state.activeClipLabel,
             isPlaying: state.isPlaying, markers: state.markers,
@@ -106,11 +110,18 @@ export function mountMissionConsole(rootEl) {
                 state.simTimeSec = clamped;
             paintFrame();
         };
+        rootEl.querySelectorAll('button[data-enclave-view]').forEach((b) => {
+            b.addEventListener('click', () => {
+                state.enclaveViewMode = b.dataset['enclaveView'] === 'single-enclave' ? 'single-enclave' : 'sky-high-matrix';
+                render();
+            });
+        });
         rootEl.querySelectorAll('button[data-enclave-id]').forEach((b) => {
             b.addEventListener('click', () => {
                 const next = ENCLAVE_PROFILES.find((p) => p.id === b.dataset['enclaveId']);
                 if (next) {
                     state.enclave = next;
+                    state.enclaveViewMode = 'single-enclave';
                     pushEnclaveUrl(next.id);
                     render();
                 }
@@ -119,7 +130,24 @@ export function mountMissionConsole(rootEl) {
         rootEl.querySelector('#btn-promote-next')?.addEventListener('click', () => {
             const idx = ENCLAVE_PROFILES.findIndex((p) => p.id === state.enclave.id);
             state.enclave = ENCLAVE_PROFILES[(idx + 1) % ENCLAVE_PROFILES.length];
+            state.enclaveViewMode = 'single-enclave';
             pushEnclaveUrl(state.enclave.id);
+            render();
+        });
+        const runAllAudit = () => {
+            const audit = runAllEnclaveBoundaryAudit(state.previewUnlocked);
+            state.boundaryVerdicts = [...audit.verdicts];
+            render();
+        };
+        rootEl.querySelector('#btn-audit-all-enclaves')?.addEventListener('click', runAllAudit);
+        rootEl.querySelector('#btn-cold-start-audit')?.addEventListener('click', runAllAudit);
+        rootEl.querySelector('#btn-probe-enclave-boundary')?.addEventListener('click', () => {
+            const probe = state.enclave.previewGate
+                ? 'unauthenticated-access'
+                : state.enclave.id === 'airgap-scif' || state.enclave.id === 'test-stand-file'
+                    ? 'external-cdn-egress'
+                    : 'same-sha-load';
+            state.boundaryVerdicts = [evaluateEnclaveBoundaryProbe(state.enclave, probe, state.previewUnlocked), ...state.boundaryVerdicts].slice(0, 6);
             render();
         });
         rootEl.querySelector('#btn-unlock-gov')?.addEventListener('click', () => { state.previewUnlocked = true; render(); });

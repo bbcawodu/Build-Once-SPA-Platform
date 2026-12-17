@@ -5,17 +5,24 @@ import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 import {
+  ABAC_PRINCIPALS,
   INSTITUTION_MOUNTS,
   SYNTHETIC_INTAKE_CASES,
+  evaluateAbacAccess,
   renderClinicalPortalHtml,
+  runFullBoundaryVerificationSuite,
 } from '../../examples/clinical-portal/dist-lib/index.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PORTAL_DIST = path.resolve(__dirname, '../../examples/clinical-portal/dist');
 
 describe('Regulated Clinical & GovCloud Enclave Build-Once Portal', () => {
-  it('should render multi-institution clinical & GovCloud mounts and gate PR previews until unlocked', () => {
+  it('should render Sky-High Admin overview, Isolated Role boundary tester, and PR preview gate cleanly', () => {
     const north = INSTITUTION_MOUNTS[0];
+    const superAdmin = ABAC_PRINCIPALS[0];
+    const westCoord = ABAC_PRINCIPALS.find((p) => p.id === 'west-coord');
+    assert.ok(westCoord);
+
     const proof = {
       status: 'verified',
       brokenUrl: '/assets/clinical-portal.js',
@@ -25,24 +32,47 @@ describe('Regulated Clinical & GovCloud Enclave Build-Once Portal', () => {
       liveBytes: 14200,
       liveSha256: 'deadbeef12345678',
     };
-    const openHtml = renderClinicalPortalHtml({
+
+    const skyHighHtml = renderClinicalPortalHtml({
       activeMount: north,
       resolvedBasePath: '/hospital-north',
       browserPathname: '/Build-Once-SPA-Platform/hospital-north/cases',
       assetUrl: '/hospital-north/assets/clinical-portal.js',
       previewUnlocked: false,
-      statusFilter: 'all',
+      abacViewMode: 'sky-high-admin',
+      activePrincipal: superAdmin,
       versionSha: 'abc12345',
       cases: SYNTHETIC_INTAKE_CASES,
-      abacAuditMessage: '',
+      auditLog: [],
+      suiteSummary: '',
       networkProof: proof,
       calcTenants: 4,
       calcSeats: 10,
     });
-    assert.ok(openHtml.includes('Northshore Clinical Center'));
-    assert.ok(openHtml.includes('CASE-1042'));
-    assert.ok(openHtml.includes('404 Not Found'));
-    assert.ok(openHtml.includes('deadbeef12345678'));
+    assert.ok(skyHighHtml.includes('Sky-High Control-Plane Inventory'));
+    assert.ok(skyHighHtml.includes('CASE-1042'));
+    assert.ok(skyHighHtml.includes('ATO-9001'));
+    assert.ok(skyHighHtml.includes('deadbeef12345678'));
+
+    const isolatedHtml = renderClinicalPortalHtml({
+      activeMount: north,
+      resolvedBasePath: '/clinic-west',
+      browserPathname: '/Build-Once-SPA-Platform/clinic-west/cases',
+      assetUrl: '/clinic-west/assets/clinical-portal.js',
+      previewUnlocked: false,
+      abacViewMode: 'isolated-role',
+      activePrincipal: westCoord,
+      versionSha: 'abc12345',
+      cases: SYNTHETIC_INTAKE_CASES,
+      auditLog: [],
+      suiteSummary: '',
+      networkProof: proof,
+      calcTenants: 4,
+      calcSeats: 10,
+    });
+    assert.ok(isolatedHtml.includes('Partition-Blocked in SAME Shared Table'));
+    assert.ok(isolatedHtml.includes('[REDACTED BY IAM LEADINGKEYS]'));
+    assert.ok(isolatedHtml.includes('Attempt Cross-Tenant Read'));
 
     const prMount = INSTITUTION_MOUNTS.find((m) => m.previewTokenRequired);
     assert.ok(prMount);
@@ -52,15 +82,44 @@ describe('Regulated Clinical & GovCloud Enclave Build-Once Portal', () => {
       browserPathname: '/Build-Once-SPA-Platform/previews/pr-142/cases',
       assetUrl: '/previews/pr-142/assets/clinical-portal.js',
       previewUnlocked: false,
-      statusFilter: 'all',
+      abacViewMode: 'sky-high-admin',
+      activePrincipal: superAdmin,
       versionSha: 'abc12345',
       cases: SYNTHETIC_INTAKE_CASES,
-      abacAuditMessage: '',
+      auditLog: [],
+      suiteSummary: '',
       networkProof: proof,
       calcTenants: 4,
       calcSeats: 10,
     });
     assert.ok(gatedHtml.includes('HTTP 403 Preview Gate Active'));
+  });
+
+  it('should enforce IAM LeadingKeys cross-tenant denies, RBAC action denies, and pass all 7 boundary suite probes', () => {
+    const northCoord = ABAC_PRINCIPALS.find((p) => p.id === 'north-coord');
+    const northAdmin = ABAC_PRINCIPALS.find((p) => p.id === 'north-admin');
+    const northCase = SYNTHETIC_INTAKE_CASES.find((c) => c.institutionId === 'hospital-north');
+    const westCase = SYNTHETIC_INTAKE_CASES.find((c) => c.institutionId === 'clinic-west');
+    assert.ok(northCoord && northAdmin && northCase && westCase);
+
+    const sameSiteRead = evaluateAbacAccess(northCoord, northCase, 'GetItem');
+    assert.equal(sameSiteRead.allowed, true);
+    assert.equal(sameSiteRead.httpStatus, 200);
+
+    const crossSiteRead = evaluateAbacAccess(northCoord, westCase, 'GetItem');
+    assert.equal(crossSiteRead.allowed, false);
+    assert.equal(crossSiteRead.code, 'IAM_LEADING_KEYS_DENY');
+
+    const coordApprove = evaluateAbacAccess(northCoord, northCase, 'UpdateStatus');
+    assert.equal(coordApprove.allowed, false);
+    assert.equal(coordApprove.code, 'RBAC_ROLE_DENY');
+
+    const adminApprove = evaluateAbacAccess(northAdmin, northCase, 'UpdateStatus');
+    assert.equal(adminApprove.allowed, true);
+
+    const suite = runFullBoundaryVerificationSuite(SYNTHETIC_INTAKE_CASES);
+    assert.equal(suite.totalProbes, 7);
+    assert.equal(suite.passedAssertions, 7);
   });
 
   it('should emit content-hashed clinical-portal.<hash>.js, runtime bootstrap, and version.json', async () => {

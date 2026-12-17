@@ -1,3 +1,4 @@
+export * from './enclaveAudit.ts';
 export * from './fmvCanvasRenderer.ts';
 export * from './liveNetworkProof.ts';
 export * from './missionApp.ts';

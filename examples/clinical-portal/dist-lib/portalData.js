@@ -42,6 +42,7 @@ export const SYNTHETIC_INTAKE_CASES = Object.freeze([
     {
         caseId: 'CASE-1042',
         institutionId: 'hospital-north',
+        group: 'care-coordination',
         program: 'Medicaid Care Coordination (Synthetic)',
         coordinator: 'Team Alpha · Desk 4',
         status: 'ready',
@@ -50,14 +51,16 @@ export const SYNTHETIC_INTAKE_CASES = Object.freeze([
     {
         caseId: 'CASE-1048',
         institutionId: 'hospital-north',
+        group: 'clinical-admin',
         program: 'Post-Discharge Navigation (Synthetic)',
         coordinator: 'Team Alpha · Desk 2',
         status: 'pending',
-        slaLabel: 'Awaiting document check',
+        slaLabel: 'Awaiting admin sign-off',
     },
     {
         caseId: 'CASE-2019',
         institutionId: 'clinic-west',
+        group: 'outpatient-intake',
         program: 'Outpatient Benefits Eligibility (Synthetic)',
         coordinator: 'Team Bravo · Desk 1',
         status: 'ready',
@@ -66,6 +69,7 @@ export const SYNTHETIC_INTAKE_CASES = Object.freeze([
     {
         caseId: 'CASE-2024',
         institutionId: 'clinic-west',
+        group: 'outpatient-intake',
         program: 'Preventive Screening Outreach (Synthetic)',
         coordinator: 'Team Bravo · Desk 3',
         status: 'completed',
@@ -74,6 +78,7 @@ export const SYNTHETIC_INTAKE_CASES = Object.freeze([
     {
         caseId: 'ATO-9001',
         institutionId: 'govcloud-enclave',
+        group: 'mission-assurance',
         program: 'Low-to-High SHA Provenance Verification',
         coordinator: 'Mission Assurance Gate',
         status: 'completed',
@@ -82,6 +87,7 @@ export const SYNTHETIC_INTAKE_CASES = Object.freeze([
     {
         caseId: 'QA-0142',
         institutionId: 'pr-142-qa',
+        group: 'ephemeral-qa',
         program: 'Ephemeral Clinical Release Sign-Off',
         coordinator: 'Clinical QA Reviewer',
         status: 'pending',
