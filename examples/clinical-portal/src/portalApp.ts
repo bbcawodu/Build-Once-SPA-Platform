@@ -46,12 +46,25 @@ export function renderClinicalPortalHtml(vm: PortalViewModel): string {
       </header>
 
       <section class="panel" aria-label="Multi-Institution Mount Switcher">
-        <h2>1. Switch Institutional / Air-Gap Mount Prefix (Zero Rebuild)</h2>
-        <div class="btn-row">
-          ${INSTITUTION_MOUNTS.map(
-            (m) =>
-              `<button type="button" class="${m.id === vm.activeMount.id ? 'active' : ''}" data-mount-id="${escapeHtml(m.id)}">${escapeHtml(m.name)} (${escapeHtml(m.mountPrefix)})</button>`,
-          ).join('')}
+        <h2>1. Why Build-Once Multi-Tenant / Enclave Routing Matters (Live Proof)</h2>
+        <p class="problem-note"><strong>The real-world problem:</strong> Hospitals, Medicaid contractors, and GovCloud agencies mount portals behind institutional reverse-proxy prefixes (<code>/hospital-north</code>, <code>/clinic-west</code>, <code>/enclave/mission-ops</code>, <code>/previews/pr-142</code>). Standard React/Vite SPAs hardcode <code>/assets/</code> at compile time — so they return HTTP 404 unless you rebuild separate bundles per tenant. Click any environment below to compare a broken hardcoded SPA against runtime base-path resolution using the <strong>exact same SHA-256 artifact</strong>.</p>
+        <div class="btn-row" role="tablist" aria-label="Institutional Environments">
+          ${INSTITUTION_MOUNTS.map((m) => {
+            const on = m.id === vm.activeMount.id;
+            return `<button type="button" role="tab" aria-selected="${on}" class="${on ? 'active' : ''}" data-mount-id="${escapeHtml(m.id)}">${escapeHtml(m.name)} (${escapeHtml(m.mountPrefix)})</button>`;
+          }).join('')}
+        </div>
+        <div class="diff-grid">
+          <div class="diff-card diff-fail">
+            <span class="diff-title">✕ Standard Hardcoded SPA (404 / Must Rebuild Per Hospital)</span>
+            <div class="diff-code">GET /assets/clinical-portal.js → 404 Not Found when served under ${escapeHtml(vm.activeMount.mountPrefix)}/</div>
+            <div>Forces separate CI pipelines, separate S3 buckets, and re-verification of every tenant bundle.</div>
+          </div>
+          <div class="diff-card diff-pass">
+            <span class="diff-title">✓ Build-Once-SPA (200 OK · 0 Rebuilds · Same SHA)</span>
+            <div class="diff-code">GET ${escapeHtml(vm.assetUrl)} → 200 OK (SHA: ${escapeHtml(vm.versionSha)})</div>
+            <div>Identical immutable tarball adapts live to <code>${escapeHtml(vm.resolvedBasePath || '/')}</code> with zero code changes.</div>
+          </div>
         </div>
         <div class="kv-grid">
           <div class="kv-box"><span class="kv-label">Resolved Runtime Base Path</span><span class="kv-val">${escapeHtml(vm.resolvedBasePath || '/')}</span></div>

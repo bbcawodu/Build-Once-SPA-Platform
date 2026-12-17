@@ -62,8 +62,27 @@ export const CLINICAL_PORTAL_STYLES = `
   button.active, button.primary {
     background: linear-gradient(120deg, #38d9f5, #22c55e);
     color: #06131f;
-    border-color: transparent;
+    border-color: #86efac;
+    box-shadow: 0 0 0 2px rgba(56, 217, 245, 0.28);
   }
+  .problem-note {
+    margin: 0;
+    padding: 0.7rem 0.9rem;
+    border-radius: 10px;
+    background: rgba(56, 217, 245, 0.07);
+    border-left: 3px solid #38d9f5;
+    color: #c8def2;
+    font-size: 0.87rem;
+  }
+  .diff-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0.8rem; }
+  .diff-card { border-radius: 11px; padding: 0.85rem 1rem; display: grid; gap: 0.45rem; font-size: 0.84rem; }
+  .diff-fail { background: rgba(239, 68, 68, 0.08); border: 1px solid rgba(239, 68, 68, 0.42); }
+  .diff-pass { background: rgba(34, 197, 94, 0.08); border: 1px solid rgba(34, 197, 94, 0.42); }
+  .diff-title { font: 700 0.74rem ui-monospace, monospace; text-transform: uppercase; letter-spacing: 0.08em; }
+  .diff-fail .diff-title { color: #fca5a5; }
+  .diff-pass .diff-title { color: #86efac; }
+  .diff-code { font: 600 0.78rem ui-monospace, monospace; background: rgba(2, 6, 12, 0.72); padding: 0.48rem 0.65rem; border-radius: 7px; word-break: break-all; }
+  @media (max-width: 820px) { .diff-grid { grid-template-columns: 1fr; } }
   .kv-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 0.75rem; }
   .kv-box {
     background: #091320;

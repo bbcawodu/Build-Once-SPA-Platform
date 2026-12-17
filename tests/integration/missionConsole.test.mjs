@@ -30,12 +30,18 @@ describe('Air-Gapped GovCloud Build-Once & Flight-Test FMV Console POC', () => {
       assetUrl: '/govcloud/previews/pr-208/assets/mission-console.js',
       versionSha: 'abc12345',
       previewUnlocked: false,
-      activeClipLabel: 'Public Aero / Orbital Test Footage (MP4)',
+      activeSourceId: 'flir-thermal',
+      activeClipLabel: 'FLIR Thermal IR (Offline 24fps)',
+      isPlaying: true,
       markers: [],
+      calcEnclaves: 4,
+      calcReleasesPerMonth: 8,
     });
 
     assert.ok(html.includes('HTTP 403 GovCloud Preview Gate'));
     assert.ok(html.includes('LIVE SYNCHRONIZED TELEMETRY'));
+    assert.ok(html.includes('class="active" data-fmv-source="flir-thermal"'));
+    assert.ok(html.includes('Standard Hardcoded SPA'));
     assert.equal(html.includes('<iframe'), false);
     assert.equal(DEFENSE_COST_ROWS.length, 4);
   });

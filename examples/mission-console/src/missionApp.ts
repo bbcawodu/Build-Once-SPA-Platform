@@ -1,165 +1,137 @@
 import { resolveBasePath, resolveStaticAssetUrl } from '@build-once-spa/runtime-base-path';
-import { ENCLAVE_PROFILES, FMV_DEMO_PRESETS, type EnclaveTargetProfile } from './missionData.ts';
-import { computeTelemetryAtTime, renderMissionConsoleHtml } from './missionRender.ts';
+import { drawFmvSensorFrame } from './fmvCanvasRenderer.ts';
+import {
+  bindFmvTransport,
+  bindRoiCalculator,
+  updateTelemetryDom,
+  type MissionConsoleState,
+} from './missionControls.ts';
+import { ENCLAVE_PROFILES, FMV_SOURCE_TABS } from './missionData.ts';
+import { renderMissionConsoleHtml } from './missionRender.ts';
 
-function bindTelemetrySync(rootEl: HTMLElement, video: HTMLVideoElement): () => void {
-  const hud = rootEl.querySelector('#fmv-hud');
-  const altEl = rootEl.querySelector('#t-alt');
-  const spdEl = rootEl.querySelector('#t-spd');
-
-  const attEl = rootEl.querySelector('#t-att');
-  const frameEl = rootEl.querySelector('#t-frame');
-
-  const sync = (): void => {
-    const t = video.currentTime || 0;
-    const m = computeTelemetryAtTime(t);
-
-    if (hud) hud.textContent = `FMV LIVE · ${t.toFixed(2)}s · FRAME #${m.frameNum} · ${m.altitudeFt}ft`;
-    if (altEl) altEl.textContent = `${m.altitudeFt.toLocaleString()} ft`;
-    if (spdEl) spdEl.textContent = `${m.airspeedKts} kts`;
-
-    if (attEl) attEl.textContent = `${m.pitchDeg}° / ${m.rollDeg}°`;
-    if (frameEl) frameEl.textContent = `#${m.frameNum} (24fps)`;
+function createInitialState(): MissionConsoleState {
+  return {
+    enclave: ENCLAVE_PROFILES[0]!,
+    previewUnlocked: false,
+    versionSha: 'loading version.json...',
+    activeSourceId: 'eo-daylight',
+    activeClipLabel: FMV_SOURCE_TABS[0]!.label,
+    activeObjectUrl: null,
+    simTimeSec: 0,
+    playbackRate: 1,
+    isPlaying: true,
+    calcEnclaves: 4,
+    calcReleasesPerMonth: 8,
+    markers: [],
   };
-
-  video.addEventListener('timeupdate', sync);
-  video.addEventListener('seeked', sync);
-
-  return sync;
 }
 
-function bindTransportControls(
-  rootEl: HTMLElement,
-  video: HTMLVideoElement | null,
-  markers: Array<{ timeSec: number; note: string }>,
-  syncTelemetry: () => void,
-): void {
-  const markerHost = rootEl.querySelector('#marker-list');
-
-  const renderMarkers = (): void => {
-    if (!markerHost || markers.length === 0) return;
-
-    markerHost.innerHTML = markers
-      .map((mk, idx) => `<button type="button" data-mk-idx="${idx}">🚩 ${mk.timeSec.toFixed(1)}s</button>`)
-      .join('');
-
-    markerHost.querySelectorAll<HTMLButtonElement>('button[data-mk-idx]').forEach((b) => {
-      b.addEventListener('click', () => {
-        const mk = markers[Number(b.dataset['mkIdx'])];
-        if (mk && video) { video.currentTime = mk.timeSec; syncTelemetry(); }
-      });
-    });
-  };
-
-  rootEl.querySelector('#btn-frame-back')?.addEventListener('click', () => {
-    if (video) { video.pause(); video.currentTime = Math.max(0, video.currentTime - 1 / 24); }
-  });
-  rootEl.querySelector('#btn-frame-fwd')?.addEventListener('click', () => {
-    if (video) { video.pause(); video.currentTime += 1 / 24; }
-  });
-
-  rootEl.querySelector('#btn-jump-back')?.addEventListener('click', () => {
-    if (video) video.currentTime = Math.max(0, video.currentTime - 5);
-  });
-  rootEl.querySelector('#btn-jump-fwd')?.addEventListener('click', () => {
-    if (video) video.currentTime += 5;
-  });
-
-  rootEl.querySelector('#fmv-rate')?.addEventListener('change', (e) => {
-    if (video) video.playbackRate = Number((e.target as HTMLSelectElement).value) || 1;
-  });
-  rootEl.querySelector('#btn-add-marker')?.addEventListener('click', () => {
-    markers.push({ timeSec: video?.currentTime || 0, note: `Frame #${Math.floor((video?.currentTime || 0) * 24)}` });
-    renderMarkers();
-  });
-
-  renderMarkers();
-}
-
-/** Mounts the interactive mission console with zero-leak object URL cleanup & live telemetry sync. */
+/** Mounts the interactive mission console with live EO/IR gimbal playback & enclave promotion proof. */
 export function mountMissionConsole(rootEl: HTMLElement | null): void {
   if (!rootEl) return;
 
-  let enclave: EnclaveTargetProfile = ENCLAVE_PROFILES[0]!;
-  let previewUnlocked = false;
-  let versionSha = 'loading version.json...';
-
-  let activeClipLabel = FMV_DEMO_PRESETS[0]!.label;
-  let activeObjectUrl: string | null = null;
-  const markers: Array<{ timeSec: number; note: string }> = [];
+  const state = createInitialState();
   const realBasePath = resolveBasePath();
+  let rafId = 0;
+  let lastTickMs = 0;
+
+  const stopLoop = (): void => {
+    if (rafId && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(rafId);
+    rafId = 0;
+  };
 
   const render = (): void => {
+    stopLoop();
+
     const simulatedBase = resolveBasePath({
-      runtimeGlobal: { location: { protocol: enclave.protocol, pathname: enclave.pathname } },
+      runtimeGlobal: { location: { protocol: state.enclave.protocol, pathname: state.enclave.pathname } },
       mountPatterns: [/^\/(?:dev-nipr|govcloud\/previews\/pr-\d+|scif-enclave\/ops-v4)/],
     });
     const assetUrl = resolveStaticAssetUrl('assets/mission-console.js', {
       basePath: simulatedBase,
-      runtimeGlobal: { location: { protocol: enclave.protocol, pathname: enclave.pathname } },
+      runtimeGlobal: { location: { protocol: state.enclave.protocol, pathname: state.enclave.pathname } },
     });
 
     rootEl.innerHTML = renderMissionConsoleHtml({
-      enclave, resolvedBasePath: simulatedBase, assetUrl, versionSha,
-      previewUnlocked, activeClipLabel, markers,
+      enclave: state.enclave, resolvedBasePath: simulatedBase, assetUrl, versionSha: state.versionSha,
+      previewUnlocked: state.previewUnlocked, activeSourceId: state.activeSourceId,
+      activeClipLabel: state.activeClipLabel, isPlaying: state.isPlaying, markers: state.markers,
+      calcEnclaves: state.calcEnclaves, calcReleasesPerMonth: state.calcReleasesPerMonth,
     });
 
+    const canvas = rootEl.querySelector('#fmv-canvas') as HTMLCanvasElement | null;
+    const ctx = canvas?.getContext?.('2d') ?? null;
     const video = rootEl.querySelector('#fmv-video') as HTMLVideoElement | null;
-    const syncTelemetry = video ? bindTelemetrySync(rootEl, video) : () => {};
+    const isLocal = state.activeSourceId === 'local-file';
 
-    if (video) video.src = activeObjectUrl || FMV_DEMO_PRESETS[0]!.streamUrl;
-    bindTransportControls(rootEl, video, markers, syncTelemetry);
+    const paintFrame = (): void => {
+      const t = isLocal && video ? video.currentTime || 0 : state.simTimeSec;
+      if (!isLocal && ctx && canvas) {
+        drawFmvSensorFrame(ctx, canvas.width, canvas.height, t, state.activeSourceId === 'flir-thermal' ? 'flir-thermal' : 'eo-daylight');
+      }
+      updateTelemetryDom(rootEl, t);
+    };
 
-    const loadLocalFile = (file: File | undefined): void => {
-      if (!file || !video) return;
+    const tick = (nowMs: number): void => {
+      if (!isLocal && state.isPlaying) {
+        const dt = lastTickMs ? Math.min(0.1, (nowMs - lastTickMs) / 1000) : 0;
+        state.simTimeSec = (state.simTimeSec + dt * state.playbackRate) % 120;
+        paintFrame();
+      }
+      lastTickMs = nowMs;
+      if (!isLocal && state.isPlaying && typeof requestAnimationFrame === 'function') rafId = requestAnimationFrame(tick);
+    };
 
-      if (activeObjectUrl) URL.revokeObjectURL(activeObjectUrl);
-      activeObjectUrl = URL.createObjectURL(file);
-      activeClipLabel = `Local File: ${file.name}`;
+    if (isLocal && video && state.activeObjectUrl) {
+      video.src = state.activeObjectUrl;
+      video.playbackRate = state.playbackRate;
+      video.addEventListener('timeupdate', paintFrame);
+      video.addEventListener('seeked', paintFrame);
+    }
 
-      video.src = activeObjectUrl;
-      void video.play().catch(() => {});
-      const srcEl = rootEl.querySelector('#t-source');
-      if (srcEl) srcEl.textContent = activeClipLabel;
+    const seekTo = (nextSec: number): void => {
+      const clamped = Math.max(0, Math.min(120, nextSec));
+      if (isLocal && video) video.currentTime = clamped;
+      else state.simTimeSec = clamped;
+      paintFrame();
     };
 
     rootEl.querySelectorAll<HTMLButtonElement>('button[data-enclave-id]').forEach((b) => {
       b.addEventListener('click', () => {
         const next = ENCLAVE_PROFILES.find((p) => p.id === b.dataset['enclaveId']);
-        if (next) { enclave = next; render(); }
+        if (next) { state.enclave = next; render(); }
       });
     });
 
-    rootEl.querySelector('#btn-unlock-gov')?.addEventListener('click', () => { previewUnlocked = true; render(); });
-    rootEl.querySelectorAll<HTMLButtonElement>('button[data-fmv-preset]').forEach((b) => {
+    rootEl.querySelector('#btn-promote-next')?.addEventListener('click', () => {
+      const idx = ENCLAVE_PROFILES.findIndex((p) => p.id === state.enclave.id);
+      state.enclave = ENCLAVE_PROFILES[(idx + 1) % ENCLAVE_PROFILES.length]!;
+      render();
+    });
+
+    rootEl.querySelector('#btn-unlock-gov')?.addEventListener('click', () => {
+      state.previewUnlocked = true;
+      render();
+    });
+
+    rootEl.querySelectorAll<HTMLButtonElement>('button[data-fmv-source]').forEach((b) => {
       b.addEventListener('click', () => {
-        const preset = FMV_DEMO_PRESETS.find((p) => p.id === b.dataset['fmvPreset']);
-        if (!preset || !video) return;
-
-        activeClipLabel = preset.label;
-        video.src = preset.streamUrl;
-        void video.play().catch(() => {});
-
-        const srcEl = rootEl.querySelector('#t-source');
-        if (srcEl) srcEl.textContent = activeClipLabel;
+        const tab = FMV_SOURCE_TABS.find((t) => t.id === b.dataset['fmvSource']);
+        if (!tab) return;
+        state.activeSourceId = tab.id;
+        state.activeClipLabel = tab.id === 'local-file' && state.activeObjectUrl ? state.activeClipLabel : tab.label;
+        render();
       });
     });
 
-    const fileInput = rootEl.querySelector('#fmv-file-input') as HTMLInputElement | null;
-    const dropzone = rootEl.querySelector('#fmv-dropzone');
-    rootEl.querySelector('#btn-local-fmv')?.addEventListener('click', () => fileInput?.click());
+    bindFmvTransport(rootEl, state, video, seekTo, render);
+    bindRoiCalculator(rootEl, state);
+    paintFrame();
 
-    dropzone?.addEventListener('click', () => fileInput?.click());
-    dropzone?.addEventListener('dragover', (e) => e.preventDefault());
-    dropzone?.addEventListener('drop', (e) => {
-      e.preventDefault();
-      loadLocalFile((e as DragEvent).dataTransfer?.files?.[0]);
-    });
-
-    fileInput?.addEventListener('change', () => {
-      loadLocalFile(fileInput.files?.[0]);
-      fileInput.value = '';
-    });
+    if (!isLocal && state.isPlaying && typeof requestAnimationFrame === 'function') {
+      lastTickMs = 0;
+      rafId = requestAnimationFrame(tick);
+    }
   };
 
   render();
@@ -169,10 +141,10 @@ export function mountMissionConsole(rootEl: HTMLElement | null): void {
     .fetch?.(versionUrl)
     .then((r) => (r.ok ? r.json() : null))
     .then((d: { commitSha?: string; releaseId?: string } | null) => {
-      versionSha = d ? `${(d.commitSha || '').slice(0, 8)} (${d.releaseId || 'stamped'})` : 'local-ato-sha';
+      state.versionSha = d ? `${(d.commitSha || '').slice(0, 8)} (${d.releaseId || 'stamped'})` : 'local-ato-sha';
       render();
     })
-    .catch(() => { versionSha = 'offline-airgap-sha'; render(); });
+    .catch(() => { state.versionSha = 'offline-airgap-sha'; render(); });
 }
 
 if (typeof document !== 'undefined') {

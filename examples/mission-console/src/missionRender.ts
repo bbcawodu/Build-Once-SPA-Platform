@@ -1,48 +1,38 @@
 import {
   DEFENSE_COST_ROWS,
   ENCLAVE_PROFILES,
-  FMV_DEMO_PRESETS,
+  FMV_SOURCE_TABS,
   type EnclaveTargetProfile,
+  type FmvSourceTab,
 } from './missionData.ts';
 import { MISSION_CONSOLE_STYLES } from './missionStyles.ts';
 
-/** Snapshot of active enclave, SHA provenance, and telemetry state for the mission console. */
+/** Snapshot of active enclave, SHA provenance, FMV tab, and ROI calculator state. */
 export interface MissionConsoleModel {
   enclave: EnclaveTargetProfile;
   resolvedBasePath: string;
   assetUrl: string;
   versionSha: string;
   previewUnlocked: boolean;
+  activeSourceId: FmvSourceTab['id'];
   activeClipLabel: string;
+  isPlaying: boolean;
   markers: ReadonlyArray<{ timeSec: number; note: string }>;
+  calcEnclaves: number;
+  calcReleasesPerMonth: number;
 }
 
 function escapeHtml(raw: string): string {
   return raw.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
 
-/** Synthesizes deterministic flight-test telemetry values synchronized to video playback time. */
-export function computeTelemetryAtTime(timeSec: number): {
-  altitudeFt: number;
-  airspeedKts: number;
-  pitchDeg: string;
-  rollDeg: string;
-  frameNum: number;
-} {
-  const t = Math.max(0, Number(timeSec) || 0);
-
-  return {
-    altitudeFt: Math.round(28400 + Math.sin(t * 0.35) * 420 + t * 8),
-    airspeedKts: Math.round(412 + Math.cos(t * 0.5) * 14),
-    pitchDeg: (2.4 + Math.sin(t * 0.6) * 1.8).toFixed(1),
-    rollDeg: (Math.sin(t * 0.4) * 11.5).toFixed(1),
-    frameNum: Math.floor(t * 24),
-  };
-}
-
 /** Pure HTML renderer for the Air-Gapped GovCloud Build-Once & Flight-Test FMV Console. */
 export function renderMissionConsoleHtml(vm: MissionConsoleModel): string {
   const gated = vm.enclave.previewGate && !vm.previewUnlocked;
+  const isLocal = vm.activeSourceId === 'local-file';
+  const avoidedRebuildsYr = Math.max(1, vm.calcEnclaves - 1) * vm.calcReleasesPerMonth * 12;
+  const savedHoursYr = Math.round(avoidedRebuildsYr * 1.4);
+  const savedDollarsYr = savedHoursYr * 135;
 
   return `
     <style>${MISSION_CONSOLE_STYLES}</style>
@@ -51,50 +41,70 @@ export function renderMissionConsoleHtml(vm: MissionConsoleModel): string {
         <div>
           <div class="kicker">AWS GovCloud · Air-Gapped Build-Once SPA · Flight-Test FMV Console</div>
           <h1>Zero-Rebuild Enclave Delivery &amp; Offline FMV Telemetry Console</h1>
-          <p class="sub">Built to eliminate multi-enclave rebuild waste, idle AWS GovCloud infrastructure, and leaky video review tools. One SHA-256 verified artifact promotes unchanged from NIPR Dev → GovCloud → Air-Gapped SCIF → Offline <code>file://</code> Lab Test-Stand.</p>
+          <p class="sub">Standard web apps hardcode <code>/assets/</code> at build time, forcing separate CI rebuilds and security re-scans for every enclave. This live console runs the <strong>exact same SHA-256 artifact</strong> across NIPR Dev, GovCloud PR Previews, Air-Gapped SCIFs, and Offline <code>file://</code> Lab Rigs — paired with an offline EO/IR &amp; local-file FMV review console.</p>
         </div>
         <span class="status-pill">● 0 External PaaS · 0 NAT Gateways</span>
       </header>
 
-      <section class="panel" aria-label="Air-Gapped Low-to-High Enclave Switcher">
-        <h2>1. Air-Gapped Low-to-High Enclave Promotion (Zero Rebuild)</h2>
-        <div class="btn-row">
-          ${ENCLAVE_PROFILES.map(
-            (p) => `<button type="button" class="${p.id === vm.enclave.id ? 'active' : ''}" data-enclave-id="${escapeHtml(p.id)}">${escapeHtml(p.label)}</button>`,
-          ).join('')}
+      <section class="panel" aria-label="Air-Gapped Low-to-High Enclave Promotion">
+        <div class="panel-head">
+          <h2>1. Air-Gapped Low-to-High Enclave Promotion (Zero Rebuild Proof)</h2>
+          <button type="button" class="secondary-cta" id="btn-promote-next">Promote Same SHA to Next Enclave →</button>
+        </div>
+        <p class="problem-note"><strong>What this proves:</strong> Click each enclave step below to simulate moving one compiled artifact from Unclassified Dev → GovCloud → Air-Gapped SCIF → Offline Test-Stand. Watch the left card (where a standard React/Vite SPA breaks with 404s and forces a rebuild) vs. the right card (where <code>@build-once-spa/runtime-base-path</code> resolves assets live with <strong>zero rebuilds and an identical SHA-256 hash</strong>).</p>
+        <div class="btn-row" role="tablist" aria-label="Enclave Promotion Stages">
+          ${ENCLAVE_PROFILES.map((p) => {
+            const on = p.id === vm.enclave.id;
+            return `<button type="button" role="tab" aria-selected="${on}" class="${on ? 'active' : ''}" data-enclave-id="${escapeHtml(p.id)}">${escapeHtml(p.label)}</button>`;
+          }).join('')}
         </div>
         ${
           gated
             ? `<div class="gate-banner">
-                <div><strong>HTTP 403 GovCloud Preview Gate:</strong> Internal preview <code>${escapeHtml(vm.enclave.pathname)}</code> requires signed <code>?preview_token</code> cookie bootstrap before exposing console UI.</div>
+                <div><strong>HTTP 403 GovCloud Preview Gate:</strong> Internal preview <code>${escapeHtml(vm.enclave.pathname)}</code> requires a signed <code>?preview_token</code> HttpOnly cookie before serving UI assets.</div>
                 <button type="button" class="primary" id="btn-unlock-gov">Simulate ?preview_token (302 HttpOnly Cookie)</button>
               </div>`
             : ''
         }
+        <div class="diff-grid">
+          <div class="diff-card diff-fail">
+            <span class="diff-title">✕ Standard Hardcoded SPA (Breaks &amp; Forces Rebuild)</span>
+            <div class="diff-code">${escapeHtml(vm.enclave.standardSpaFailure)}</div>
+            <div>Result: Must re-run CI inside target enclave → produces a <strong>new SHA-256 hash</strong> → triggers repeat ATO/security review.</div>
+          </div>
+          <div class="diff-card diff-pass">
+            <span class="diff-title">✓ Build-Once-SPA Runtime Resolution (0 Rebuilds · Same SHA)</span>
+            <div class="diff-code">${escapeHtml(vm.enclave.buildOnceProof)}</div>
+            <div>Live resolved asset URI: <code>${escapeHtml(vm.assetUrl)}</code> · Verified SHA: <strong>${escapeHtml(vm.versionSha)}</strong></div>
+          </div>
+        </div>
         <div class="kv-grid">
-          <div class="kv-box"><span class="kv-label">Simulated Runtime Base Path</span><span class="kv-val">${escapeHtml(vm.resolvedBasePath || '(relative ./ offline)')}</span></div>
-          <div class="kv-box"><span class="kv-label">Immutable Artifact SHA (version.json)</span><span class="kv-val">${escapeHtml(vm.versionSha)}</span></div>
-          <div class="kv-box"><span class="kv-label">Resolved Asset URI</span><span class="kv-val">${escapeHtml(vm.assetUrl)}</span></div>
-          <div class="kv-box"><span class="kv-label">Enclave Security Posture</span><span class="kv-val">${escapeHtml(vm.enclave.classificationTier)} — ${escapeHtml(vm.enclave.edgeArchitecture)}</span></div>
+          <div class="kv-box"><span class="kv-label">Simulated Mount / Protocol</span><span class="kv-val">${escapeHtml(vm.enclave.protocol)}//${escapeHtml(vm.enclave.pathname)}</span></div>
+          <div class="kv-box"><span class="kv-label">Resolved Runtime Base Path</span><span class="kv-val">${escapeHtml(vm.resolvedBasePath || '(relative ./ offline)')}</span></div>
+          <div class="kv-box"><span class="kv-label">Enclave Security Posture</span><span class="kv-val">${escapeHtml(vm.enclave.classificationTier)}</span></div>
+          <div class="kv-box"><span class="kv-label">Edge / Delivery Contract</span><span class="kv-val">${escapeHtml(vm.enclave.edgeArchitecture)}</span></div>
         </div>
       </section>
 
       <section class="panel" aria-label="Flight-Test FMV Video and Telemetry Console">
-        <h2>2. Flight-Test / FMV Video &amp; Synchronized Telemetry Console (Zero Iframe · Offline Local File Ready)</h2>
-        <div class="btn-row">
-          ${FMV_DEMO_PRESETS.map(
-            (p) => `<button type="button" data-fmv-preset="${escapeHtml(p.id)}">${escapeHtml(p.label)}</button>`,
-          ).join('')}
-          <button type="button" class="primary" id="btn-local-fmv">📂 Open Local Test Footage (.mp4/.webm/.mkv)</button>
+        <h2>2. Flight-Test / FMV Video &amp; Synchronized Telemetry Console (Zero Iframe · 100% Offline Capable)</h2>
+        <div class="btn-row" role="tablist" aria-label="FMV Sensor Source">
+          ${FMV_SOURCE_TABS.map((t) => {
+            const on = t.id === vm.activeSourceId;
+            return `<button type="button" role="tab" aria-selected="${on}" aria-pressed="${on}" class="${on ? 'active' : ''}" data-fmv-source="${escapeHtml(t.id)}">${escapeHtml(t.label)}</button>`;
+          }).join('')}
+          <button type="button" class="secondary-cta" id="btn-local-fmv">📂 Browse Local File</button>
           <input id="fmv-file-input" type="file" accept="video/*,.mkv,.mp4,.webm,.mov" style="display:none;" />
         </div>
         <div class="fmv-grid">
-          <div style="display:grid;gap:0.6rem;">
+          <div style="display:grid;gap:0.55rem;">
             <div class="viewport">
-              <video id="fmv-video" playsinline controls></video>
-              <div id="fmv-hud" class="hud-overlay">FMV READY · 00:00.00 · FRAME #0</div>
+              <canvas id="fmv-canvas" width="640" height="360" class="${isLocal ? 'hidden' : ''}"></canvas>
+              <video id="fmv-video" playsinline controls class="${isLocal ? '' : 'hidden'}"></video>
             </div>
+            <input id="fmv-scrubber" class="scrubber" type="range" min="0" max="120" step="0.0417" value="0" aria-label="Flight-test timeline scrubber" />
             <div class="btn-row">
+              <button type="button" class="primary" id="btn-play-toggle">${vm.isPlaying ? '⏸ Pause' : '▶ Play'}</button>
               <button type="button" id="btn-frame-back">⏮ -1 Frame</button>
               <button type="button" id="btn-frame-fwd">+1 Frame ⏭</button>
               <button type="button" id="btn-jump-back">-5s</button>
@@ -105,9 +115,10 @@ export function renderMissionConsoleHtml(vm: MissionConsoleModel): string {
                 <option value="1" selected>1.0x</option>
                 <option value="2">2.0x</option>
               </select>
-              <button type="button" class="primary" id="btn-add-marker">🚩 Tag Anomaly Marker</button>
+              <button type="button" class="secondary-cta" id="btn-add-marker">🚩 Tag Anomaly</button>
+              <button type="button" id="btn-export-markers">⬇ Export JSON</button>
             </div>
-            <div id="fmv-dropzone" class="dropzone">Drop local flight-test / test-stand video here — 100% local in-browser playback (zero upload, works air-gapped)</div>
+            <div id="fmv-dropzone" class="dropzone">Drag &amp; drop any local flight-test video (.mp4 / .webm / .mov / .mkv) here — plays 100% locally in-browser (zero upload, air-gap safe)</div>
           </div>
 
           <div class="telem-card" aria-label="Synchronized Telemetry Readout">
@@ -117,17 +128,32 @@ export function renderMissionConsoleHtml(vm: MissionConsoleModel): string {
             <div class="telem-row"><span>AIRSPEED</span><span id="t-spd">412 kts</span></div>
             <div class="telem-row"><span>PITCH / ROLL</span><span id="t-att">+2.4° / 0.0°</span></div>
             <div class="telem-row"><span>FRAME INDEX</span><span id="t-frame">#0 (24fps)</span></div>
-            <div class="telem-row"><span>ENGINE</span><span>Native &lt;video&gt; (0 iframes)</span></div>
-            <div style="color:#38d9f5;margin-top:0.3rem;">ANOMALY MARKERS</div>
+            <div class="telem-row"><span>TRANSPORT</span><span>${isLocal ? 'Native <video> (0 iframes)' : 'Offline 24fps EO/IR Engine'}</span></div>
+            <div style="color:#38d9f5;margin-top:0.3rem;">ANOMALY / DEBRIEF MARKERS</div>
             <div id="marker-list" class="marker-list">
-              ${vm.markers.length === 0 ? '<span style="color:#7ea3c4;">Click "Tag Anomaly Marker" during playback to bookmark timestamps.</span>' : ''}
+              ${vm.markers.length === 0 ? '<span style="color:#7ea3c4;">Click "Tag Anomaly" during playback to bookmark frames for debrief export.</span>' : ''}
             </div>
           </div>
         </div>
       </section>
 
       <section class="panel" aria-label="Defense Before vs After Cost Breakdown">
-        <h2>3. Before vs. After Cost, Schedule &amp; ATO Compliance Breakdown</h2>
+        <h2>3. Interactive Enclave ROI Calculator &amp; Cost Breakdown</h2>
+        <div class="calc-box">
+          <div class="calc-inputs">
+            <label>Target Enclaves (NIPR / GovCloud / SCIF / Rigs): <strong id="calc-enclaves-val">${vm.calcEnclaves}</strong>
+              <input id="calc-enclaves" type="range" min="2" max="8" value="${vm.calcEnclaves}" />
+            </label>
+            <label>Releases / Month: <strong id="calc-releases-val">${vm.calcReleasesPerMonth}</strong>
+              <input id="calc-releases" type="range" min="2" max="24" value="${vm.calcReleasesPerMonth}" />
+            </label>
+          </div>
+          <div class="kv-grid">
+            <div class="kv-box"><span class="kv-label">Eliminated Enclave Rebuilds / Yr</span><span class="kv-val save-txt" id="calc-rebuilds">${avoidedRebuildsYr} rebuilds/yr avoided</span></div>
+            <div class="kv-box"><span class="kv-label">Reclaimed Eng + ATO Review Time</span><span class="kv-val save-txt" id="calc-hours">${savedHoursYr} eng-hrs/yr</span></div>
+            <div class="kv-box"><span class="kv-label">Est. Annual Engineering Savings</span><span class="kv-val save-txt" id="calc-dollars">$${savedDollarsYr.toLocaleString()}/yr (@ $135/hr)</span></div>
+          </div>
+        </div>
         ${DEFENSE_COST_ROWS.map(
           (r) => `<div class="cost-row">
             <div><strong>${escapeHtml(r.painPoint)}</strong></div>

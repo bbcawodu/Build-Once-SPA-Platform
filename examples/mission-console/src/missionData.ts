@@ -1,11 +1,14 @@
 /** Target defense/aerospace network enclave simulated with zero artifact rebuilds. */
 export interface EnclaveTargetProfile {
   id: string;
+  stepNum: number;
   label: string;
   protocol: 'https:' | 'file:';
   pathname: string;
   classificationTier: string;
   edgeArchitecture: string;
+  standardSpaFailure: string;
+  buildOnceProof: string;
   previewGate: boolean;
 }
 
@@ -17,73 +20,106 @@ export interface DefenseCostRow {
   annualSavings: string;
 }
 
-/** Public-domain CORS-open aerospace / engineering test-clip presets for immediate FMV verification. */
-export interface FmvDemoPreset {
-  id: string;
+/** Flight-test / FMV source tabs supporting offline synthetic EO/IR, FLIR thermal, and local files. */
+export interface FmvSourceTab {
+  id: 'eo-daylight' | 'flir-thermal' | 'local-file';
   label: string;
-  streamUrl: string;
   sensorNote: string;
+}
+
+/** Synthesizes deterministic flight-test telemetry values synchronized to playback time. */
+export function computeTelemetryAtTime(timeSec: number): {
+  altitudeFt: number;
+  airspeedKts: number;
+  pitchDeg: string;
+  rollDeg: string;
+  frameNum: number;
+} {
+  const t = Math.max(0, Number(timeSec) || 0);
+
+  return {
+    altitudeFt: Math.round(28400 + Math.sin(t * 0.35) * 420 + t * 8),
+    airspeedKts: Math.round(412 + Math.cos(t * 0.5) * 14),
+    pitchDeg: (2.4 + Math.sin(t * 0.6) * 1.8).toFixed(1),
+    rollDeg: (Math.sin(t * 0.4) * 11.5).toFixed(1),
+    frameNum: Math.floor(t * 24),
+  };
 }
 
 export const ENCLAVE_PROFILES: ReadonlyArray<EnclaveTargetProfile> = Object.freeze([
   {
     id: 'nipr-dev',
-    label: 'Unclassified Dev (NIPR)',
+    stepNum: 1,
+    label: '1. Unclassified Dev (NIPR)',
     protocol: 'https:',
     pathname: '/dev-nipr/flight-test/console',
-    classificationTier: 'IL2 · Corporate Dev Build Origin',
-    edgeArchitecture: 'Build once -> stamp version.json SHA -> run CDK IAM & RFC gates',
+    classificationTier: 'IL2 · Single CI Build Origin',
+    edgeArchitecture: 'Build ONCE -> stamp version.json SHA-256 -> pass CDK IAM & RFC gates',
+    standardSpaFailure: 'GET /assets/app.js -> 404 Not Found under /dev-nipr/ unless CI rebuilds with PUBLIC_URL=/dev-nipr',
+    buildOnceProof: 'Runtime detects /dev-nipr/flight-test -> loads /dev-nipr/assets/mission-console.<sha>.js (200 OK)',
     previewGate: false,
   },
   {
     id: 'govcloud-stg',
-    label: 'AWS GovCloud Staging (IL4/5)',
+    stepNum: 2,
+    label: '2. GovCloud PR Preview (IL4/5)',
     protocol: 'https:',
     pathname: '/govcloud/previews/pr-208/console',
     classificationTier: 'AWS GovCloud Private S3 OAC + CloudFront JS 2.0',
-    edgeArchitecture: 'Exact same SHA bundle · ?preview_token HttpOnly cookie gate · 0 NAT Gateways',
+    edgeArchitecture: 'Same artifact SHA · ?preview_token HttpOnly cookie gate · 14d S3 auto-expiry · 0 NAT Gateways',
+    standardSpaFailure: 'Every PR needs its own S3 bucket / CloudFront dist or full rebuild -> $2K–$4K/mo idle staging queue',
+    buildOnceProof: 'Same SHA mounts at /govcloud/previews/pr-208/ behind HTTP 403 -> ?preview_token cookie gate (200 OK)',
     previewGate: true,
   },
   {
     id: 'airgap-scif',
-    label: 'Air-Gapped High-Side Enclave',
+    stepNum: 3,
+    label: '3. Air-Gapped High-Side (SCIF)',
     protocol: 'https:',
     pathname: '/scif-enclave/ops-v4/console',
     classificationTier: 'Disconnected LAN · Cross-Domain Transfer',
-    edgeArchitecture: 'Zero rebuild on high side · Preserves ATO/SHA-256 provenance · 0 external CDN calls',
+    edgeArchitecture: 'Zero rebuild on high side · Preserves low-side SHA-256 ATO provenance · 0 external CDN calls',
+    standardSpaFailure: 'High-side reverse proxy mounts at /scif-enclave/ops-v4/ -> forces high-side rebuild -> invalidates ATO hash',
+    buildOnceProof: 'Exact same approved tarball runs untouched under /scif-enclave/ops-v4/ — SHA-256 matches 100%',
     previewGate: false,
   },
   {
     id: 'test-stand-file',
-    label: 'Offline Lab Test-Stand (file://)',
+    stepNum: 4,
+    label: '4. Offline Lab Test-Stand (file://)',
     protocol: 'file:',
     pathname: '/opt/ground-station/mission-console/index.html',
     classificationTier: 'Local Hardware Rig / Ruggedized Laptop',
-    edgeArchitecture: 'Automatic ./ relative asset fallback & hash routing · Works 100% offline',
+    edgeArchitecture: 'Automatic ./ relative asset fallback & hash routing · Works 100% disconnected',
+    standardSpaFailure: 'file:///assets/app.js -> ERR_FILE_NOT_FOUND blank white screen on disconnected flight-line laptop',
+    buildOnceProof: 'Detects file: protocol -> automatically resolves ./assets/mission-console.<sha>.js (Offline OK)',
     previewGate: false,
   },
 ]);
 
-export const FMV_DEMO_PRESETS: ReadonlyArray<FmvDemoPreset> = Object.freeze([
+export const FMV_SOURCE_TABS: ReadonlyArray<FmvSourceTab> = Object.freeze([
   {
-    id: 'aero-telemetry',
-    label: 'Public Aero / Orbital Test Footage (MP4)',
-    streamUrl: 'https://archive.org/download/ElephantsDream/ed_1024_512kb.mp4',
-    sensorNote: 'EO/IR Synthetic Telemetry Overlay · 24fps Frame-Step Enabled',
+    id: 'eo-daylight',
+    label: 'EO Daylight Gimbal (Offline 24fps)',
+    sensorNote: 'Synthetic EO-HD Flight-Test Feed · 0 External Network Calls · Frame-Accurate HUD',
   },
   {
-    id: 'range-action',
-    label: 'High-Motion Range Clip (Direct MP4)',
-    streamUrl: 'https://archive.org/download/superman_1941/superman_1941_512kb.mp4',
-    sensorNote: 'Zero-Iframe Native <video> · 0.25x–2.0x Slow-Mo Inspection',
+    id: 'flir-thermal',
+    label: 'FLIR Thermal IR (Offline 24fps)',
+    sensorNote: 'Synthetic WHOT Thermal Sensor Feed · Synchronized Pitch/Roll/Target Track',
+  },
+  {
+    id: 'local-file',
+    label: 'Local Flight-Test Video (.mp4/.webm/.mkv)',
+    sensorNote: 'Native HTML5 <video> (0 iframes) · 100% Client-Side Disk Playback (Zero Upload)',
   },
 ]);
 
 export const DEFENSE_COST_ROWS: ReadonlyArray<DefenseCostRow> = Object.freeze([
   {
     painPoint: '1. Rebuilding UIs Across Low-to-High Air-Gap Enclaves',
-    beforeCost: '5× enclave rebuilds + repeated ATO/security re-scans (~35–45 eng-hrs/mo)',
-    afterSolution: '1 immutable SHA-verified artifact resolving base paths & file:// at runtime',
+    beforeCost: '4–5× enclave rebuilds + repeated ATO/security re-scans (~35–45 eng-hrs/mo)',
+    afterSolution: '1 immutable SHA-verified artifact resolving subpaths & file:// at runtime',
     annualSavings: '~$40K–$55K/yr eng time + faster ATO sign-off',
   },
   {
@@ -95,7 +131,7 @@ export const DEFENSE_COST_ROWS: ReadonlyArray<DefenseCostRow> = Object.freeze([
   {
     painPoint: '3. Flight-Test / FMV Video Review & Long-Lived Console Leaks',
     beforeCost: 'External player lock-in, third-party iframes, or leaky React dashboards crashing after 8h shifts',
-    afterSolution: 'Zero-iframe native <video> + local file dropzone + frame-stepping + deterministic teardown',
+    afterSolution: 'Zero-iframe native <video> + offline EO/IR canvas + local dropzone + deterministic teardown',
     annualSavings: '100% offline-capable · Zero DOM/listener leaks across 50+ cycles',
   },
   {
