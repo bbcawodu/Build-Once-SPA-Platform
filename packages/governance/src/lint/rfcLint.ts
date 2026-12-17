@@ -81,6 +81,14 @@ function lintSingleFile(
   const isTest = rel.includes('__tests__') || rel.startsWith('tests/') || rel.includes('.test.');
   const allowCast = isAllowedCastFile(rel, rules.allowedCastFiles);
 
+  if (!isTest) {
+    const stubMatch = /^\s*(?:\/\/|\*)\s*TODO\s*:\s*(?:implement|fill\s+in|placeholder|add\s+implementation)\b/im.exec(text);
+    if (stubMatch) {
+      const stubLine = text.slice(0, stubMatch.index).split('\n').length;
+      violations.push(`${rel}:${stubLine}: unimplemented AI placeholder stub comment is forbidden (RFC-004 §3.6)`);
+    }
+  }
+
   function visit(node: TsModule.Node): void {
     const line = sf.getLineAndCharacterOfPosition(node.getStart(sf)).line + 1;
 
@@ -145,6 +153,20 @@ function lintSingleFile(
       node.name.text === 'env'
     ) {
       violations.push(`${rel}:${line}: direct process.env access inside controllers/ (RFC-001 §6.6)`);
+    }
+
+    if (
+      !isTest &&
+      ts.isThrowStatement(node) &&
+      node.expression &&
+      ts.isNewExpression(node.expression) &&
+      ts.isIdentifier(node.expression.expression) &&
+      node.expression.expression.text === 'Error' &&
+      node.expression.arguments?.[0] &&
+      ts.isStringLiteral(node.expression.arguments[0]) &&
+      /^not\s+implemented\b/i.test(node.expression.arguments[0].text.trim())
+    ) {
+      violations.push(`${rel}:${line}: unimplemented Not-implemented placeholder throw is forbidden (RFC-004 §3.6)`);
     }
 
     ts.forEachChild(node, visit);
