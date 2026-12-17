@@ -28,9 +28,15 @@ jobs:
         env:
           SYNC_TOKEN: ${{ secrets.SYNC_TOKEN || github.token }}
         run: |
-          node packages/governance/bin/cli.mjs sync-parent-issue \
+          if ! node packages/governance/bin/cli.mjs sync-parent-issue \
             --repo "${{ github.repository }}" \
-            --issue "${{ github.event.issue.number }}"
+            --issue "${{ github.event.issue.number }}"; then
+            if [ -z "${{ secrets.SYNC_TOKEN }}" ]; then
+              echo "::notice::Cross-repo parent rollup requires a scoped SYNC_TOKEN org/repo secret (default GITHUB_TOKEN is scoped to ${{ github.repository }})."
+              exit 0
+            fi
+            exit 1
+          fi
 
   weekly-drift-audit:
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'

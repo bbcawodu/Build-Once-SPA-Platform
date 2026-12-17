@@ -36,7 +36,7 @@ jobs:
       - name: Install and verify workspace packages
         run: |
           npm ci
-          npm run build:packages
+          npm run build
           npm run typecheck
           npm run lint
           npm test
