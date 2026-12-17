@@ -1,6 +1,6 @@
 export * from './cli/index.ts';
 export * from './config/index.ts';
-export * from './coverage/index.ts';
+export * from './coverage-gate/index.ts';
 export * from './lint/index.ts';
 export * from './pr/index.ts';
 export * from './rfc/index.ts';

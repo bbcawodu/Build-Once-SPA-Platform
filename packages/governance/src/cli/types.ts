@@ -1,5 +1,5 @@
 import type { loadGovernanceConfig } from '../config/loader.ts';
-import type { runCoverageGate } from '../coverage/coverageGate.ts';
+import type { runCoverageGate } from '../coverage-gate/coverageGate.ts';
 import type { runRfcLint } from '../lint/rfcLint.ts';
 import type { checkRepoQualityContract, evaluatePullRequest } from '../pr/index.ts';
 import type { runRfcScore } from '../rfc/rfcScoreEngine.ts';
