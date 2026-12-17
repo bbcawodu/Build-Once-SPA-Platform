@@ -52,9 +52,14 @@ Built-in composable presets: `rfc-001`, `zero-framework`, `spa-app`, `backend-se
 - `build-once-gov sync-parent-issue` — Upserts an idempotent sub-issue progress comment on the parent Epic and auto-closes the parent when `100%` of sub-issues close.
 - `build-once-gov audit-ticket-drift` — Scans repositories for unlinked merged PRs, stale open tickets, and completed-but-open Epics.
 
-## Vendor-Neutral Issue Tracker Adapter
+## Vendor-Neutral Issue Tracker Adapter & Multi-Org GitHub App Auth
 
 `sync-parent-issue`, `audit-ticket-drift`, and remote `check-pr` operate strictly against the `IssueTrackerAdapter` contract. `createGitHubTrackerAdapter` ships out of the box (supporting both `github.com` and GitHub Enterprise Server via `apiBaseUrl`), while Jira, Linear, or GitLab adapters plug into the same engines with zero changes to governance logic.
+
+For multi-org cross-repo Epic rollups and drift audits without `O(N)` personal PAT rotation toil:
+- Register **one** GitHub App with least-privilege permissions (`Issues: Read and write`, `Pull requests: Read-only`, zero code-write access) and install it across all target user/org accounts.
+- Store `GOV_APP_ID` and `GOV_APP_PRIVATE_KEY` **once per GitHub Organization** (Organization Actions Secrets inherited by all repos).
+- `@build-once-spa/governance` signs an RS256 App JWT via Node's built-in `node:crypto` (zero external deps) and dynamically mints + caches a 1-hour installation token per target repository owner (`GET /repos/{owner}/{repo}/installation` → `POST /app/installations/{id}/access_tokens`). Falls back to `SYNC_TOKEN` / `GITHUB_TOKEN` when App credentials are omitted.
 
 ---
 

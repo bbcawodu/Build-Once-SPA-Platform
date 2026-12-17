@@ -1,4 +1,5 @@
 import { DEFAULT_TICKET_SYNC_POLICY } from '../config/defaults.ts';
+import type { GitHubTokenProvider } from './githubAppAuth.ts';
 import type {
   IssueHierarchyRecord,
   IssueRef,
@@ -12,6 +13,7 @@ import type {
 /** Configuration options for `createGitHubTrackerAdapter` supporting GitHub.com and GHES. */
 export interface GitHubTrackerAdapterOptions {
   readonly token?: string;
+  readonly getToken?: GitHubTokenProvider;
   readonly apiBaseUrl?: string;
   readonly graphqlUrl?: string;
   readonly timeoutMs?: number;
@@ -62,7 +64,13 @@ export function createGitHubTrackerAdapter(
       accept: 'application/vnd.github+json',
       'x-github-api-version': '2022-11-28',
     };
-    if (options.token) headers['authorization'] = `Bearer ${options.token}`;
+    const repoMatch = /^\/repos\/([^/]+\/[^/]+)/.exec(endpointPath);
+    const bearer =
+      options.getToken && repoMatch?.[1]
+        ? await options.getToken(repoMatch[1])
+        : options.token;
+
+    if (bearer) headers['authorization'] = `Bearer ${bearer}`;
     if (body) headers['content-type'] = 'application/json';
 
     const controller = new AbortController();
