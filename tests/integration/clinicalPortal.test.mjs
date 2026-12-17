@@ -48,5 +48,18 @@ describe('Regulated Clinical & GovCloud Enclave Build-Once Portal', () => {
 
     const manifest = JSON.parse(await fs.readFile(path.join(PORTAL_DIST, 'version.json'), 'utf8'));
     assert.equal(manifest.appName, 'build-once-spa-clinical-portal');
+
+    const seen = new Set();
+    const crawl = async (absPath) => {
+      if (seen.has(absPath)) return;
+      seen.add(absPath);
+      const src = await fs.readFile(absPath, 'utf8');
+      for (const m of src.matchAll(/(?:from|import)\s+['"]([^'"]+)['"]/g)) {
+        assert.ok(m[1].startsWith('.'), `Unexpected bare specifier "${m[1]}" in ${absPath}`);
+        await crawl(path.resolve(path.dirname(absPath), m[1]));
+      }
+    };
+    await crawl(path.join(PORTAL_DIST, hashed[0]));
+    assert.ok(seen.size >= 8, `Expected complete runtime-base-path + app ESM graph, found ${seen.size} modules`);
   });
 });

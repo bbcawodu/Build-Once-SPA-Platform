@@ -12,11 +12,15 @@ const DIST_DIR = path.join(EXAMPLE_ROOT, 'dist');
 const ASSETS_DIR = path.join(DIST_DIR, 'assets');
 const RUNTIME_DIST = path.resolve(EXAMPLE_ROOT, '../../packages/runtime-base-path/dist');
 
-async function copyRuntimeEsm(targetDir) {
+async function copyRuntimeEsm(srcDir, targetDir) {
   await fs.mkdir(targetDir, { recursive: true });
-  for (const name of await fs.readdir(RUNTIME_DIST)) {
-    if (name.endsWith('.js')) {
-      await fs.copyFile(path.join(RUNTIME_DIST, name), path.join(targetDir, name));
+  for (const entry of await fs.readdir(srcDir, { withFileTypes: true })) {
+    const srcPath = path.join(srcDir, entry.name);
+    const dstPath = path.join(targetDir, entry.name);
+    if (entry.isDirectory()) {
+      await copyRuntimeEsm(srcPath, dstPath);
+    } else if (entry.name.endsWith('.js')) {
+      await fs.copyFile(srcPath, dstPath);
     }
   }
 }
@@ -24,7 +28,7 @@ async function copyRuntimeEsm(targetDir) {
 async function buildMissionConsole() {
   await fs.rm(DIST_DIR, { recursive: true, force: true });
   await fs.mkdir(ASSETS_DIR, { recursive: true });
-  await copyRuntimeEsm(path.join(ASSETS_DIR, 'runtime-base-path'));
+  await copyRuntimeEsm(RUNTIME_DIST, path.join(ASSETS_DIR, 'runtime-base-path'));
 
   const libDir = path.join(EXAMPLE_ROOT, 'dist-lib');
   for (const file of (await fs.readdir(libDir)).filter((f) => f.endsWith('.js'))) {
