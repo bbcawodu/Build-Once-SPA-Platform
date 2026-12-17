@@ -2,217 +2,166 @@
 
 # `@build-once-spa/deploy-cli`
 
-**Part of the [Build-Once SPA Platform](../../README.md) — CI-agnostic `build-once-spa` CLI for manifest stamping, split-cache S3/CloudFront plans, live HTTP/Chromium smoke verification & PR quality gates**
+**CI-agnostic `build-once-spa` CLI & dependency-injectable TypeScript library for `version.json` stamping, multi-platform static host stamping, split-cache S3/CloudFront plans, live HTTP + headless Chromium smoke verification, and unified governance commands.**
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](../../LICENSE)
-[![Node >= 22.18](https://img.shields.io/badge/Node-%3E%3D22.18-339933.svg?logo=node.js&logoColor=white)](https://nodejs.org/)
-[![Zero Dependencies](https://img.shields.io/badge/Dependencies-0-22c55e.svg)](#installation)
+[![Node >= 22.18](https://img.shields.io/badge/Node-%3E%3D22.18-339933.svg?logo=node.js&logoColor=white)](../../.nvmrc)
 [![TypeScript Strict](https://img.shields.io/badge/TypeScript-Strict-3178C6.svg?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
 
-[<kbd>&nbsp;Package Walkthrough (`DEMO.md`)&nbsp;</kbd>](./DEMO.md) [<kbd>&nbsp;CLI Usage&nbsp;</kbd>](#standalone-cli-usage-build-once-spa) [<kbd>&nbsp;Programmatic API&nbsp;</kbd>](#programmatic-typescript--esm-api) [<kbd>&nbsp;Reusable Workflow&nbsp;</kbd>](#reusable-github-actions-workflow-spa-preview-releaseyml) [<kbd>&nbsp;Platform Root&nbsp;</kbd>](../../README.md)
+**Jump to:** [**Quickstart →**](#quickstart) · [**CLI Commands & Exit Codes →**](#cli-commands-flags-env-vars--exit-codes) · [**Full Data Contracts →**](#configuration--data-contracts) · [**Static Host Adapters →**](#static-host-adapter-contract-stamp-static) · [**Walkthrough (`DEMO.md`) →**](./DEMO.md) · [**Platform Root ↗**](../../README.md)
 
 </div>
 
 > [!NOTE]
-> Zero external runtime dependencies on Node.js `>= 22.18.0`. Optional AWS CLI is needed only for live `deploy` execution; optional local Chromium or Playwright enables `--browser` headless smoke checks.
-
-<details>
-<summary><b>Table of Contents</b></summary>
-
-- [Real-World Problems This Package Solves](#real-world-problems-this-package-solves)
-- [Pipeline Flow](#pipeline-flow)
-- [Installation](#installation)
-- [Standalone CLI Usage (`build-once-spa`)](#standalone-cli-usage-build-once-spa)
-- [Programmatic TypeScript / ESM API](#programmatic-typescript--esm-api)
-- [Reusable GitHub Actions Workflow (`spa-preview-release.yml`)](#reusable-github-actions-workflow-spa-preview-releaseyml)
-
-</details>
+> Runs on Node.js `>= 22.18.0`. Optional AWS CLI is required only for live `deploy` execution (not `plan` or `--dry-run`); optional `playwright`/`playwright-core` or local Chrome/Chromium (`CHROME_PATH`) enables `--browser` headless smoke checks.
 
 ---
 
-## Real-World Problems This Package Solves
+## Problem Solved
 
-1. **Vendor-Locked CI YAML Logic:** Embedding S3 sync headers, CloudFront invalidations, and smoke curls inside GitHub Actions YAML makes pipelines untestable locally and impossible to reuse across GitLab CI, AWS CodeBuild, or Jenkins.
-2. **Stale Entrypoints & Broken Chunk Caches:** Running a single `aws s3 sync` without split `Cache-Control` headers either caches `index.html` for a year (causing broken chunk 404s on release) or disables caching on content-hashed assets.
-3. **Unverified Deployments ("Green CI, Broken Preview"):** Uploading files to S3 does not prove that `version.json` matches the built commit SHA, that bare subpath redirects (`302`) work, that deep links return `200 text/html`, or that the SPA boots in a real browser without console/page errors.
-4. **Inconsistent PR Hygiene:** Without an automated contract check, repositories drift away from required testing instructions and operational readiness checklists.
-
----
-
-## Pipeline Flow
-
-```mermaid
-flowchart LR
-    Q["1. check-quality (PR template contract)"] --> S["2. stamp (write dist/version.json)"]
-    S --> P["3. plan / deploy (split-cache S3 sync + CloudFront invalidation)"]
-    P --> V["4. verify (SHA parity + 302 bare redirect + deep-link 200 HTML + headless Chromium smoke)"]
-    V --> C["5. pr-comment (sticky PR preview markdown)"]
-```
+1. **Vendor-Locked CI YAML Logic:** Embedding S3 cache headers, CloudFront invalidations, static-host fallback files, and smoke checks inside CI YAML makes pipelines untestable locally and non-portable across GitHub Actions, GitLab CI, and AWS CodeBuild.
+2. **Stale Entrypoints & Broken Chunk Caches:** A single `aws s3 sync` without split `Cache-Control` headers either caches `index.html` for a year (causing chunk 404s) or disables immutable caching on content-hashed bundles.
+3. **Unverified Deployments ("Green CI, Broken Preview"):** Uploading to S3 does not prove `version.json` SHA parity, bare subpath `302` redirects, deep-link `200 text/html` rewrites, or zero console/network errors in a real Chromium browser.
+4. **Multi-Platform Static Host Boilerplate:** Deploying the same built `dist/` bundle to GitHub Pages (`404.html` + `.nojekyll`), Cloudflare Pages / Netlify (`_redirects`), or S3/CloudFront requires deterministic post-build stamping without rebuilding JS/CSS.
 
 ---
 
-## Installation
+## Quickstart
 
 ```bash
 npm install --save-dev @build-once-spa/deploy-cli
+npx build-once-spa --help
 ```
 
-Or run directly via `npx`:
-
 ```bash
-npx --package @build-once-spa/deploy-cli build-once-spa --help
+# 1. Stamp dist/version.json provenance manifest
+npx build-once-spa stamp --dist dist --sha "$(git rev-parse HEAD)" --ref main --release-id v2.4.0 --app-name my-portal
+
+# 2. Stamp dist/ for GitHub Pages, Cloudflare Pages, Netlify, or S3/CloudFront (0 JS rebuilds)
+npx build-once-spa stamp-static --dist dist --platform github-pages --base-path /my-repo
+
+# 3. Preview or execute split-cache S3 + CloudFront deploy plan
+npx build-once-spa plan --mode preview --dist dist --bucket my-spa-bucket --distribution-id E1234567890ABC --pr 142 --site-url https://portal.example.com
+
+# 4. Verify live HTTP + headless Chromium boot
+npx build-once-spa verify --url https://portal.example.com/previews/pr-142/ --expected-sha 1111aaaa --deep-link items/99 --browser
 ```
 
 ---
 
-## Standalone CLI Usage (`build-once-spa`)
+## CLI Commands, Flags, Env Vars & Exit Codes
 
-### 1. Enforce Repository PR Quality Contract (`check-quality`)
+Binary: `build-once-spa <command> [flags]`. Flags follow `--key value` (string) or `--flag` (boolean `true`). Process exits `0` when `response.ok === true` (`statusCode` `200` or `201`), and `1` on `400` (missing/invalid flag or validation error), `404` (unknown command), or `422` (verification/quality/lint/coverage/RFC gate failure).
 
-Validates that `.github/PULL_REQUEST_TEMPLATE.md` exists and contains all required sections (`PR Checklist`, `Overview`, `Description`, `Reviewer Roles`, `Testing Instructions`, `Operational Readiness Checklist`):
+| Command | Required Flags | Optional Flags & Defaults | Success / Failure Envelope Codes |
+| :--- | :--- | :--- | :--- |
+| `stamp` | `--dist <dir>`, `--sha <sha>` *(>= 7 chars)*, `--ref <ref>` | `--release-id <id>` *(default `sha-<sha.slice(0,8)>`)*, `--app-name <name>` | `201` / `400` |
+| `stamp-static` | `--dist <dir>` | `--platform <github-pages\|cloudflare-pages\|netlify\|s3-cloudfront>` *(default `s3-cloudfront`)*, `--base-path <path>` *(default `/`)*, `--index-file <file>` *(default `index.html`)* | `200` / `400` |
+| `plan` | `--mode <preview\|release>`, `--dist <dir>`, `--bucket <name>` | `--pr <int>` *(required when `mode=preview`)*, `--release-id <id>` *(required when `mode=release`)*, `--distribution-id <id>`, `--site-url <url>`, `--preview-prefix <seg>` *(default `previews`)*, `--release-prefix <seg>` *(default `releases`)* | `200` / `400` |
+| `deploy` | Same as `plan` | Same as `plan`, plus `--dry-run` *(skips AWS CLI execution)* | `200` / `400` *(throws on AWS CLI non-zero exit → exit `1`)* |
+| `verify` | `--url <url>` | `--expected-sha <sha>`, `--deep-link <path>` *(default `items/99`)*, `--preview-token <tok>`, `--browser` *(boolean)*, `--browser-engine <auto\|playwright\|chrome>` *(default `auto`)*, `--expect-selector <css>`, `--expect-text <str>` | `200` / `400` / `422` |
+| `pr-comment` | `--preview-url <url>`, `--manifest-url <url>`, `--sha <sha>` | `--retention-days <n>` *(default `14`)*, `--verified` *(boolean)* | `200` (raw Markdown) / `400` |
+| `check-quality` | *(none)* | `--root <dir>` *(default `process.cwd()`)* | `200` / `422` |
+| `lint` | *(none)* | `--root <dir>`, `--no-frameworks` *(boolean)* | `200` / `422` |
+| `coverage-gate` | `--tests <csv>` | `--root <dir>`, `--min-lines <n>` *(`80`)*, `--min-branches <n>` *(`75`)*, `--min-funcs <n>` *(`80`)*, `--include <csv>`, `--exclude <csv>` *(`**/__tests__/**`)* | `200` / `400` / `422` |
+| `rfc-score` | *(none)* | `--root <dir>`, `--rfc-source <path\|url>`, `--rfc-repo <owner/repo>`, `--ref <tag>`, `--manifest-path <path>`, `--base <gitRef>`, `--all`, `--fail-under <n>`, `--warn-under <n>`, `--warn-only`, `--allow-floating-ref`, `--strict-remote`, `--ai-advisory`, `--ai-endpoint <url>`, `--ai-model <id>`, `--format <json\|markdown>` *(`json`)*, `--markdown-out <file>`, `--sarif-out <file>` | `200` / `400` / `422` |
+| `check-pr`, `sync-parent-issue`, `audit-ticket-drift` | Delegated directly to [`@build-once-spa/governance`](../governance/README.md#cli-commands-flags--env-vars) | See `@build-once-spa/governance` CLI Reference for full flags & auth env precedence (`GOV_APP_ID`, `GOV_APP_PRIVATE_KEY`, `SYNC_TOKEN`, `GITHUB_TOKEN`). | `200` / `400` / `422` |
+| `help` / `--help` | *(none)* | *(none)* | `200` (raw usage text); unknown command → `404` |
 
-```bash
-npx build-once-spa check-quality --root .
-```
+### Environment Variables
 
-### 2. Stamp `version.json` Provenance Manifest (`stamp`)
-
-Writes `<dist>/version.json` with `{ releaseId, commitSha, ref, builtAt, appName }` so QA and automated verifiers can prove which exact bytes are live:
-
-```bash
-npx build-once-spa stamp \
-  --dist dist \
-  --sha "$(git rev-parse HEAD)" \
-  --ref main \
-  --release-id v2.4.0 \
-  --app-name my-portal
-```
-
-### 3. Plan or Execute Split-Cache S3 + CloudFront Deployment (`plan` / `deploy`)
-
-`plan` computes the exact shell-injection-safe `aws s3 sync` and `aws cloudfront create-invalidation` commands without needing AWS credentials; `deploy` executes them (or prints them with `--dry-run`):
-
-```bash
-# Preview exact commands for a PR preview deployment (no AWS credentials required)
-npx build-once-spa plan \
-  --mode preview \
-  --dist dist \
-  --bucket my-spa-bucket \
-  --distribution-id E1234567890ABC \
-  --pr 142 \
-  --site-url https://portal.example.com
-
-# Execute a production release promotion (publishes /releases/<id>/ AND promotes to /)
-npx build-once-spa deploy \
-  --mode release \
-  --dist dist \
-  --bucket my-spa-bucket \
-  --distribution-id E1234567890ABC \
-  --release-id v2.4.0 \
-  --site-url https://portal.example.com
-```
-
-### 4. Verify a Live Deployment Over HTTP & Headless Chromium (`verify`)
-
-Checks `version.json` SHA parity, bare-prefix `302` redirect (for subpath mounts), deep-link `200 text/html` rewrite, optional preview token bootstrap (`--preview-token`), and optional real-browser boot (`--browser`):
-
-```bash
-# HTTP + headless Chromium verification against CloudFront OR local edge server
-npx build-once-spa verify \
-  --url http://127.0.0.1:4173/previews/pr-142/ \
-  --expected-sha 1111aaaa \
-  --deep-link items/99 \
-  --preview-token qa-secret \
-  --browser \
-  --browser-engine auto \
-  --expect-selector "#diagnostics" \
-  --expect-text "/previews/pr-142"
-```
-
-### 5. Render a Sticky PR Preview Comment (`pr-comment`)
-
-```bash
-npx build-once-spa pr-comment \
-  --preview-url https://portal.example.com/previews/pr-142/ \
-  --manifest-url https://portal.example.com/previews/pr-142/version.json \
-  --sha 1111aaaa2222bbbb \
-  --retention-days 14 \
-  --verified
-```
+| Env Var | Used By | Precedence / Behavior |
+| :--- | :--- | :--- |
+| `CHROME_PATH` | `findSystemChromeExecutable()` / `verify --browser` | Checked before OS standard Chrome/Chromium paths (`/Applications/Google Chrome.app/...`, `/usr/bin/google-chrome`, `/usr/bin/chromium`, etc.). |
+| `GOV_APP_ID`, `GOV_APP_PRIVATE_KEY`, `SYNC_TOKEN`, `GITHUB_TOKEN`, `PR_*` | Delegated governance commands (`check-pr`, `sync-parent-issue`, `audit-ticket-drift`) | Handled by `@build-once-spa/governance` (`--token` → GitHub App → `SYNC_TOKEN` → `GITHUB_TOKEN`). |
 
 ---
 
-## Programmatic TypeScript / ESM API
+## Configuration & Data Contracts
 
-Every CLI command is backed by a clean, dependency-injectable TypeScript function:
+All interfaces are exported from `@build-once-spa/deploy-cli` (`src/index.ts`).
+
+### `CreateManifestInput` → `VersionManifest` (`src/manifest.ts`)
+
+| Field | Type | Required | Default | Validation |
+| :--- | :--- | :--- | :--- | :--- |
+| `commitSha` | `string` | Yes | — | Trimmed length must be `>= 7` characters (throws `Error` otherwise). |
+| `ref` | `string` | Yes | — | Must be non-empty after trim (throws `Error` otherwise). |
+| `releaseId` | `string \| undefined` | No | `` `sha-${commitSha.slice(0, 8)}` `` | Trimmed; falls back to short SHA if blank. |
+| `appName` | `string \| undefined` | No | Omitted | Included only when non-empty after trim. |
+| `builtAt` | `string \| undefined` | No | `new Date().toISOString()` | ISO-8601 timestamp string. |
+
+### `DeployPlanOptions` (`src/deployPlan.ts`)
+
+| Field | Type | Required | Default | Split-Cache & Invalidation Behavior |
+| :--- | :--- | :--- | :--- | :--- |
+| `mode` | `'preview' \| 'release'` | Yes | — | `'preview'` syncs `s3://<bucket>/<previewPrefix>/pr-<prNumber>/` with `--delete` (`max-age=1800` assets; `max-age=60, must-revalidate` for `index.html` & `version.json`). `'release'` publishes immutable `s3://<bucket>/<releasePrefix>/<releaseId>/` AND additive-promotes to `s3://<bucket>/` (`max-age=31536000, immutable` assets; `max-age=300, must-revalidate` entrypoints). |
+| `distDir` | `string` | Yes | — | Trailing slashes stripped. |
+| `bucketName` | `string` | Yes | — | Non-empty S3 bucket name (throws `Error` if blank). |
+| `prNumber` | `number \| undefined` | When `mode === 'preview'` | — | Must be positive integer (`> 0`); throws `Error` otherwise. |
+| `releaseId` | `string \| undefined` | When `mode === 'release'` | — | Non-empty string; throws `Error` otherwise. |
+| `distributionId` | `string \| undefined` | No | `undefined` | When set, appends `aws cloudfront create-invalidation` for `invalidationPaths` (`/<prefix>/index.html`, `/<prefix>/version.json` in preview; `/index.html`, `/version.json` in release). |
+| `siteUrl` | `string \| undefined` | No | `undefined` | Used to compute `targetUrl` and `manifestUrl` in the returned `DeployPlan`. |
+| `previewPrefix` / `releasePrefix` | `string \| undefined` | No | `'previews'` / `'releases'` | Leading/trailing slashes stripped. |
+
+### `VerifyDeploymentOptions` (`src/verifyDeployment.ts`)
+
+| Field | Type | Required | Default | Description |
+| :--- | :--- | :--- | :--- | :--- |
+| `url` | `string` | Yes | — | Deployed base URL (trailing `/` normalized). |
+| `expectedSha` | `string \| undefined` | No | `undefined` | Asserted against `version.json` `commitSha` prefix/equality. |
+| `deepLinkPath` | `string \| undefined` | No | `'items/99'` | Deep-link route probed for `200 text/html` SPA rewrite. |
+| `previewToken` | `string \| undefined` | No | `undefined` | Probes `?preview_token` `302` cookie bootstrap and forwards cookie/token to subsequent checks and browser smoke. |
+| `checkBareRedirect` | `boolean \| undefined` | No | `true` for subpath mounts, `false` for `/` | Asserts bare subpath (without trailing `/`) returns `302` redirect to trailing `/`. |
+| `browserSmoke` | `boolean \| Omit<BrowserSmokeOptions, 'url'> \| undefined` | No | `undefined` | Runs headless Chromium smoke against `deepUrl` when truthy. |
+
+### `BrowserSmokeOptions` (`src/browser/types.ts`)
+
+| Field | Type | Required | Default | Description |
+| :--- | :--- | :--- | :--- | :--- |
+| `url` | `string` | Yes | — | Target URL to boot in headless Chromium. |
+| `previewToken` | `string \| undefined` | No | `undefined` | Appended as `?preview_token=...` if not already present in `url`. |
+| `expectSelector` | `string \| undefined` | No | `undefined` | CSS selector asserted to match in rendered DOM. |
+| `expectText` | `string \| undefined` | No | `undefined` | Substring asserted inside rendered `document.body.innerText`. |
+| `engine` | `'auto' \| 'playwright' \| 'chrome' \| undefined` | No | `'auto'` | `'auto'` tries Playwright (`playwright` / `playwright-core`) first, then system Chrome/Chromium over CDP. |
+| `timeoutMs` | `number \| undefined` | No | `15000` | Max navigation + browser launch timeout in ms. |
+| `settleMs` | `number \| undefined` | No | `500` | Post-load settle delay in ms for async SPA chunks to render. |
+| `ignoreFavicon404` | `boolean \| undefined` | No | `true` | Ignores automatic browser `/favicon.ico` HTTP 404 responses. |
+| `runner` | `BrowserSmokeRunner \| undefined` | No | Built-in engine | Injectable runner for deterministic unit tests. |
+
+Emits 4 named checks (`browser-console-errors`, `browser-page-errors`, `browser-network-errors`, `browser-dom-render`), or `browser-engine` (`ok: false`) if no Playwright or system Chrome binary is available.
+
+---
+
+## Static Host Adapter Contract (`stamp-static`)
+
+`stampStaticHost(options: StampStaticHostOptions)` injects/updates `<meta name="app-base-path" content="<basePath>" />` inside `indexFile` (default `'index.html'`) and invokes the target `StaticHostPlatformAdapter` (`src/staticHostStamp.ts`):
+
+| Built-In `platform` ID | Default | Files Written in `distDir` |
+| :--- | :--- | :--- |
+| `'s3-cloudfront'` | Yes | `['index.html']` *(SPA fallback handled by CloudFront Function)* |
+| `'github-pages'` | No | `['index.html', '404.html', '.nojekyll']` |
+| `'cloudflare-pages'` | No | `['index.html', '_redirects']` (`/* <basePath>/index.html 200`) |
+| `'netlify'` | No | `['index.html', '_redirects']` (`/* <basePath>/index.html 200`) |
+
+Pass a custom `adapter` (highest precedence over `platform`) implementing:
 
 ```ts
-import {
-  buildDeployPlan,
-  checkRepoQualityContract,
-  findSystemChromeExecutable,
-  stampVersionManifest,
-  verifyLiveDeployment,
-} from '@build-once-spa/deploy-cli';
-
-// 1. Validate repo quality contract in unit tests or CI scripts
-const quality = await checkRepoQualityContract(process.cwd());
-if (!quality.ok) throw new Error(`Missing PR sections: ${quality.missingSections.join(', ')}`);
-
-// 2. Stamp version.json during your custom build script
-const { manifest } = await stampVersionManifest('./dist', {
-  commitSha: process.env.GITHUB_SHA ?? '1111aaaa2222bbbb',
-  ref: process.env.GITHUB_REF_NAME ?? 'main',
-  appName: 'my-portal',
-});
-
-// 3. Build a split-cache deploy plan
-const plan = buildDeployPlan({
-  mode: 'preview',
-  distDir: './dist',
-  bucketName: 'my-spa-bucket',
-  distributionId: 'E1234567890ABC',
-  prNumber: 142,
-  siteUrl: 'https://portal.example.com',
-});
-
-// 4. Run live HTTP + optional headless Chrome verification in integration tests
-const report = await verifyLiveDeployment({
-  url: 'http://127.0.0.1:4173/previews/pr-142/',
-  expectedSha: manifest.commitSha.slice(0, 8),
-  deepLinkPath: 'items/99',
-  browserSmoke: findSystemChromeExecutable()
-    ? { engine: 'chrome', expectSelector: '#app', expectText: 'Loaded', settleMs: 400 }
-    : false,
-});
-if (!report.ok) throw new Error(JSON.stringify(report.checks, null, 2));
+export interface StaticHostPlatformAdapter {
+  readonly id: string;
+  apply(ctx: StaticHostStampContext): Promise<readonly string[]>;
+}
 ```
 
-### Exported API Summary
-
-| Export | Purpose |
-| :--- | :--- |
-| `createVersionManifest` / `stampVersionManifest` / `validateVersionManifest` | Creates, writes, and validates `<dist>/version.json` provenance manifests. |
-| `buildDeployPlan` / `executeDeployPlan` | Builds and executes split-cache AWS S3 sync + CloudFront invalidation steps (`preview` or `release` mode). |
-| `verifyLiveDeployment` | Orchestrates live HTTP checks (`version.json`, bare `302`, deep-link HTML, preview token) + optional headless browser smoke. |
-| `verifyBrowserSmoke` / `findSystemChromeExecutable` | Launches headless Chromium or Playwright to assert zero console/page errors and expected DOM selectors/text. |
-| `checkRepoQualityContract` / `validatePrTemplateContent` / `renderPrPreviewComment` | Validates `.github/PULL_REQUEST_TEMPLATE.md` sections and formats sticky PR preview comments. |
-| `runRfcScore` / `loadRfcManifest` / `formatRfcScoreMarkdown` / `formatRfcScoreSarif` | Evaluates PR diffs against any injectable `rules/rfc-manifest.json` (defaulting to `bbcawodu/engineering-rfcs@v2.6`), enforces `RFC-001 §10.5` invariants (`FM-1`..`FM-4`), and emits `0–100` Markdown scorecards + SARIF 2.1.0 annotations. |
-| `dispatchCliCommand` / `parseCliFlags` / `createServices` | Programmatic CLI middleware & router entrypoint for embedding or unit testing. |
+Throws `TypeError` on empty `distDir` and `Error` on unsupported `platform` when no custom `adapter` is provided.
 
 ---
 
-## Reusable GitHub Actions Workflow (`spa-preview-release.yml`)
+## Reusable GitHub Actions Workflow
 
-Adopt the full build-once preview & release pipeline in ~15 lines of YAML via [`../../.github/workflows/spa-preview-release.yml`](../../.github/workflows/spa-preview-release.yml):
+Adopt the full preview & release pipeline via [`../../.github/workflows/spa-preview-release.yml`](../../.github/workflows/spa-preview-release.yml):
 
 ```yaml
-name: SPA Preview & Release
-on:
-  pull_request:
-  push:
-    branches: [main]
-
 jobs:
   spa:
     uses: build-once-spa/Build-Once-SPA-Platform/.github/workflows/spa-preview-release.yml@main
@@ -228,6 +177,9 @@ jobs:
 
 ---
 
-## License
+## Where to Go Next
 
-MIT — see [../../LICENSE](../../LICENSE).
+- [Package Walkthrough (`DEMO.md`) →](./DEMO.md)
+- [`@build-once-spa/governance`](../governance/README.md) — Full `GovernanceConfig`, presets, and multi-org GitHub App auth contract
+- [`@build-once-spa/cdk-spa-preview`](../cdk-spa-preview/README.md) — Provision the S3 + CloudFront stack targeted by `plan` / `deploy`
+- [← Platform Monorepo Hub](../../README.md)

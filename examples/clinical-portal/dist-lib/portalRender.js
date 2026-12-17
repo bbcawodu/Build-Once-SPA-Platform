@@ -51,9 +51,9 @@ export function renderClinicalPortalHtml(vm) {
           <span class="badge">0 Rebuilds · Live Web Crypto SHA-256</span>
         </div>
         ${vm.suiteSummary
-        ? `<div class="gate-box" id="cold-start-proof-banner" role="status" aria-live="polite">
-                <div><strong>${escapeHtml(vm.suiteSummary)}</strong></div>
-                <a href="#abac-audit-panel" class="pill">Jump to Live IAM Audit Trace ↓</a>
+        ? `<div class="gate-box pass-banner" id="cold-start-proof-banner" role="status" aria-live="polite">
+                <div><strong>✓ ${escapeHtml(vm.suiteSummary)}</strong></div>
+                <a href="#abac-audit-panel" class="pill">View Plain-English Scorecard &amp; 7 Checks ↓</a>
               </div>`
         : ''}
         <div class="cold-steps">

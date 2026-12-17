@@ -23,6 +23,8 @@ export interface AbacPolicyDecision {
     action: 'GetItem' | 'PutItem' | 'UpdateStatus';
     evaluatedCondition: string;
     plainExplanation: string;
+    scenarioPlain: string;
+    businessImpact: string;
 }
 /** Control-plane principals spanning Sky-High Super-Admin down to isolated site/group/role scopes. */
 export declare const ABAC_PRINCIPALS: ReadonlyArray<AbacPrincipalProfile>;

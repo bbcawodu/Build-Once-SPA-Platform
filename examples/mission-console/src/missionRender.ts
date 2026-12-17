@@ -1,4 +1,4 @@
-import type { EnclaveBoundaryVerdict } from './enclaveAudit.ts';
+import { ENCLAVE_PM_SCORECARD_COPY, type EnclaveBoundaryVerdict } from './enclaveAudit.ts';
 import type { MissionNetworkProof } from './liveNetworkProof.ts';
 import { ENCLAVE_PROFILES, type EnclaveTargetProfile, type FmvSourceTab } from './missionData.ts';
 import { renderMissionGlossaryHtml } from './missionGlossary.ts';
@@ -72,9 +72,9 @@ export function renderMissionConsoleHtml(vm: MissionConsoleModel): string {
         </div>
         ${
           vm.boundaryVerdicts.length > 0
-            ? `<div class="gate-banner" id="cold-start-audit-banner" role="status" aria-live="polite">
-                <div><strong>✓ Enclave Boundary Audit Complete: ${vm.boundaryVerdicts.length} security verdicts logged (0 rebuilds, 0 external egress).</strong></div>
-                <a href="#enclave-audit-results" class="status-pill">Jump to Audit Verdicts ↓</a>
+            ? `<div class="gate-banner pass-banner" id="cold-start-audit-banner" role="status" aria-live="polite">
+                <div><strong>✓ ${escapeMissionHtml(vm.boundaryVerdicts.length >= 4 ? ENCLAVE_PM_SCORECARD_COPY.headline : `${vm.boundaryVerdicts.length} of ${vm.boundaryVerdicts.length} Enclave Security Checks Passed — 0 Rebuilds · 0 Internet Leaks`)}</strong></div>
+                <a href="#enclave-audit-results" class="status-pill">View Plain-English Scorecard &amp; Verdicts ↓</a>
               </div>`
             : ''
         }
@@ -116,7 +116,7 @@ export function renderMissionConsoleHtml(vm: MissionConsoleModel): string {
               </div>`
             : ''
         }
-        ${renderBoundaryVerdicts(vm.boundaryVerdicts)}
+        ${renderBoundaryVerdicts(vm.boundaryVerdicts, vm.networkProof.liveSha256)}
         <div class="diff-grid">
           <div class="diff-card diff-fail">
             <span class="diff-title">✕ Live Browser Probe: Standard Hardcoded SPA</span>

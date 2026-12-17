@@ -2,66 +2,35 @@
 
 # `@build-once-spa/cdk-spa-preview`
 
-**Part of the [Build-Once SPA Platform](../../README.md) — AWS CDK v2 L3 construct (`BuildOnceSpaConstruct`) & CloudFront Functions JS 2.0 subpath SPA router**
+**AWS CDK v2 L3 constructs (`BuildOnceSpaConstruct`, `CodeArtifactRegistryConstruct`), CloudFront Functions JS 2.0 subpath router/preview-gate/canary generator, and vendor-neutral multi-cloud SPA hosting contract.**
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](../../LICENSE)
 [![AWS CDK v2](https://img.shields.io/badge/AWS%20CDK-%5E2.150.0-FF9900.svg?logo=amazonaws&logoColor=white)](https://docs.aws.amazon.com/cdk/v2/guide/home.html)
 [![TypeScript Strict](https://img.shields.io/badge/TypeScript-Strict-3178C6.svg?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
 
-[<kbd>&nbsp;Package Walkthrough (`DEMO.md`)&nbsp;</kbd>](./DEMO.md) [<kbd>&nbsp;AWS Architecture&nbsp;</kbd>](#provisioned-aws-architecture) [<kbd>&nbsp;Usage Guide&nbsp;</kbd>](#standalone-usage-guide) [<kbd>&nbsp;Props Reference&nbsp;</kbd>](#configuration-reference-buildoncespaconstructprops) [<kbd>&nbsp;Platform Root&nbsp;</kbd>](../../README.md)
+**Jump to:** [**Quickstart →**](#quickstart) · [**BuildOnceSpaConstruct Contract →**](#buildoncespaconstructprops-data-contract) · [**Viewer-Request & Canary Rules →**](#viewer-request-preview-gate--canary-contracts) · [**CodeArtifact Construct →**](#codeartifactregistryconstructprops) · [**Cloud-Agnostic Policy →**](#vendor-neutral-spa-hosting-contract) · [**Walkthrough (`DEMO.md`) →**](./DEMO.md)
 
 </div>
 
 > [!IMPORTANT]
-> Provisions 100% inside your AWS account: private versioned S3 (`BLOCK_ALL`, SSE-S3, `enforceSSL`), CloudFront OAC, split cache policies, edge preview gating, cache-safe canary splitting, and 14-day preview lifecycle expiration.
-
-<details>
-<summary><b>Table of Contents</b></summary>
-
-- [Real-World Problems This Package Solves](#real-world-problems-this-package-solves)
-- [Provisioned AWS Architecture](#provisioned-aws-architecture)
-- [Installation](#installation)
-- [Standalone Usage Guide](#standalone-usage-guide)
-- [Configuration Reference (`BuildOnceSpaConstructProps`)](#configuration-reference-buildoncespaconstructprops)
-
-</details>
+> Provisions 100% inside your AWS account: private versioned S3 (`BLOCK_ALL`, SSE-S3, `enforceSSL`), CloudFront OAC (HTTP/2+3), split cache policies, `X-Robots-Tag: noindex, nofollow` preview isolation, edge preview gating, cache-safe canary splitting, and automated S3 lifecycle expiration.
 
 ---
 
-## Real-World Problems This Package Solves
+## Problem Solved
 
-1. **Global CloudFront 404 Rewrites Break Subpath Previews:** Generic S3/CloudFront SPA templates map every `404` to `/index.html`, loading production instead of `/previews/pr-142/index.html` on deep links, and fail on bare prefix URLs (`/previews/pr-142`).
-2. **Public Exposure & Cost Sprawl of Ephemeral PR Previews:** Uploading previews to S3 without edge access control leaks pre-release features publicly, while forgetting to expire old PR folders accumulates S3 storage costs indefinitely.
-3. **CDN Cache Poisoning & Canary Cross-Pollination:** Uniform TTLs either serve stale `index.html` pointing at deleted JS chunks or under-cache hashed bundles; naive percentage canary splits without cache-key variance serve canary HTML to stable users.
-4. **SaaS Hosting Restrictions:** Keeps 100% of storage, TLS, WAF/CDN routing, and IAM deployment inside your own AWS account (private `BLOCK_ALL` S3 + CloudFront OAC + ACM + Route 53).
-
----
-
-## Provisioned AWS Architecture
-
-```mermaid
-flowchart TD
-    Viewer["Browser / Smart TV / Console Viewer"] --> CF["CloudFront Distribution (HTTP/2+3, OAC, Optional ACM + Route 53)"]
-    CF --> Fn["Viewer-Request Function (JS 2.0): Preview Gate + Canary Split + Subpath Rewrite"]
-    Fn --> Assets["Default Behavior: ImmutableAssetCachePolicy (1-yr hashed assets)"]
-    Fn --> Html["HTML/Manifest Behaviors (index.html, */index.html, version.json): HtmlEntryCachePolicy (short TTL + canary key variance)"]
-    Assets --> S3["Private Versioned S3 Bucket (BLOCK_ALL, SSE-S3, enforceSSL, 14-day previews/ lifecycle)"]
-    Html --> S3
-```
+1. **Global CloudFront 404 Rewrites Break Subpath Previews:** Generic S3/CloudFront SPA templates map every `404` to `/index.html`, loading production instead of `/previews/pr-142/index.html` on deep links and failing bare prefix URLs (`/previews/pr-142`).
+2. **Public Exposure & Cost Sprawl of Ephemeral Previews:** Uploading previews without edge access control leaks pre-release features publicly, while omitting lifecycle expiration accumulates S3 storage costs indefinitely.
+3. **CDN Cache Poisoning & Canary Cross-Pollination:** Uniform TTLs serve stale `index.html` or under-cache hashed assets; percentage canary splits without cache-key variance leak canary HTML to stable users.
+4. **Private Registry IAM Boilerplate:** Setting up an IaC-managed private AWS CodeArtifact npm registry with least-privilege read/publish IAM policies requires repetitive domain, repository, and ARN plumbing.
 
 ---
 
-## Installation
+## Quickstart
 
 ```bash
 npm install @build-once-spa/cdk-spa-preview aws-cdk-lib constructs
 ```
-
----
-
-## Standalone Usage Guide
-
-### 1. Minimal AWS CDK v2 Stack
 
 ```ts
 import * as cdk from 'aws-cdk-lib';
@@ -75,105 +44,131 @@ export class PortalHostingStack extends cdk.Stack {
     const spa = new BuildOnceSpaConstruct(this, 'SpaHosting', {
       appName: 'my-portal',
       environment: 'stg',
+      previewAccessControl: { allowedTokens: ['qa-lab-secret-token'] },
+      canary: { canaryReleasePath: '/releases/v2.5.0-rc1', rolloutPercentage: 10 },
     });
 
-    // Public properties available for downstream IAM grants or alarms:
-    // spa.bucket, spa.distribution, spa.viewerRequestFunction, spa.siteUrl
-    void spa;
+    void spa.siteUrl;
   }
 }
 ```
 
-### 2. Enterprise Setup: Custom Domain, Preview Access Gate & Progressive Canary Rollout
+---
 
-```ts
-import * as cdk from 'aws-cdk-lib';
-import * as cloudfront from 'aws-cdk-lib/aws-cloudfront';
-import { BuildOnceSpaConstruct } from '@build-once-spa/cdk-spa-preview';
+## `BuildOnceSpaConstructProps` Data Contract
 
-new BuildOnceSpaConstruct(this, 'EnterpriseSpa', {
-  appName: 'media-portal',
-  environment: 'prd',
-  previewPrefix: 'previews',
-  releasePrefix: 'releases',
-  previewRetentionDays: 14,
-  noncurrentVersionExpirationDays: 90,
-  priceClass: cloudfront.PriceClass.PRICE_CLASS_ALL,
-  domain: {
-    domainName: 'portal.example.com',
-    hostedZoneId: 'Z1234567890ABC',
-    zoneName: 'example.com',
-    // certificateArn: 'arn:aws:acm:us-east-1:...', // optional; auto-provisions DNS-validated cert if omitted
-  },
-  previewAccessControl: {
-    allowedTokens: ['qa-lab-secret-token'],
-    allowedIps: ['203.0.113.10'],
-    headerName: 'x-preview-token',
-    cookieName: 'spa_preview_token',
-    queryParamName: 'preview_token', // TV-friendly one-time query -> sets HttpOnly cookie + 302 strips token
-  },
-  canary: {
-    canaryReleasePath: '/releases/v2.5.0-rc1',
-    rolloutPercentage: 10, // 0-100 deterministic FNV-1a viewer-IP split
-    cookieName: 'spa_release_channel',
-    queryParamName: 'release', // QA deterministic override: ?release=canary or ?release=stable
-  },
-});
-```
+All props are exported from `@build-once-spa/cdk-spa-preview` (`src/BuildOnceSpaConstruct.ts`). Environment production classification uses `['prd', 'prod', 'production'].includes(environment.toLowerCase())`.
 
-### 3. Standalone CloudFront Function Code Generation (Without Full Construct)
+| Prop | Type | Required | Default | Description |
+| :--- | :--- | :--- | :--- | :--- |
+| `appName` | `string` | Yes | — | Logical app name embedded in CloudFront comments and cache/response-header policy comments. |
+| `environment` | `string` | Yes | — | Environment identifier (`dev`, `stg`, `prd`, `prod`, `production`). Drives production defaults for retention and `removalPolicy`. |
+| `previewPrefix` | `string` | No | `'previews'` | S3/URL root for ephemeral PR previews (`/<previewPrefix>/pr-<N>/`). Leading/trailing slashes stripped. |
+| `releasePrefix` | `string` | No | `'releases'` | S3/URL root for pinned immutable releases (`/<releasePrefix>/<id>/`). Leading/trailing slashes stripped. |
+| `previewRetentionDays` | `number` | No | `14` (prod) / `7` (non-prod) | S3 Lifecycle expiration (days) for objects under `${previewPrefix}/`. |
+| `noncurrentVersionExpirationDays` | `number` | No | `30` (prod) / `14` (non-prod) | S3 Lifecycle expiration (days) for noncurrent S3 object versions. (Incomplete multipart uploads always abort after `1` day.) |
+| `removalPolicy` | `cdk.RemovalPolicy` | No | `RETAIN` (prod) / `DESTROY` (non-prod) | Bucket deletion policy on stack destroy (`autoDeleteObjects` enabled only when `DESTROY`). |
+| `domain` | `CustomDomainConfig` | No | `undefined` | Optional Route 53 A/AAAA alias records + ACM TLS certificate. |
+| `priceClass` | `cloudfront.PriceClass` | No | `PriceClass.PRICE_CLASS_100` | CloudFront edge price class (`PRICE_CLASS_100`, `PRICE_CLASS_200`, `PRICE_CLASS_ALL`). |
+| `previewAccessControl` | `PreviewAccessControlConfig` | No | `undefined` | Enables JS 2.0 edge gating (`403` + `Cache-Control: no-store` + `X-Robots-Tag: noindex, nofollow`) on `${previewPrefix}/*`. |
+| `canary` | `CanaryRoutingConfig` | No | `undefined` | Enables deterministic `0–100%` root `/` canary routing + automatic HTML `CachePolicy` query/cookie variance. |
+| `additionalBehaviors` | `Readonly<Record<string, cloudfront.BehaviorOptions>>` | No | `{}` | Extra CloudFront path behaviors merged after built-in HTML, `version.json`, and preview behaviors. |
 
-If your organization manages CloudFront distributions via Terraform, CloudFormation, or an existing CDK distribution, import only `createViewerRequestFunctionCode()` to generate the exact JS 2.0 function source:
+### `CustomDomainConfig`
 
-```ts
-import { createViewerRequestFunctionCode } from '@build-once-spa/cdk-spa-preview';
+| Field | Type | Required | Default | Description |
+| :--- | :--- | :--- | :--- | :--- |
+| `domainName` | `string` | Yes | — | Full FQDN attached to CloudFront `domainNames` and Route 53 `A`/`AAAA` alias records. |
+| `hostedZoneId` | `string` | Yes | — | Existing Route 53 Hosted Zone ID (`fromHostedZoneAttributes`). |
+| `zoneName` | `string` | Yes | — | Root DNS zone name (e.g. `'example.com'`). |
+| `certificateArn` | `string` | No | Auto-provisioned DNS-validated ACM cert | Optional existing ACM certificate ARN (must be in `us-east-1` for CloudFront). |
 
-const functionJs2Code = createViewerRequestFunctionCode({
-  subpathRoots: ['previews', 'releases'],
-  previewPrefix: 'previews',
-  previewAccessControl: { allowedTokens: ['qa-secret'] },
-  canary: { canaryReleasePath: '/releases/v2.5.0-rc1', rolloutPercentage: 25 },
-});
-```
+### Provisioned Properties & CloudFormation Outputs (`BuildOnceSpaConstruct`)
 
-### 4. Verify CloudFormation Output Locally Before Deploying
+| Construct Property | CloudFormation Output ID | Value |
+| :--- | :--- | :--- |
+| `bucket` (`s3.Bucket`) | `BucketName` | Private versioned S3 bucket name (`--bucket` for `@build-once-spa/deploy-cli`). |
+| `distribution` (`cloudfront.Distribution`) | `DistributionId` | CloudFront distribution ID (`--distribution-id`). |
+| `distribution.distributionDomainName` | `DistributionDomainName` | CloudFront edge hostname. |
+| `siteUrl` (`string`) | `SiteUrl` | Primary `https://` origin URL (`domain.domainName` or `distributionDomainName`). |
+| `viewerRequestFunction` (`cloudfront.Function`) | — | CloudFront Function JS 2.0 runtime handle. |
 
-```bash
-# Synthesize CloudFormation template (no AWS credentials needed)
-npx cdk synth
-
-# Run aws-cdk-lib/assertions against your stack (see ../../examples/cdk-app)
-npm run test:cdk
-```
+Built-in CloudFront HTML cache policy TTLs: `defaultTtl: 60s`, `minTtl: 0s`, `maxTtl: 300s` (Gzip + Brotli). Built-in preview behaviors always attach `X-Robots-Tag: noindex, nofollow`.
 
 ---
 
-## Configuration Reference (`BuildOnceSpaConstructProps`)
+## Viewer-Request, Preview Gate & Canary Contracts
 
-| Prop | Type | Default | Description |
+`createViewerRequestFunctionCode(input?)` (`src/viewerRequestSource.ts`) accepts either `readonly string[]` (shorthand for `subpathRoots`) or `ViewerRequestFunctionOptions`, and can be used standalone in Terraform/CloudFormation stacks.
+
+### `ViewerRequestFunctionOptions`
+
+| Field | Type | Default | Sanitization / Behavior |
 | :--- | :--- | :--- | :--- |
-| `appName` *(required)* | `string` | — | Logical app name used in CloudFront comments and policy names. |
-| `environment` *(required)* | `string` | — | Environment identifier (`dev`, `stg`, `prd`). Production defaults to `RemovalPolicy.RETAIN`; non-prod defaults to `DESTROY`. |
-| `previewPrefix` | `string` | `'previews'` | S3/URL root for ephemeral PR previews (`/previews/pr-<N>/`). |
-| `releasePrefix` | `string` | `'releases'` | S3/URL root for immutable versioned releases (`/releases/<tag>/`). |
-| `previewRetentionDays` | `number` | `14` | S3 Lifecycle expiration (days) for objects under `previewPrefix/`. |
-| `noncurrentVersionExpirationDays` | `number` | `90` | S3 Lifecycle expiration (days) for noncurrent object versions. |
-| `removalPolicy` | `cdk.RemovalPolicy` | `RETAIN` (prod) / `DESTROY` (non-prod) | Bucket deletion policy on stack teardown. |
-| `domain` | `CustomDomainConfig` | `undefined` | Optional Route 53 A/AAAA alias + ACM TLS certificate configuration. |
-| `priceClass` | `cloudfront.PriceClass` | `PRICE_CLASS_100` | CloudFront edge price class. |
-| `previewAccessControl` | `PreviewAccessControlConfig` | `undefined` | Enables edge gating (`403` + `no-store`) on `previewPrefix/*` via tokens, IPs, header, cookie, or `?preview_token` bootstrap. |
-| `canary` | `CanaryRoutingConfig` | `undefined` | Enables deterministic `0–100%` root `/` canary routing + automatic HTML cache-key variance. |
+| `subpathRoots` | `readonly string[]` | `['previews', 'releases']` | Trimmed segments matching `/^[a-zA-Z0-9_-]+$/`; falls back to `['previews', 'releases']` if empty after sanitization. |
+| `previewPrefix` | `string` | `'previews'` | Sanitized against `/^[a-zA-Z0-9_-]+$/` (falls back to `'previews'`). |
+| `previewAccessControl` | `PreviewAccessControlConfig` | Disabled (`{ enabled: false }`) | When supplied, gates every request under `/<previewPrefix>/*`. |
+| `canary` | `CanaryRoutingConfig` | Disabled (`{ enabled: false }`) | Active when supplied with a non-empty `canaryReleasePath`. |
 
-### CloudFormation Outputs Exported
+### `PreviewAccessControlConfig` & Evaluation Precedence
 
-- **`SpaBucketName`**: Private S3 artifact bucket name (pass to `@build-once-spa/deploy-cli` `--bucket`).
-- **`SpaDistributionId`**: CloudFront distribution ID (pass to `@build-once-spa/deploy-cli` `--distribution-id`).
-- **`SpaSiteUrl`**: Live HTTPS origin URL (pass to `@build-once-spa/deploy-cli` `--site-url`).
+| Field | Type | Default | Description |
+| :--- | :--- | :--- | :--- |
+| `allowedTokens` | `readonly string[]` | `[]` | Shared secret tokens accepted via header, cookie, or one-time query param. |
+| `allowedIps` | `readonly string[]` | `[]` | Exact viewer IP addresses (`event.viewer.ip`) bypassed without tokens. |
+| `headerName` | `string` | `'x-preview-token'` | Lowercased HTTP request header checked against `allowedTokens`. |
+| `cookieName` | `string` | `'spa_preview_token'` | Cookie checked against `allowedTokens` and set on query bootstrap. |
+| `queryParamName` | `string` | `'preview_token'` | Query param triggering a `302` redirect that strips the token from the URL and sets `HttpOnly; Secure; SameSite=Lax; Path=/<previewPrefix>; Max-Age=43200`. |
 
-See the complete runnable CDK app and assertion suite in [`../../examples/cdk-app`](../../examples/cdk-app).
+**Access evaluation precedence:** `allowedIps` → `headerName` → `cookieName` → `queryParamName` (`302` cookie bootstrap) → **`403 Forbidden`** (`Cache-Control: no-store`, `X-Robots-Tag: noindex, nofollow`).
+
+### `CanaryRoutingConfig` & Routing Precedence
+
+| Field | Type | Required | Default | Description |
+| :--- | :--- | :--- | :--- | :--- |
+| `canaryReleasePath` | `string` | Yes | — | Target release prefix (normalized with leading `/`, e.g. `'/releases/v2.5.0-rc1'`). |
+| `rolloutPercentage` | `number` | Yes | — | Clamped & rounded integer `0`–`100` (`Math.max(0, Math.min(100, Math.round(...)))`). |
+| `cookieName` | `string` | No | `'spa_release_channel'` | Cookie override (`canary` or `stable`; also added to CloudFront HTML cache-key allowlist). |
+| `queryParamName` | `string` | No | `'release'` | Query override (`?release=canary` or `?release=stable`; also added to CloudFront HTML cache-key allowlist). |
+
+**Canary evaluation precedence:** `?release=canary|stable` → `cookieName=canary|stable` → `rolloutPercentage <= 0` (`false`) / `>= 100` (`true`) → deterministic FNV-1a bucket (`% 100 < rolloutPercentage`) over `event.viewer.ip || user-agent || 'default'`.
 
 ---
 
-## License
+## `CodeArtifactRegistryConstructProps`
 
-MIT — see [../../LICENSE](../../LICENSE).
+Provisions an IaC-managed private AWS CodeArtifact domain + npm repository plus least-privilege `readPolicy` and `publishPolicy` (`iam.ManagedPolicy`) with `sts:AWSServiceName = codeartifact.amazonaws.com` conditions (`src/CodeArtifactRegistryConstruct.ts`):
+
+| Prop | Type | Required | Default | Validation / Constraints |
+| :--- | :--- | :--- | :--- | :--- |
+| `domainName` | `string` | Yes | — | Must match `/^[a-z0-9](?:[a-z0-9-]{0,48}[a-z0-9])?$/` (throws `Error` if invalid). |
+| `repositoryName` | `string` | Yes | — | Must match `/^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/` (throws `Error` if invalid). |
+| `upstreamExternalConnection` | `string \| null` | No | `'public:npmjs'` | Pass `null` to disable upstream external connections (isolated/air-gapped registries). |
+| `encryptionKey` | `kms.IKey` | No | AWS-managed KMS key | Optional customer-managed KMS key ARN applied to the CodeArtifact domain. |
+| `description` | `string` | No | `'IaC-managed private npm registry for build-once SPA and component packages.'` | Repository description metadata. |
+
+**Exported Properties & CfnOutputs:** `domain`, `repository`, `readPolicy`, `publishPolicy`; CloudFormation outputs `CodeArtifactDomainName`, `CodeArtifactRepositoryName`, `CodeArtifactRepositoryArn`.
+
+---
+
+## Vendor-Neutral SPA Hosting Contract
+
+`resolveSpaHostPolicy(spec: SpaHostingSpec)` and `CLOUD_SPA_ADAPTER_MAP` (`src/cloud/cloudHostContract.ts`) model static hosting policies independent of AWS:
+
+| `SpaHostingSpec` Field | Type | Default | Description |
+| :--- | :--- | :--- | :--- |
+| `appName` *(req)* / `environment` *(req)* | `string` | — | App and environment identifiers (`prd`/`prod`/`production` → `isProduction: true`). |
+| `provider` | `'aws' \| 'gcp' \| 'cloudflare' \| 'heroku' \| 'github-pages' \| 'self-hosted'` | `'aws'` | Target provider mapped in `CLOUD_SPA_ADAPTER_MAP`. |
+| `previewPrefix` / `releasePrefix` | `string` | `'previews'` / `'releases'` | Normalized subpath roots. |
+| `previewRetentionDays` / `noncurrentVersionExpirationDays` | `number` | `14`/`7` and `30`/`14` | Free-tier-aware lifecycle expirations (`abortMultipartUploadDays` is always `1`). |
+| `enforcePreviewNoIndex` | `boolean` | `true` | Requires `X-Robots-Tag: noindex, nofollow` on ephemeral previews. |
+| `retainOnDestroy` | `boolean` | `isProduction` | Whether storage objects survive stack teardown. |
+
+---
+
+## Where to Go Next
+
+- [Package Walkthrough (`DEMO.md`) →](./DEMO.md)
+- [Runnable AWS CDK Stack & Assertions →](../../examples/cdk-app)
+- [`@build-once-spa/deploy-cli`](../deploy-cli/README.md) — Deploy & verify against provisioned S3/CloudFront outputs
+- [← Platform Monorepo Hub](../../README.md)

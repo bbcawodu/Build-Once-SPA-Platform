@@ -1,3 +1,4 @@
+import { describeAbacBusinessImpact, describeAbacScenario } from './abacPlainCopy.ts';
 import type { SyntheticIntakeCase } from './portalData.ts';
 
 /** Simulated IAM/RBAC principal with explicit tenant partition, group, and action permissions. */
@@ -25,6 +26,8 @@ export interface AbacPolicyDecision {
   action: 'GetItem' | 'PutItem' | 'UpdateStatus';
   evaluatedCondition: string;
   plainExplanation: string;
+  scenarioPlain: string;
+  businessImpact: string;
 }
 
 /** Control-plane principals spanning Sky-High Super-Admin down to isolated site/group/role scopes. */
@@ -120,6 +123,7 @@ export function evaluateAbacAccess(
   action: 'GetItem' | 'PutItem' | 'UpdateStatus',
 ): AbacPolicyDecision {
   const targetPk = `TENANT#${targetCase.institutionId}`;
+  const scenarioPlain = describeAbacScenario(principal, targetCase, action);
 
   if (principal.role === 'unauthenticated-viewer') {
     return {
@@ -133,6 +137,8 @@ export function evaluateAbacAccess(
       action,
       evaluatedCondition: 'Cookie "preview_session" missing or invalid HMAC signature',
       plainExplanation: 'Blocked at CDN edge before the browser receives assets or API credentials.',
+      scenarioPlain,
+      businessImpact: describeAbacBusinessImpact('EDGE_PREVIEW_403', principal, targetCase, action),
     };
   }
 
@@ -152,6 +158,8 @@ export function evaluateAbacAccess(
       action,
       evaluatedCondition: `Requested PK "${targetPk}" ∉ Allowed ${JSON.stringify(principal.allowedLeadingKeys)}`,
       plainExplanation: 'Even if app code forgot a WHERE tenant_id filter, AWS IAM physically blocks this cross-tenant query.',
+      scenarioPlain,
+      businessImpact: describeAbacBusinessImpact('IAM_LEADING_KEYS_DENY', principal, targetCase, action),
     };
   }
 
@@ -167,6 +175,8 @@ export function evaluateAbacAccess(
       action,
       evaluatedCondition: `Role "${principal.role}" lacks dynamodb:PutItem permission`,
       plainExplanation: 'Read-only auditors can inspect records in their enclave but cannot write or mutate state.',
+      scenarioPlain,
+      businessImpact: describeAbacBusinessImpact('RBAC_ROLE_DENY', principal, targetCase, action),
     };
   }
 
@@ -182,6 +192,8 @@ export function evaluateAbacAccess(
       action,
       evaluatedCondition: `Role "${principal.role}" (${principal.group}) lacks dynamodb:UpdateItem approval grant`,
       plainExplanation: 'Coordinators can create intake items in their site, but only Site Admins can promote/approve records.',
+      scenarioPlain,
+      businessImpact: describeAbacBusinessImpact('RBAC_ROLE_DENY', principal, targetCase, action),
     };
   }
 
@@ -196,6 +208,8 @@ export function evaluateAbacAccess(
     action,
     evaluatedCondition: `Requested PK "${targetPk}" ∈ Allowed ${JSON.stringify(principal.allowedLeadingKeys)}`,
     plainExplanation: 'Partition key and role action both satisfy the caller IAM session policy.',
+    scenarioPlain,
+    businessImpact: describeAbacBusinessImpact('ALLOW', principal, targetCase, action),
   };
 }
 

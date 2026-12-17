@@ -2,33 +2,22 @@
 
 # `@build-once-spa/vite`
 
-**Part of the [Build-Once SPA Platform](../../README.md) — Drop-in Vite plugin (`experimental.renderBuiltUrl` + synchronous `<head>` runtime bootstrap)**
+**Zero-rebuild Vite plugin (`enforce: 'post'`) pairing `base: './'`, `experimental.renderBuiltUrl`, static preload rewriting, and a synchronous ES5/ES2017-safe `<head>` runtime bootstrap.**
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](../../LICENSE)
 [![Peer: Vite >= 4](https://img.shields.io/badge/Vite-%3E%3D4.0.0-646CFF.svg?logo=vite&logoColor=white)](https://vite.dev/)
 [![TypeScript Strict](https://img.shields.io/badge/TypeScript-Strict-3178C6.svg?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
 
-[<kbd>&nbsp;Package Walkthrough (`DEMO.md`)&nbsp;</kbd>](./DEMO.md) [<kbd>&nbsp;How It Works&nbsp;</kbd>](#how-it-works) [<kbd>&nbsp;Usage Guide&nbsp;</kbd>](#standalone-usage-guide) [<kbd>&nbsp;API Reference&nbsp;</kbd>](#api-reference) [<kbd>&nbsp;Platform Root&nbsp;</kbd>](../../README.md)
+**Jump to:** [**Quickstart →**](#quickstart) · [**Bootstrap Precedence →**](#bootstrap-resolution-precedence) · [**Full Data Contract →**](#configuration--data-contract) · [**API & Failure Modes →**](#api-reference--failure-modes) · [**Walkthrough (`DEMO.md`) →**](./DEMO.md) · [**Platform Root ↗**](../../README.md)
 
 </div>
 
 > [!NOTE]
-> Built on [`@build-once-spa/runtime-base-path`](../runtime-base-path/README.md). Works with React, Vue, Svelte, or zero-framework Web Component Vite apps.
-
-<details>
-<summary><b>Table of Contents</b></summary>
-
-- [Real-World Problems This Package Solves](#real-world-problems-this-package-solves)
-- [How It Works](#how-it-works)
-- [Installation](#installation)
-- [Standalone Usage Guide](#standalone-usage-guide)
-- [API Reference](#api-reference)
-
-</details>
+> Built on [`@build-once-spa/runtime-base-path`](../runtime-base-path/README.md). Works with React, Vue, Svelte, or zero-framework Web Component Vite apps—with no async `bootstrap.ts` entry split required.
 
 ---
 
-## Real-World Problems This Package Solves
+## Problem Solved
 
 1. **Compile-Time `base` Lock-In in Vite:** Standard Vite builds freeze `base: '/'` or `base: '/subpath/'` into every HTML `<script>` tag and dynamic ES module chunk import. Reusing that single build under `/previews/pr-142/`, `/releases/v2.4.0/`, and `/` breaks module loading.
 2. **Broken Relative Assets on Deep-Link Refreshes:** Setting `base: './'` alone fails when a user hard-refreshes `/previews/pr-142/items/99`, because the browser resolves `./assets/index.js` relative to `/previews/pr-142/items/` instead of `/previews/pr-142/`.
@@ -36,130 +25,105 @@
 
 ---
 
-## How It Works
-
-```mermaid
-flowchart LR
-    Build["Vite Build (base: './' + experimental.renderBuiltUrl)"] --> HTML["index.html head-prepend synchronous script"]
-    HTML --> Hosted["Hosted HTTPS (/previews/pr-142/items/99): injects <base href='/previews/pr-142/'> + window.__BUILD_ONCE_RESOLVE_ASSET__"]
-    HTML --> Packaged["Packaged TV (file://): skips <base href> and resolves assets via relative './'"]
-    Hosted --> Chunks["Dynamic JS chunks & assets resolve against active mount prefix"]
-    Packaged --> Chunks
-```
-
-1. **Build time (`config()`):** Sets `base: './'` and wires `experimental.renderBuiltUrl` so dynamic JS asset URLs call `window.__BUILD_ONCE_RESOLVE_ASSET__(filename)` at runtime, while CSS `url(...)` and HTML links stay relative.
-2. **HTML boot time (`transformIndexHtml()`):** Prepends a tiny, ES5/ES2017-safe inline `<script>` to `<head>` (`head-prepend`) that resolves `window.__BUILD_ONCE_BASE_PATH__`, defines `window.__BUILD_ONCE_RESOLVE_ASSET__`, and inserts `<base href="<resolvedBasePath>/">` only on hosted HTTP/HTTPS origins (never on `file://` TV apps).
-
----
-
-## Installation
+## Quickstart
 
 ```bash
 npm install --save-dev @build-once-spa/vite
 npm install @build-once-spa/runtime-base-path
 ```
 
----
-
-## Standalone Usage Guide
-
-### 1. Drop-In Vite Configuration (`vite.config.ts`)
-
 ```ts
-import { defineConfig } from 'vite';
-import react from '@vitejs/plugin-react'; // or @vitejs/plugin-vue, or omit for vanilla/Web Components
-import { buildOnceSpaVitePlugin } from '@build-once-spa/vite';
-
-export default defineConfig({
-  plugins: [
-    react(),
-    buildOnceSpaVitePlugin(),
-  ],
-});
-```
-
-### 2. Custom Mount Patterns & Options
-
-```ts
+// vite.config.ts
 import { defineConfig } from 'vite';
 import { buildOnceSpaVitePlugin } from '@build-once-spa/vite';
 
 export default defineConfig({
   plugins: [
     buildOnceSpaVitePlugin({
-      mountPatterns: [
-        /^\/previews\/[^/]+/,
-        /^\/releases\/[^/]+/,
-        /^\/tenants\/[^/]+/,
-      ],
-      defaultBasePath: '/',
-      metaTagName: 'app-base-path',
-      injectBaseTag: true,
-      resolverGlobalName: '__BUILD_ONCE_RESOLVE_ASSET__',
-      packagedProtocols: ['file:', 'app:', 'widget:', 'capacitor:'],
+      mountPatterns: [/^\/previews\/[^/]+/, /^\/releases\/[^/]+/, /^\/tenants\/[^/]+/],
     }),
   ],
 });
 ```
 
-### 3. Custom Build Pipelines (Without Vite Config)
+---
 
-If you assemble HTML manually in a custom bundler or release composer (without invoking Vite's plugin pipeline), generate the synchronous `<head>` bootstrap directly:
+## Bootstrap Resolution Precedence
 
-```ts
-import fs from 'node:fs/promises';
-import { createViteRuntimeBootstrapScript } from '@build-once-spa/vite';
+The synchronous `<head>` script emitted by `createViteRuntimeBootstrapScript()` (injected via `transformIndexHtml` with `injectTo: 'head-prepend'`) resolves `window.__BUILD_ONCE_BASE_PATH__` and `window[resolverGlobalName]` in this exact order before any module script runs:
 
-const template = await fs.readFile('public/index.html', 'utf8');
-const script = createViteRuntimeBootstrapScript({
-  mountPatterns: [/^\/previews\/[^/]+/, /^\/releases\/[^/]+/],
-});
-const html = template.replace(
-  '<!-- __BUILD_ONCE_BOOTSTRAP__ -->',
-  `<script>${script}</script>`,
-);
-await fs.writeFile('dist/index.html', html, 'utf8');
+```mermaid
+flowchart LR
+    P["1. Packaged Protocol Check (file:/app:/widget:/capacitor:/chrome-extension: -> base='/', prefix='./', skip <base>)"] --> G["2. window.__BUILD_ONCE_BASE_PATH__"]
+    G --> M["3. <meta name='app-base-path' content='...'>"]
+    M --> Pat["4. First match in mountPatterns against location.pathname"]
+    Pat --> Def["5. defaultBasePath ('/')"]
 ```
 
-### 4. Programmatic Resolver Installation in Unit Tests
+1. **Packaged protocol short-circuit** (`packagedProtocols`) — Sets `base = '/'`, `prefix = './'`, and skips `<base href>` injection.
+2. **`window.__BUILD_ONCE_BASE_PATH__`** — Non-empty trimmed string override (sanitized via `norm()`).
+3. **`<meta name="<metaTagName>" content="...">`** — Edge-injected or `stamp-static` HTML meta override.
+4. **First matching entry in `mountPatterns`** — Prefix strings or serialized RegExp patterns matched against `location.pathname`.
+5. **`defaultBasePath`** — Normalized fallback (defaults to `'/'`).
 
-Use `installViteAssetResolver()` when testing Vite-bundled modules in Node/JSDOM without executing inline `<head>` scripts:
-
-```ts
-import { installViteAssetResolver } from '@build-once-spa/vite';
-
-const resolveAsset = installViteAssetResolver({
-  pathname: '/previews/pr-42/items/99',
-  protocol: 'https:',
-});
-resolveAsset('assets/chunk-abc.js');
-// -> '/previews/pr-42/assets/chunk-abc.js'
-```
+On hosted HTTP/HTTPS origins when `injectBaseTag !== false`, the script updates an existing `<base>` tag or prepends `<base href="<prefix>">` to `<head>`. `transformIndexHtml()` also rewrites `./*.js` module scripts and `./*.css` stylesheet links to load via `window.<resolverGlobalName>(relPath)`.
 
 ---
 
-## API Reference
+## Configuration & Data Contract
 
-| Export | Description |
-| :--- | :--- |
-| `buildOnceSpaVitePlugin(options?)` | Returns a Vite plugin (`enforce: 'pre'`) configuring `base: './'`, `experimental.renderBuiltUrl`, and `head-prepend` HTML bootstrap injection. |
-| `createRenderBuiltUrl(options?)` | Creates only the `experimental.renderBuiltUrl` callback (`{ relative: true }` for CSS/HTML/SSR; runtime resolver expression for JS). |
-| `createViteRuntimeBootstrapScript(options?)` | Returns the minified ES5/ES2017-safe inline `<head>` bootstrap script string. |
-| `installViteAssetResolver(options?)` | Programmatically registers `__BUILD_ONCE_BASE_PATH__` and the asset resolver function on `runtimeGlobal`. |
+All TypeScript interfaces are exported from `@build-once-spa/vite` (`src/types.ts`).
 
 ### `BuildOnceVitePluginOptions`
 
-| Option | Default | Description |
-| :--- | :--- | :--- |
-| `mountPatterns` | `[/^\/previews\/[^/]+/, /^\/releases\/[^/]+/]` | Subpath prefixes matched against `window.location.pathname`. |
-| `defaultBasePath` | `'/'` | Fallback base path when no mount pattern matches. |
-| `metaTagName` | `'app-base-path'` | `<meta name="...">` override checked before pathname patterns. |
-| `resolverGlobalName` | `'__BUILD_ONCE_RESOLVE_ASSET__'` | Valid JS identifier assigned on `window` for runtime chunk URL resolution. |
-| `injectBaseTag` | `true` | Injects `<base href="<basePath>/">` for hosted HTTP/HTTPS mounts; automatically disabled on packaged protocols. |
-| `packagedProtocols` | `['file:', 'app:', 'widget:', 'capacitor:']` | Protocols treated as packaged Smart TV / mobile containers. |
+Used by `buildOnceSpaVitePlugin(options?)`, `createRenderBuiltUrl(options?)`, and `createViteRuntimeBootstrapScript(options?)`:
+
+| Option | Type | Default | Valid Values / Constraints | Description |
+| :--- | :--- | :--- | :--- | :--- |
+| `mountPatterns` | `readonly BasePathPattern[] \| undefined` | `DEFAULT_MOUNT_PATTERNS` (`[/^\/previews\/[^/]+/, /^\/releases\/[^/]+/]`) | Array of prefix strings or `RegExp` (replace semantics; regex `g` flag stripped on serialization) | Subpath mount patterns matched against `window.location.pathname`. |
+| `defaultBasePath` | `string \| undefined` | `'/'` | Normalized POSIX path (unsafe schemes sanitize to `'/'`) | Fallback base path when no earlier precedence layer matches. |
+| `metaTagName` | `string \| undefined` | `'app-base-path'` | HTML `<meta name="...">` value | Meta tag queried before `mountPatterns`. |
+| `resolverGlobalName` | `string \| undefined` | `'__BUILD_ONCE_RESOLVE_ASSET__'` | Valid JS identifier matching `/^[A-Za-z_$][A-Za-z0-9_$]*$/` (throws `Error` if invalid) | Global function name registered on `window` and invoked by `experimental.renderBuiltUrl` and rewritten HTML preload tags. |
+| `injectBaseTag` | `boolean \| undefined` | `true` | `boolean` (`injectBaseTag !== false`) | Injects or updates `<base href="<prefix>">` on hosted HTTP/HTTPS mounts; always skipped on `packagedProtocols`. |
+| `packagedProtocols` | `readonly string[] \| undefined` | `PACKAGED_APP_PROTOCOLS` (`['file:', 'app:', 'widget:', 'capacitor:', 'chrome-extension:']`) | Lowercase protocol strings with trailing `:` (replace semantics) | Protocols treated as packaged Smart TV / mobile / extension containers. |
+
+### `InstallViteAssetResolverOptions`
+
+Extends `ResolveBasePathOptions` from [`@build-once-spa/runtime-base-path`](../runtime-base-path/README.md#resolvebasepathoptions):
+
+| Option | Type | Default | Description |
+| :--- | :--- | :--- | :--- |
+| `resolverGlobalName` | `string \| undefined` | `'__BUILD_ONCE_RESOLVE_ASSET__'` | Valid JS identifier assigned on `runtimeGlobal` (`assertSafeIdentifier` enforced). |
+| `...ResolveBasePathOptions` | `override`, `protocol`, `pathname`, `mountPatterns`, `defaultBasePath`, `metaTagName`, `runtimeGlobal` | See `@build-once-spa/runtime-base-path` | Controls base-path resolution and packaged-app detection when registering the resolver in Node/JSDOM tests. |
+
+### Plugin Contract (`VitePluginLike`)
+
+`buildOnceSpaVitePlugin()` returns a zero-dependency `VitePluginLike` object:
+
+| Property / Hook | Exact Behavior |
+| :--- | :--- |
+| `name` | `'build-once-spa-runtime-base-path'` |
+| `enforce` | `'post'` |
+| `config()` | Sets `{ base: './', experimental: { renderBuiltUrl } }`. |
+| `renderBuiltUrl(filename, context)` | Returns `{ relative: true }` when `context.ssr \|\| context.hostType === 'css' \|\| context.hostType === 'html'`; returns `{ runtime: '(typeof window!=="undefined"&&typeof window.<resolverName>==="function"?window.<resolverName>(...):"./...")' }` for JS chunks. |
+| `transformIndexHtml(html)` | Rewrites `<script type="module" src="./*.js">` and `<link rel="stylesheet" href="./*.css">` to call `window.<resolverName>(relPath)` and injects the synchronous bootstrap script with `injectTo: 'head-prepend'`. |
 
 ---
 
-## License
+## API Reference & Failure Modes
 
-MIT — see [../../LICENSE](../../LICENSE).
+| Export | Signature | Failure / Validation Modes |
+| :--- | :--- | :--- |
+| `buildOnceSpaVitePlugin` | `(options?: BuildOnceVitePluginOptions) => VitePluginLike` | Throws `Error('Invalid resolverGlobalName ...')` immediately at config time if `resolverGlobalName` fails `/^[A-Za-z_$][A-Za-z0-9_$]*$/`. |
+| `createRenderBuiltUrl` | `(options?: BuildOnceVitePluginOptions) => (filename, context) => ViteRenderBuiltUrlResult` | Throws on invalid `resolverGlobalName`. |
+| `createViteRuntimeBootstrapScript` | `(options?: BuildOnceVitePluginOptions) => string` | Throws on invalid `resolverGlobalName`. Emits ES5/ES2017-compatible IIFE string safe for legacy Smart TVs. |
+| `installViteAssetResolver` | `(options?: InstallViteAssetResolverOptions) => (filename: string) => string` | Throws on invalid `resolverGlobalName`. Assigns both `runtimeGlobal.__BUILD_ONCE_BASE_PATH__` and `runtimeGlobal[resolverGlobalName]`, then returns the resolver function. |
+
+---
+
+## Where to Go Next
+
+- [Package Walkthrough (`DEMO.md`) →](./DEMO.md)
+- [`@build-once-spa/runtime-base-path`](../runtime-base-path/README.md) — Core resolver & legacy ES2017 entrypoint
+- [`@build-once-spa/deploy-cli`](../deploy-cli/README.md) — `stamp-static` for GitHub Pages / Cloudflare Pages / Netlify
+- [← Platform Monorepo Hub](../../README.md)

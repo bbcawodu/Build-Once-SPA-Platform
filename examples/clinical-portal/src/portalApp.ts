@@ -1,4 +1,5 @@
 import { resolveBasePath, resolveStaticAssetUrl } from '@build-once-spa/runtime-base-path';
+import { CLINICAL_PM_SCORECARD_COPY } from './abacPlainCopy.ts';
 import {
   ABAC_PRINCIPALS,
   evaluateAbacAccess,
@@ -173,14 +174,16 @@ export function mountClinicalPortal(rootEl: HTMLElement | null): void {
 
     const runBoundarySuite = (scrollSelector: string): void => {
       const suite = runFullBoundaryVerificationSuite(cases);
-      suiteSummary = `✓ Automated Boundary Proof Complete: ${suite.passedAssertions}/${suite.totalProbes} IAM LeadingKeys & RBAC assertions enforced (0 cross-tenant leaks, 0 unauthorized mutations).`;
+      suiteSummary = suite.passedAssertions === suite.totalProbes
+        ? CLINICAL_PM_SCORECARD_COPY.headline
+        : `${suite.passedAssertions} of ${suite.totalProbes} Security Checks Passed`;
       auditLog = [...suite.decisions, ...auditLog].slice(0, 12);
       render();
       rootEl.querySelector(scrollSelector)?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
     };
 
     rootEl.querySelector('#btn-run-boundary-suite')?.addEventListener('click', () => { runBoundarySuite('#abac-audit-panel'); });
-    rootEl.querySelector('#btn-cold-start-proof')?.addEventListener('click', () => { runBoundarySuite('#abac-proof-results'); });
+    rootEl.querySelector('#btn-cold-start-proof')?.addEventListener('click', () => { runBoundarySuite('#abac-audit-panel'); });
 
     rootEl.querySelector('#btn-run-probe')?.addEventListener('click', () => { void refreshProbe(); });
     rootEl.querySelector('#btn-unlock-preview')?.addEventListener('click', () => { previewUnlocked = true; render(); });
