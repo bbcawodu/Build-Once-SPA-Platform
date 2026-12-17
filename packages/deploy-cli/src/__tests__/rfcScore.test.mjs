@@ -278,6 +278,48 @@ describe('runRfcScore (deterministic scoring, remediation, SARIF & FM-2 advisory
     assert.ok(failedOpen.advisoryNote?.includes('FM-2'));
   });
 
+  it('should detect both workspace package cycles and TS module import cycles via graph engine', async () => {
+    const cycleManifest = {
+      ...SAMPLE_MANIFEST,
+      rules: [
+        ...SAMPLE_MANIFEST.rules,
+        {
+          id: 'RFC-001-NO-CYCLES',
+          rfc: 'RFC-001',
+          section: '§5.2',
+          title: 'Enforce acyclic DAG across packages and modules',
+          docUrl: 'https://example.com/rfc-001-dag',
+          tier: 'MUST',
+          weight: 15,
+          appliesTo: ['**/*.ts', 'packages/*/package.json'],
+          engine: 'graph',
+          graphRule: 'no-cycles',
+          why: 'Cycles break topological publishing and layer isolation.',
+          fixSuggestion: 'Extract shared contracts into a lower layer.',
+        },
+      ],
+    };
+
+    const repo = createTempRepo({
+      'manifest.json': JSON.stringify(cycleManifest),
+      'packages/a/package.json': JSON.stringify({ name: '@demo/a', dependencies: { '@demo/b': '^0.1.0' } }),
+      'packages/b/package.json': JSON.stringify({ name: '@demo/b', dependencies: { '@demo/a': '^0.1.0' } }),
+      'src/x.ts': "import { y } from './y.ts';\nexport const x = () => y();\n",
+      'src/y.ts': "import { x } from './x.ts';\nexport const y = () => x();\n",
+    });
+
+    const report = await runRfcScore({
+      rootDir: repo,
+      rfcSource: 'manifest.json',
+      files: ['packages/a/package.json', 'src/x.ts'],
+    });
+
+    assert.equal(report.ok, false);
+    assert.equal(report.mustFindings, 2);
+    assert.ok(report.findings.some((f) => f.message.includes('workspace-package')));
+    assert.ok(report.findings.some((f) => f.message.includes('module-import')));
+  });
+
   it('should dispatch rfc-score through the CLI router with markdown formatting', async () => {
     const repo = createTempRepo({
       'manifest.json': JSON.stringify(SAMPLE_MANIFEST),

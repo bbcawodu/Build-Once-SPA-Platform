@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { runRfcAiAdvisory } from './rfcAiAdvisory.ts';
+import { detectDependencyCycles } from './rfcCycleCheck.ts';
 import { runRfcLint } from './rfcLint.ts';
 import { loadRfcManifest } from './rfcManifestLoader.ts';
 import {
@@ -116,6 +117,29 @@ export async function runRfcScore(
     for (const rule of manifest.rules) {
       if (rule.engine !== 'file-metric' && rule.engine !== 'pattern') continue;
       findings.push(...evaluateNonAstRuleOnFile(rule, relPath, content, warnOnly));
+    }
+  }
+
+  const graphCycleRule = manifest.rules.find(
+    (r) => r.engine === 'graph' && r.graphRule === 'no-cycles',
+  );
+  if (graphCycleRule && targetFiles.some((f) => matchesGlobPatterns(f, graphCycleRule.appliesTo, graphCycleRule.exclude))) {
+    for (const cycle of detectDependencyCycles(options.rootDir)) {
+      findings.push({
+        ruleId: graphCycleRule.id,
+        rfc: graphCycleRule.rfc,
+        section: graphCycleRule.section,
+        tier: graphCycleRule.tier,
+        engine: 'graph',
+        blocking: !warnOnly && graphCycleRule.tier === 'MUST',
+        file: cycle.file,
+        line: 1,
+        message: `Circular ${cycle.scope} dependency detected: ${cycle.cycle.join(' -> ')}`,
+        why: graphCycleRule.why,
+        fixSuggestion: graphCycleRule.fixSuggestion,
+        docUrl: graphCycleRule.docUrl,
+        penalty: graphCycleRule.weight,
+      });
     }
   }
 

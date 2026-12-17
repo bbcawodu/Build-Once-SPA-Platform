@@ -38,4 +38,8 @@ export {
   formatRfcScoreMarkdown,
   formatRfcScoreSarif,
 } from './rfcScoreFormatters.ts';
+export {
+  detectDependencyCycles,
+  type DependencyCycleFinding,
+} from './rfcCycleCheck.ts';
 export { runRfcScore } from './rfcScoreEngine.ts';

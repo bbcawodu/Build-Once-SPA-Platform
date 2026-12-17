@@ -64,6 +64,7 @@ export {
   FALLBACK_RFC_MANIFEST,
   RFC_SCORE_COMMENT_MARKER,
   checkSemanticReadability,
+  detectDependencyCycles,
   expandSimpleGlob,
   formatRfcScoreMarkdown,
   formatRfcScoreSarif,

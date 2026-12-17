@@ -38,7 +38,7 @@ jobs:
           node packages/deploy-cli/bin/cli.mjs rfc-score \
             --root . \
             --rfc-repo bbcawodu/engineering-rfcs \
-            --ref v2.6 \
+            --ref v2.7 \
             --base "$BASE_REF" \
             --fail-under 85 \
             --warn-under 95 \

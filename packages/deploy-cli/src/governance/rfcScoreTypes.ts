@@ -2,7 +2,7 @@
 export type RfcRuleTier = 'MUST' | 'SHOULD' | 'MAY';
 
 /** Execution engine used to evaluate an executable RFC rule. */
-export type RfcRuleEngine = 'ast' | 'file-metric' | 'pattern' | 'semantic';
+export type RfcRuleEngine = 'ast' | 'file-metric' | 'pattern' | 'graph' | 'semantic';
 
 /** Overall compliance gate outcome for an evaluated changeset. */
 export type RfcScoreStatus = 'pass' | 'warn' | 'fail';
@@ -20,6 +20,7 @@ export interface RfcRuleSpec {
   readonly exclude?: readonly string[];
   readonly engine: RfcRuleEngine;
   readonly astRule?: string;
+  readonly graphRule?: 'no-cycles';
   readonly metric?: 'max-loc';
   readonly threshold?: number;
   readonly pattern?: string;
@@ -131,7 +132,7 @@ export interface RfcScoreReport {
 /** Default injectable RFC repository and GitHub Models coordinates (overrideable via flags/env). */
 export const DEFAULT_RFC_SOURCE_CONFIG = {
   repo: 'bbcawodu/engineering-rfcs',
-  ref: 'v2.6',
+  ref: 'v2.7',
   manifestPath: 'rules/rfc-manifest.json',
   aiEndpoint: 'https://models.github.ai/inference/chat/completions',
   aiModel: 'openai/gpt-4o-mini',
