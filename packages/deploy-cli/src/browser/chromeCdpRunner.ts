@@ -24,12 +24,18 @@ export function findSystemChromeExecutable(): string | undefined {
 
 function waitForDevToolsEndpoint(
   proc: ReturnType<typeof spawn>,
+  chromeBin: string,
   timeoutMs: number,
 ): Promise<string> {
   return new Promise((resolve, reject) => {
     let stderrBuf = '';
+    const formatStderrTail = (): string => {
+      const trimmed = stderrBuf.trim().slice(-400);
+      return trimmed ? ` | stderr: ${trimmed}` : ' | stderr: (empty)';
+    };
+
     const timer = setTimeout(
-      () => reject(new Error(`Timed out starting headless Chrome (${timeoutMs}ms)`)),
+      () => reject(new Error(`Timed out starting headless Chrome (${timeoutMs}ms, bin=${chromeBin})${formatStderrTail()}`)),
       timeoutMs,
     );
 
@@ -43,7 +49,7 @@ function waitForDevToolsEndpoint(
     });
     proc.once('exit', (code) => {
       clearTimeout(timer);
-      reject(new Error(`Headless Chrome exited prematurely with code ${code ?? 'null'}`));
+      reject(new Error(`Headless Chrome exited prematurely (code=${code ?? 'null'}, bin=${chromeBin})${formatStderrTail()}`));
     });
   });
 }
@@ -61,6 +67,8 @@ export async function runWithSystemChromeCdp(
       '--headless=new',
       '--disable-gpu',
       '--no-sandbox',
+      '--disable-dev-shm-usage',
+      '--no-first-run',
       '--disable-background-networking',
       '--remote-debugging-port=0',
       `--user-data-dir=${userDataDir}`,
@@ -70,7 +78,7 @@ export async function runWithSystemChromeCdp(
   );
 
   try {
-    const devToolsBase = await waitForDevToolsEndpoint(proc, input.timeoutMs);
+    const devToolsBase = await waitForDevToolsEndpoint(proc, chromeBin, input.timeoutMs);
     const targetsRes = await fetch(`${devToolsBase}/json/list`);
     const targets = (await targetsRes.json()) as Array<{
       type?: string;

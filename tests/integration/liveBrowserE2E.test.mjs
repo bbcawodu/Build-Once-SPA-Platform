@@ -98,7 +98,7 @@ describe('Live Headless Browser Subpath Routing & Hydration E2E (RFC-001 SHOULD 
       const runChrome = async (urlPath) => {
         const { stdout } = await execFileAsync(
           chrome,
-          ['--headless=new', '--disable-gpu', '--no-sandbox', '--virtual-time-budget=3500', '--dump-dom', `${baseUrl}${urlPath}`],
+          ['--headless=new', '--disable-gpu', '--no-sandbox', '--disable-dev-shm-usage', '--virtual-time-budget=3500', '--dump-dom', `${baseUrl}${urlPath}`],
           { encoding: 'utf8', timeout: 20_000, maxBuffer: 4 * 1024 * 1024 },
         );
         return stdout;
