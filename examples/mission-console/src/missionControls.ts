@@ -81,7 +81,7 @@ export function bindFmvTransport(
     if (!host || state.markers.length === 0) return;
 
     host.innerHTML = state.markers
-      .map((mk, i) => `<button type="button" data-mk-idx="${i}">🚩 ${mk.timeSec.toFixed(1)}s</button>`)
+      .map((mk, i) => `<button type="button" data-mk-idx="${i}">Marker ${mk.timeSec.toFixed(1)}s</button>`)
       .join('');
 
     host.querySelectorAll<HTMLButtonElement>('button[data-mk-idx]').forEach((b) => {

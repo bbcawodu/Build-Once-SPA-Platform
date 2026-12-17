@@ -55,7 +55,7 @@ export function renderClinicalPortalHtml(vm: PortalViewModel): string {
 
       <section class="cold-start-strip" aria-label="30-Second Guided Walk-In Proof">
         <div class="subhead-row">
-          <strong>🧭 Walk In Cold? 30-Second Guided Proof (Dev · Product · Operator)</strong>
+          <strong>Walk In Cold? 30-Second Guided Proof (Dev · Product · Operator)</strong>
           <button type="button" class="primary" id="btn-cold-start-proof">${vm.suiteSummary ? '↻ Re-Run 7-Probe Proof (7/7 Passed)' : '▶ Run 7-Probe Proof Now'}</button>
         </div>
         ${
@@ -69,7 +69,7 @@ export function renderClinicalPortalHtml(vm: PortalViewModel): string {
         <div class="cold-steps">
           <div class="cold-step"><strong>1. Switch Hospital Prefix:</strong> Click any tab in Section 1 and watch your real browser URL + live Web Crypto <code>SHA-256</code> stay byte-identical with 0 rebuilds.</div>
           <div class="cold-step"><strong>2. Drop Admin → Isolated Role:</strong> In Section 2, see all sites in <em>Sky-High Admin</em>, then click <strong>Isolate as Role →</strong> to lock the session to one hospital.</div>
-          <div class="cold-step"><strong>3. Attack Neighboring Tenant:</strong> Click <strong>⚠ Attempt Cross-Tenant Read</strong> on any redacted row to verify AWS IAM <code>dynamodb:LeadingKeys</code> blocks it (<code>HTTP 403</code>).</div>
+          <div class="cold-step"><strong>3. Attack Neighboring Tenant:</strong> Click <strong>Attempt Cross-Tenant Read</strong> on any redacted row to verify AWS IAM <code>dynamodb:LeadingKeys</code> blocks it (<code>HTTP 403</code>).</div>
         </div>
       </section>
 

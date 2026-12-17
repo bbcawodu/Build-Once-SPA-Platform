@@ -68,7 +68,7 @@ export function renderMissionGlossaryHtml(): string {
   return `
     <details class="glossary-panel" aria-label="Terminology and Plain-English Reference">
       <summary class="glossary-summary">
-        <span><strong>📖 Terminology &amp; Plain-English Reference</strong> — Formal expansions &amp; clear meanings for ${MISSION_GLOSSARY_TERMS.length} defense, GovCloud &amp; flight-test terms</span>
+        <span><strong>Terminology &amp; Plain-English Reference</strong> — Formal expansions &amp; clear meanings for ${MISSION_GLOSSARY_TERMS.length} defense, GovCloud &amp; flight-test terms</span>
         <span class="badge-chip">Click to Expand ▾</span>
       </summary>
       <div class="glossary-grid">

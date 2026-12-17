@@ -61,7 +61,7 @@ function renderBoundaryVerdicts(verdicts: ReadonlyArray<EnclaveBoundaryVerdict>)
       .slice(0, 6)
       .map(
         (v) => `<div class="audit-item ${v.allowed ? 'audit-ok' : 'audit-block'}">
-          <strong>${v.allowed ? '✓' : '🛡'} ${escapeHtml(v.httpStatus)} · ${escapeHtml(v.enclaveLabel)}</strong> — ${escapeHtml(v.probeName)}
+          <strong>${v.allowed ? 'ALLOW' : 'DENY'} ${escapeHtml(v.httpStatus)} · ${escapeHtml(v.enclaveLabel)}</strong> — ${escapeHtml(v.probeName)}
           <div class="matrix-meta"><strong>Layer:</strong> ${escapeHtml(v.enforcementLayer)} · <strong>Rule:</strong> <code>${escapeHtml(v.evaluatedRule)}</code></div>
         </div>`,
       )
@@ -92,7 +92,7 @@ export function renderMissionConsoleHtml(vm: MissionConsoleModel): string {
 
       <section class="cold-start-strip" aria-label="30-Second Guided Walk-In Proof">
         <div class="panel-head">
-          <strong>🧭 Walk In Cold? 30-Second Guided Proof (Dev · Program Lead · Flight-Test Operator)</strong>
+          <strong>Walk In Cold? 30-Second Guided Proof (Dev · Program Lead · Flight-Test Operator)</strong>
           <button type="button" class="primary" id="btn-cold-start-audit">${vm.boundaryVerdicts.length > 0 ? `↻ Re-Run 4-Enclave Audit (${vm.boundaryVerdicts.length} Logged)` : '▶ Run 4-Enclave Audit Now'}</button>
         </div>
         ${
@@ -116,15 +116,15 @@ export function renderMissionConsoleHtml(vm: MissionConsoleModel): string {
         <div class="panel-head">
           <h2>1. Air-Gapped Low-to-High Enclave Promotion (Sky-High Overview → Isolated Probe)</h2>
           <div class="btn-row" role="tablist" aria-label="Enclave View Mode">
-            <button type="button" role="tab" aria-selected="${isSkyHigh}" class="${isSkyHigh ? 'active' : ''}" data-enclave-view="sky-high-matrix">☁️ Sky-High All-Enclave Matrix (4)</button>
-            <button type="button" role="tab" aria-selected="${!isSkyHigh}" class="${!isSkyHigh ? 'active' : ''}" data-enclave-view="single-enclave">🔒 Single-Enclave Boundary Inspector</button>
+            <button type="button" role="tab" aria-selected="${isSkyHigh}" class="${isSkyHigh ? 'active' : ''}" data-enclave-view="sky-high-matrix">Sky-High All-Enclave Matrix (4)</button>
+            <button type="button" role="tab" aria-selected="${!isSkyHigh}" class="${!isSkyHigh ? 'active' : ''}" data-enclave-view="single-enclave">Single-Enclave Boundary Inspector</button>
           </div>
         </div>
         <p class="problem-note"><strong>Why this matters:</strong> Standard web apps hardcode <code>/assets/</code> at compile time, forcing 4 separate CI rebuilds and invalidating ATO hashes on the high side. Use the Sky-High Matrix to inspect all 4 enclaves at once, or click any enclave below to verify live <code>fetch()</code> + Web Crypto <code>SHA-256</code> parity and test boundary enforcement.</p>
         <div class="btn-row">
           <button type="button" class="primary" id="btn-audit-all-enclaves">▶ Verify All 4 Enclave Boundaries (Zero-Rebuild Audit)</button>
           <button type="button" class="secondary-cta" id="btn-promote-next">Promote Same SHA to Next Enclave →</button>
-          <button type="button" id="btn-probe-enclave-boundary">⚠ Probe Active Enclave Security Boundary</button>
+          <button type="button" id="btn-probe-enclave-boundary">Probe Active Enclave Security Boundary</button>
         </div>
         ${isSkyHigh ? renderSkyHighEnclaveMatrix(vm) : ''}
         <div class="btn-row" role="tablist" aria-label="Enclave Promotion Stages">
@@ -169,7 +169,7 @@ export function renderMissionConsoleHtml(vm: MissionConsoleModel): string {
             const on = t.id === vm.activeSourceId;
             return `<button type="button" role="tab" aria-selected="${on}" aria-pressed="${on}" class="${on ? 'active' : ''}" data-fmv-source="${escapeHtml(t.id)}">${escapeHtml(t.label)}</button>`;
           }).join('')}
-          <button type="button" class="secondary-cta" id="btn-local-fmv">📂 Browse Local File</button>
+          <button type="button" class="secondary-cta" id="btn-local-fmv">Browse Local File</button>
           <input id="fmv-file-input" type="file" accept="video/*,.mkv,.mp4,.webm,.mov" style="display:none;" />
         </div>
         <div class="fmv-grid">
@@ -191,7 +191,7 @@ export function renderMissionConsoleHtml(vm: MissionConsoleModel): string {
                 <option value="1" selected>1.0x</option>
                 <option value="2">2.0x</option>
               </select>
-              <button type="button" class="secondary-cta" id="btn-add-marker">🚩 Tag Anomaly</button>
+              <button type="button" class="secondary-cta" id="btn-add-marker">Tag Anomaly</button>
               <button type="button" id="btn-export-markers">⬇ Export JSON</button>
             </div>
             <div id="fmv-dropzone" class="dropzone">Drag &amp; drop any local flight-test video (.mp4 / .webm / .mov / .mkv) here — plays 100% locally in-browser (zero upload, air-gap safe)</div>

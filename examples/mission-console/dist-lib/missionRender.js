@@ -1,4 +1,5 @@
 import { DEFENSE_COST_ROWS, ENCLAVE_PROFILES, FMV_SOURCE_TABS, } from "./missionData.js";
+import { renderMissionGlossaryHtml } from "./missionGlossary.js";
 import { MISSION_CONSOLE_STYLES } from "./missionStyles.js";
 function escapeHtml(raw) {
     return raw.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -25,11 +26,11 @@ function renderSkyHighEnclaveMatrix(vm) {
 function renderBoundaryVerdicts(verdicts) {
     if (verdicts.length === 0)
         return '';
-    return `<div class="audit-stack">
+    return `<div class="audit-stack" id="enclave-audit-results">
     ${verdicts
         .slice(0, 6)
         .map((v) => `<div class="audit-item ${v.allowed ? 'audit-ok' : 'audit-block'}">
-          <strong>${v.allowed ? '✓' : '🛡'} ${escapeHtml(v.httpStatus)} · ${escapeHtml(v.enclaveLabel)}</strong> — ${escapeHtml(v.probeName)}
+          <strong>${v.allowed ? 'ALLOW' : 'DENY'} ${escapeHtml(v.httpStatus)} · ${escapeHtml(v.enclaveLabel)}</strong> — ${escapeHtml(v.probeName)}
           <div class="matrix-meta"><strong>Layer:</strong> ${escapeHtml(v.enforcementLayer)} · <strong>Rule:</strong> <code>${escapeHtml(v.evaluatedRule)}</code></div>
         </div>`)
         .join('')}
@@ -48,38 +49,46 @@ export function renderMissionConsoleHtml(vm) {
     <main class="wrap">
       <header class="hero">
         <div>
-          <div class="kicker">AWS GovCloud · Air-Gapped Build-Once SPA · Flight-Test FMV Console</div>
-          <h1>Zero-Rebuild Enclave Delivery &amp; Offline FMV Telemetry Console</h1>
-          <p class="sub">Start from the <strong>Sky-High 4-Enclave Overview</strong> to see one immutable SHA-256 artifact span NIPR Dev, GovCloud IL4/5 PR Previews, Air-Gapped SCIFs, and Offline <code>file://</code> Lab Rigs — then isolate into any enclave to test edge gates and offline EO/IR flight-test playback.</p>
+          <div class="kicker">AWS GovCloud · Air-Gapped Build-Once SPA · Flight-Test Full-Motion Video (FMV) Console</div>
+          <h1>Zero-Rebuild Enclave Delivery &amp; Offline Flight-Test Video Console</h1>
+          <p class="sub">Start from the <strong>Sky-High 4-Enclave Overview</strong> to watch one cryptographically verified (<abbr title="Secure Hash Algorithm 256-bit — unique tamper-evident file fingerprint">SHA-256</abbr>) web bundle run unchanged across <abbr title="Non-classified Internet Protocol Router Network — unclassified dev network">NIPR</abbr> Dev, <abbr title="AWS GovCloud Impact Level 4/5 — isolated US government cloud for controlled data">GovCloud IL4/5</abbr> previews, air-gapped <abbr title="Sensitive Compartmented Information Facility — physically disconnected classified network">SCIF</abbr> networks, and offline <code>file://</code> lab rigs — paired with an offline <abbr title="Electro-Optical daylight & Infrared thermal camera feeds">EO/IR</abbr> flight-test video &amp; telemetry console. Hover dotted terms or open the glossary below for plain-English definitions.</p>
         </div>
-        <span class="status-pill">● 0 External PaaS · 0 NAT Gateways</span>
+        <span class="status-pill">● 0 External PaaS · 0 <abbr title="Fixed-cost VPC network routers (~$32+/mo each) avoided by serverless S3/CloudFront">NAT Gateways</abbr></span>
       </header>
 
       <section class="cold-start-strip" aria-label="30-Second Guided Walk-In Proof">
         <div class="panel-head">
-          <strong>🧭 Walk In Cold? 30-Second Guided Proof (Dev · Program Lead · Flight-Test Operator)</strong>
-          <button type="button" class="primary" id="btn-cold-start-audit">▶ Run 4-Enclave Audit Now</button>
+          <strong>Walk In Cold? 30-Second Guided Proof (Dev · Program Lead · Flight-Test Operator)</strong>
+          <button type="button" class="primary" id="btn-cold-start-audit">${vm.boundaryVerdicts.length > 0 ? `↻ Re-Run 4-Enclave Audit (${vm.boundaryVerdicts.length} Logged)` : '▶ Run 4-Enclave Audit Now'}</button>
         </div>
+        ${vm.boundaryVerdicts.length > 0
+        ? `<div class="gate-banner" id="cold-start-audit-banner" role="status" aria-live="polite">
+                <div><strong>✓ Enclave Boundary Audit Complete: ${vm.boundaryVerdicts.length} security verdicts logged (0 rebuilds, 0 external egress).</strong></div>
+                <a href="#enclave-audit-results" class="status-pill">Jump to Audit Verdicts ↓</a>
+              </div>`
+        : ''}
         <div class="cold-steps">
-          <div class="cold-step"><strong>1. View All 4 Enclaves:</strong> Compare NIPR, GovCloud IL4/5, Air-Gapped SCIF &amp; <code>file://</code> sharing one live Web Crypto <code>SHA-256</code> hash with 0 rebuilds.</div>
-          <div class="cold-step"><strong>2. Probe Security Boundaries:</strong> Click <strong>Isolate &amp; Inspect Enclave →</strong> or <strong>▶ Run 4-Enclave Audit</strong> to verify HTTP 403 GovCloud preview gates &amp; 0-egress rules.</div>
-          <div class="cold-step"><strong>3. Test Offline FMV Console:</strong> Switch Daylight / FLIR Thermal / Local Video, step frames (<code>-1/+1</code>), tag anomalies &amp; export JSON offline.</div>
+          <div class="cold-step"><strong>1. View All 4 Enclaves:</strong> Compare unclassified <abbr title="Unclassified dev network">NIPR</abbr>, <abbr title="AWS GovCloud Impact Level 4/5">GovCloud IL4/5</abbr>, air-gapped <abbr title="Disconnected classified network">SCIF</abbr> &amp; local <code>file://</code> sharing one live <code>SHA-256</code> file fingerprint with 0 rebuilds.</div>
+          <div class="cold-step"><strong>2. Probe Security Boundaries:</strong> Click <strong>Isolate &amp; Inspect Enclave →</strong> or <strong>▶ Run 4-Enclave Audit</strong> to verify HTTP 403 preview locks &amp; zero outbound network calls (0-egress).</div>
+          <div class="cold-step"><strong>3. Test Offline Flight-Test Video (<abbr title="Full-Motion Video">FMV</abbr>):</strong> Switch Daylight / <abbr title="Forward-Looking Infrared thermal sensor">FLIR</abbr> Thermal / Local Video, step frames (<code>-1/+1</code>), tag anomalies &amp; export JSON offline.</div>
         </div>
       </section>
+
+      ${renderMissionGlossaryHtml()}
 
       <section class="panel" aria-label="Air-Gapped Low-to-High Enclave Promotion">
         <div class="panel-head">
           <h2>1. Air-Gapped Low-to-High Enclave Promotion (Sky-High Overview → Isolated Probe)</h2>
           <div class="btn-row" role="tablist" aria-label="Enclave View Mode">
-            <button type="button" role="tab" aria-selected="${isSkyHigh}" class="${isSkyHigh ? 'active' : ''}" data-enclave-view="sky-high-matrix">☁️ Sky-High All-Enclave Matrix (4)</button>
-            <button type="button" role="tab" aria-selected="${!isSkyHigh}" class="${!isSkyHigh ? 'active' : ''}" data-enclave-view="single-enclave">🔒 Single-Enclave Boundary Inspector</button>
+            <button type="button" role="tab" aria-selected="${isSkyHigh}" class="${isSkyHigh ? 'active' : ''}" data-enclave-view="sky-high-matrix">Sky-High All-Enclave Matrix (4)</button>
+            <button type="button" role="tab" aria-selected="${!isSkyHigh}" class="${!isSkyHigh ? 'active' : ''}" data-enclave-view="single-enclave">Single-Enclave Boundary Inspector</button>
           </div>
         </div>
         <p class="problem-note"><strong>Why this matters:</strong> Standard web apps hardcode <code>/assets/</code> at compile time, forcing 4 separate CI rebuilds and invalidating ATO hashes on the high side. Use the Sky-High Matrix to inspect all 4 enclaves at once, or click any enclave below to verify live <code>fetch()</code> + Web Crypto <code>SHA-256</code> parity and test boundary enforcement.</p>
         <div class="btn-row">
           <button type="button" class="primary" id="btn-audit-all-enclaves">▶ Verify All 4 Enclave Boundaries (Zero-Rebuild Audit)</button>
           <button type="button" class="secondary-cta" id="btn-promote-next">Promote Same SHA to Next Enclave →</button>
-          <button type="button" id="btn-probe-enclave-boundary">⚠ Probe Active Enclave Security Boundary</button>
+          <button type="button" id="btn-probe-enclave-boundary">Probe Active Enclave Security Boundary</button>
         </div>
         ${isSkyHigh ? renderSkyHighEnclaveMatrix(vm) : ''}
         <div class="btn-row" role="tablist" aria-label="Enclave Promotion Stages">
@@ -122,7 +131,7 @@ export function renderMissionConsoleHtml(vm) {
         const on = t.id === vm.activeSourceId;
         return `<button type="button" role="tab" aria-selected="${on}" aria-pressed="${on}" class="${on ? 'active' : ''}" data-fmv-source="${escapeHtml(t.id)}">${escapeHtml(t.label)}</button>`;
     }).join('')}
-          <button type="button" class="secondary-cta" id="btn-local-fmv">📂 Browse Local File</button>
+          <button type="button" class="secondary-cta" id="btn-local-fmv">Browse Local File</button>
           <input id="fmv-file-input" type="file" accept="video/*,.mkv,.mp4,.webm,.mov" style="display:none;" />
         </div>
         <div class="fmv-grid">
@@ -144,7 +153,7 @@ export function renderMissionConsoleHtml(vm) {
                 <option value="1" selected>1.0x</option>
                 <option value="2">2.0x</option>
               </select>
-              <button type="button" class="secondary-cta" id="btn-add-marker">🚩 Tag Anomaly</button>
+              <button type="button" class="secondary-cta" id="btn-add-marker">Tag Anomaly</button>
               <button type="button" id="btn-export-markers">⬇ Export JSON</button>
             </div>
             <div id="fmv-dropzone" class="dropzone">Drag &amp; drop any local flight-test video (.mp4 / .webm / .mov / .mkv) here — plays 100% locally in-browser (zero upload, air-gap safe)</div>
