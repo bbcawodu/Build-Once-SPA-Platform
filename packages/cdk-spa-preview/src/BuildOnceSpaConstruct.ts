@@ -10,6 +10,7 @@ import {
   createSpaCachePolicies,
   createSpaCfnOutputs,
   resolveCustomDomain,
+  type CustomDomainConfig,
 } from './construct/index.ts';
 import { createViewerRequestFunctionCode } from './viewerRequestSource.ts';
 import type {
@@ -17,13 +18,7 @@ import type {
   PreviewAccessControlConfig,
 } from './viewerRequestSource.ts';
 
-/** Route 53 hosted-zone and optional ACM certificate bindings for a custom SPA domain. */
-export interface CustomDomainConfig {
-  readonly domainName: string;
-  readonly hostedZoneId: string;
-  readonly zoneName: string;
-  readonly certificateArn?: string;
-}
+export type { CustomDomainConfig } from './construct/index.ts';
 
 /** Configuration boundary for provisioning an S3 + CloudFront build-once SPA stack. */
 export interface BuildOnceSpaConstructProps {

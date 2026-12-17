@@ -55,7 +55,7 @@ function renderSkyHighEnclaveMatrix(vm: MissionConsoleModel): string {
 function renderBoundaryVerdicts(verdicts: ReadonlyArray<EnclaveBoundaryVerdict>): string {
   if (verdicts.length === 0) return '';
 
-  return `<div class="audit-stack">
+  return `<div class="audit-stack" id="enclave-audit-results">
     ${verdicts
       .slice(0, 6)
       .map(
@@ -92,8 +92,16 @@ export function renderMissionConsoleHtml(vm: MissionConsoleModel): string {
       <section class="cold-start-strip" aria-label="30-Second Guided Walk-In Proof">
         <div class="panel-head">
           <strong>🧭 Walk In Cold? 30-Second Guided Proof (Dev · Program Lead · Flight-Test Operator)</strong>
-          <button type="button" class="primary" id="btn-cold-start-audit">▶ Run 4-Enclave Audit Now</button>
+          <button type="button" class="primary" id="btn-cold-start-audit">${vm.boundaryVerdicts.length > 0 ? `↻ Re-Run 4-Enclave Audit (${vm.boundaryVerdicts.length} Logged)` : '▶ Run 4-Enclave Audit Now'}</button>
         </div>
+        ${
+          vm.boundaryVerdicts.length > 0
+            ? `<div class="gate-banner" id="cold-start-audit-banner" role="status" aria-live="polite">
+                <div><strong>✓ Enclave Boundary Audit Complete: ${vm.boundaryVerdicts.length} security verdicts logged (0 rebuilds, 0 external egress).</strong></div>
+                <a href="#enclave-audit-results" class="status-pill">Jump to Audit Verdicts ↓</a>
+              </div>`
+            : ''
+        }
         <div class="cold-steps">
           <div class="cold-step"><strong>1. View All 4 Enclaves:</strong> Compare NIPR, GovCloud IL4/5, Air-Gapped SCIF &amp; <code>file://</code> sharing one live Web Crypto <code>SHA-256</code> hash with 0 rebuilds.</div>
           <div class="cold-step"><strong>2. Probe Security Boundaries:</strong> Click <strong>Isolate &amp; Inspect Enclave →</strong> or <strong>▶ Run 4-Enclave Audit</strong> to verify HTTP 403 GovCloud preview gates &amp; 0-egress rules.</div>

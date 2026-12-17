@@ -3,7 +3,14 @@ import type * as cloudfront from 'aws-cdk-lib/aws-cloudfront';
 import * as route53 from 'aws-cdk-lib/aws-route53';
 import * as targets from 'aws-cdk-lib/aws-route53-targets';
 import type { Construct } from 'constructs';
-import type { CustomDomainConfig } from '../BuildOnceSpaConstruct.ts';
+
+/** Route 53 hosted-zone and optional ACM certificate bindings for a custom SPA domain. */
+export interface CustomDomainConfig {
+  readonly domainName: string;
+  readonly hostedZoneId: string;
+  readonly zoneName: string;
+  readonly certificateArn?: string;
+}
 
 export function resolveCustomDomain(
   scope: Construct,
