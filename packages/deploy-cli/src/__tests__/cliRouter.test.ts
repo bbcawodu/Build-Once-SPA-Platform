@@ -12,6 +12,15 @@ import {
   injectDependencies,
   parseCliFlags,
 } from '../index.ts';
+import type {
+  CliCommandEvent,
+  CliMiddleware,
+  CliServices,
+  DeployPlan,
+  DeployPlanOptions,
+  RenderPrCommentInput,
+  VerifyDeploymentOptions,
+} from '../index.ts';
 
 describe('deploy-cli router, middleware DI, and controllers', () => {
   describe('parseCliFlags', () => {
@@ -104,14 +113,14 @@ describe('deploy-cli router, middleware DI, and controllers', () => {
   describe('injectDependencies middleware', () => {
     it('should throw TypeError when dependency factory is not a function', () => {
       assert.throws(
-        () => injectDependencies(null),
+        () => Reflect.apply(injectDependencies, undefined, [null]),
         new TypeError('injectDependencies: getDependencies must be a function'),
       );
     });
 
     it('should resolve dependencies asynchronously and attach them to the event passed to next', async () => {
-      const fakeDeps = { custom: true };
-      let receivedEvent = null;
+      const fakeDeps: CliServices = await createServices();
+      let receivedEvent: CliCommandEvent | null = null;
       const middleware = injectDependencies(async () => fakeDeps);
 
       const res = await middleware(
@@ -123,21 +132,22 @@ describe('deploy-cli router, middleware DI, and controllers', () => {
       );
 
       assert.equal(res.ok, true);
-      assert.equal(receivedEvent.dependencies, fakeDeps);
-      assert.equal(receivedEvent.command, 'help');
+      assert.ok(receivedEvent);
+      assert.equal((receivedEvent as CliCommandEvent).dependencies, fakeDeps);
+      assert.equal((receivedEvent as CliCommandEvent).command, 'help');
     });
   });
 
   describe('applyCliMiddleware', () => {
     it('should execute middleware chain in FIFO order before invoking the controller', async () => {
-      const trace = [];
-      const first = async (event, next) => {
+      const trace: string[] = [];
+      const first: CliMiddleware = async (event, next) => {
         trace.push('mw-1:before');
         const result = await next({ ...event, flags: { ...event.flags, step1: 'yes' } });
         trace.push('mw-1:after');
         return result;
       };
-      const second = async (event, next) => {
+      const second: CliMiddleware = async (event, next) => {
         trace.push('mw-2:before');
         return next({ ...event, flags: { ...event.flags, step2: 'yes' } });
       };
@@ -154,7 +164,7 @@ describe('deploy-cli router, middleware DI, and controllers', () => {
     });
 
     it('should reject when a middleware invokes next() more than once', async () => {
-      const buggyMiddleware = async (event, next) => {
+      const buggyMiddleware: CliMiddleware = async (event, next) => {
         await next(event);
         return next(event);
       };
@@ -307,7 +317,7 @@ describe('deploy-cli router, middleware DI, and controllers', () => {
       });
 
       it('should generate a preview plan without executing AWS steps for the plan command', async () => {
-        let calledWith = null;
+        let calledWith: DeployPlanOptions | null = null;
         let executeCalled = false;
 
         const res = await dispatchCliCommand(
@@ -349,15 +359,17 @@ describe('deploy-cli router, middleware DI, and controllers', () => {
         assert.equal(res.statusCode, 200);
         assert.equal(res.body.message, 'Deploy plan generated');
         assert.equal(executeCalled, false);
-        assert.equal(calledWith.prNumber, 77);
-        assert.equal(calledWith.bucketName, 'unit-bucket');
-        assert.equal(calledWith.distributionId, 'EDIST77');
-        assert.equal(calledWith.previewPrefix, 'prs');
+        assert.ok(calledWith);
+        const resolvedCall = calledWith as DeployPlanOptions;
+        assert.equal(resolvedCall.prNumber, 77);
+        assert.equal(resolvedCall.bucketName, 'unit-bucket');
+        assert.equal(resolvedCall.distributionId, 'EDIST77');
+        assert.equal(resolvedCall.previewPrefix, 'prs');
       });
 
       it('should skip executeDeployPlan when deploy is invoked with --dry-run', async () => {
         let executeCalled = false;
-        let builtOpts = null;
+        let builtOpts: DeployPlanOptions | null = null;
 
         const res = await dispatchCliCommand(
           [
@@ -390,13 +402,15 @@ describe('deploy-cli router, middleware DI, and controllers', () => {
         assert.equal(res.ok, true);
         assert.equal(res.body.message, 'Deploy plan generated');
         assert.equal(executeCalled, false);
-        assert.equal(builtOpts.releaseId, 'v2.0.0');
-        assert.equal(builtOpts.releasePrefix, 'rel');
+        assert.ok(builtOpts);
+        const resolvedOpts = builtOpts as DeployPlanOptions;
+        assert.equal(resolvedOpts.releaseId, 'v2.0.0');
+        assert.equal(resolvedOpts.releasePrefix, 'rel');
       });
 
       it('should invoke executeDeployPlan for live deploy commands and return Deploy plan executed', async () => {
-        let executedPlan = null;
-        const fakePlan = { mode: 'release', invalidationPaths: ['/index.html'], steps: [] };
+        let executedPlan: DeployPlan | null = null;
+        const fakePlan: DeployPlan = { mode: 'release', invalidationPaths: ['/index.html'], steps: [] };
 
         const res = await dispatchCliCommand(
           [
@@ -459,7 +473,7 @@ describe('deploy-cli router, middleware DI, and controllers', () => {
       });
 
       it('should run HTTP-only verification without browserSmoke when --browser is omitted', async () => {
-        let captured = null;
+        let captured: VerifyDeploymentOptions | null = null;
         const report = { ok: true, targetUrl: 'https://portal.example.com/', checks: [] };
 
         const res = await dispatchCliCommand(
@@ -488,15 +502,17 @@ describe('deploy-cli router, middleware DI, and controllers', () => {
         assert.equal(res.statusCode, 200);
         assert.equal(res.body.message, 'Deployment verification succeeded');
         assert.deepEqual(res.body.data, report);
-        assert.equal(captured.browserSmoke, undefined);
-        assert.equal(captured.expectedSha, 'deadbeef');
-        assert.equal(captured.deepLinkPath, '/items/42');
-        assert.equal(captured.previewToken, 'tok-1');
+        assert.ok(captured);
+        const resolvedCaptured = captured as VerifyDeploymentOptions;
+        assert.equal(resolvedCaptured.browserSmoke, undefined);
+        assert.equal(resolvedCaptured.expectedSha, 'deadbeef');
+        assert.equal(resolvedCaptured.deepLinkPath, '/items/42');
+        assert.equal(resolvedCaptured.previewToken, 'tok-1');
       });
 
       it('should forward browserSmoke options with default engine auto and explicit overrides when --browser is set', async () => {
-        const capturedCalls = [];
-        const serviceOverrides = {
+        const capturedCalls: VerifyDeploymentOptions[] = [];
+        const serviceOverrides: Partial<CliServices> = {
           async verifyLiveDeployment(opts) {
             capturedCalls.push(opts);
             return { ok: true, targetUrl: opts.url, checks: [] };
@@ -523,12 +539,12 @@ describe('deploy-cli router, middleware DI, and controllers', () => {
           { serviceOverrides },
         );
 
-        assert.deepEqual(capturedCalls[0].browserSmoke, {
+        assert.deepEqual(capturedCalls[0]?.browserSmoke, {
           engine: 'auto',
           expectSelector: undefined,
           expectText: undefined,
         });
-        assert.deepEqual(capturedCalls[1].browserSmoke, {
+        assert.deepEqual(capturedCalls[1]?.browserSmoke, {
           engine: 'chrome',
           expectSelector: '#app',
           expectText: 'Ready',
@@ -624,7 +640,7 @@ describe('deploy-cli router, middleware DI, and controllers', () => {
       });
 
       it('should leave retentionDays and verified undefined when optional flags are omitted', async () => {
-        let captured = null;
+        let captured: RenderPrCommentInput | null = null;
 
         await dispatchCliCommand(
           [
@@ -646,8 +662,10 @@ describe('deploy-cli router, middleware DI, and controllers', () => {
           },
         );
 
-        assert.equal(captured.retentionDays, undefined);
-        assert.equal(captured.verified, undefined);
+        assert.ok(captured);
+        const resolvedCaptured = captured as RenderPrCommentInput;
+        assert.equal(resolvedCaptured.retentionDays, undefined);
+        assert.equal(resolvedCaptured.verified, undefined);
       });
     });
 

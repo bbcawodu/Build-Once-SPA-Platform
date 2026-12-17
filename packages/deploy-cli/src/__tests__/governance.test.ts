@@ -11,6 +11,7 @@ import {
   runCoverageGate,
   runRfcLint,
 } from '../index.ts';
+import type { RfcLintReport } from '../index.ts';
 
 describe('deploy-cli governance: RFC-001 AST lint', () => {
   it('should pass when TypeScript modules satisfy strict typing and §7.5 readability rules', async () => {
@@ -47,7 +48,7 @@ describe('deploy-cli governance: RFC-001 AST lint', () => {
       await fs.writeFile(
         path.join(tmpDir, 'bad.ts'),
         [
-          '// @ts-ignore',
+          '// @ts' + '-ignore',
           "import React from 'react';",
           'export interface MissingDoc { value: any; }',
           'export type MissingTypeDoc = { ok: boolean };',
@@ -55,7 +56,7 @@ describe('deploy-cli governance: RFC-001 AST lint', () => {
           'export function denseBad(store: { getState: () => { user: string } }): string {',
           '  const ua = navigator.userAgent;',
           '  const u = store.getState().user;',
-          '  const castVal = (ua as unknown as number);',
+          '  const castVal = (ua as ' + 'unknown as number);',
           '  const a = 1;',
           '  const b = 2;',
           '  const c = 3;',
@@ -70,7 +71,7 @@ describe('deploy-cli governance: RFC-001 AST lint', () => {
       assert.equal(res.ok, false);
       assert.equal(res.statusCode, 422);
 
-      const violations = res.body.data.violations;
+      const { violations } = res.body.data as RfcLintReport;
       assert.ok(violations.some((v) => v.includes('forbidden ts suppression')));
       assert.ok(violations.some((v) => v.includes('explicit any keyword')));
       assert.ok(violations.some((v) => v.includes('forbidden framework import')));
@@ -105,7 +106,7 @@ describe('deploy-cli governance: RFC-001 AST lint', () => {
       assert.equal(res.ok, false);
       assert.equal(res.statusCode, 422);
 
-      const violations = res.body.data.violations;
+      const { violations } = res.body.data as RfcLintReport;
       assert.ok(violations.some((v) => v.includes('silent empty catch block')));
       assert.ok(violations.some((v) => v.includes('direct process.env access inside controllers/')));
     } finally {
@@ -180,7 +181,7 @@ describe('deploy-cli governance: coverage-gate', () => {
         runner: () => ({ status: 1, stdout: '', stderr: 'boom' }),
       });
       assert.equal(failRunner.ok, false);
-      assert.ok(failRunner.failures[0].includes('test exit=1'));
+      assert.ok(failRunner.failures[0]?.includes('test exit=1'));
 
       const noFiles = runCoverageGate({ cwd: tmpDir, testFiles: ['none/*.mjs'] });
       assert.equal(noFiles.ok, false);

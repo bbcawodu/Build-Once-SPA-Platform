@@ -65,12 +65,12 @@ test('buildDeployPlan produces split-cache preview plan with --delete and target
   assert.equal(plan.steps.length, 4);
 
   // Preview assets sync uses --delete + 30m cache
-  assert.ok(plan.steps[0].args.includes('--delete'));
-  assert.ok(plan.steps[0].args.includes('public, max-age=1800'));
+  assert.ok(plan.steps[0]?.args.includes('--delete'));
+  assert.ok(plan.steps[0]?.args.includes('public, max-age=1800'));
   // HTML entrypoint uses 60s revalidated cache
-  assert.ok(plan.steps[1].args.includes('public, max-age=60, must-revalidate'));
+  assert.ok(plan.steps[1]?.args.includes('public, max-age=60, must-revalidate'));
   // CloudFront invalidation targets only preview entrypoints
-  assert.deepEqual(plan.steps[3].args.slice(0, 4), [
+  assert.deepEqual(plan.steps[3]?.args.slice(0, 4), [
     'cloudfront',
     'create-invalidation',
     '--distribution-id',
@@ -96,9 +96,9 @@ test('buildDeployPlan produces immutable release plan + additive root promotion 
   for (const step of plan.steps) {
     assert.equal(step.args.includes('--delete'), false);
   }
-  assert.ok(plan.steps[0].args.includes('public, max-age=31536000, immutable'));
-  assert.ok(plan.steps[1].args.includes('public, max-age=300, must-revalidate'));
-  assert.ok(plan.steps[3].args.includes('s3://my-spa-bucket/'));
+  assert.ok(plan.steps[0]?.args.includes('public, max-age=31536000, immutable'));
+  assert.ok(plan.steps[1]?.args.includes('public, max-age=300, must-revalidate'));
+  assert.ok(plan.steps[3]?.args.includes('s3://my-spa-bucket/'));
 });
 
 test('quality contract renders sticky PR comment and validates repository PR template', async () => {

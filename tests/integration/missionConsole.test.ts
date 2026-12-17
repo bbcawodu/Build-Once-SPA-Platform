@@ -88,14 +88,15 @@ describe('Air-Gapped GovCloud Build-Once & Flight-Test FMV Console POC', () => {
     const manifest = JSON.parse(await fs.readFile(path.join(MISSION_DIST, 'version.json'), 'utf8'));
     assert.equal(manifest.appName, 'build-once-spa-mission-console');
 
-    const seen = new Set();
-    const crawl = async (absPath) => {
+    const seen = new Set<string>();
+    const crawl = async (absPath: string): Promise<void> => {
       if (seen.has(absPath)) return;
       seen.add(absPath);
       const src = await fs.readFile(absPath, 'utf8');
       for (const m of src.matchAll(/(?:from|import)\s+['"]([^'"]+)['"]/g)) {
-        assert.ok(m[1].startsWith('.'), `Unexpected bare specifier "${m[1]}" in ${absPath}`);
-        await crawl(path.resolve(path.dirname(absPath), m[1]));
+        const specifier = m[1];
+        assert.ok(specifier && specifier.startsWith('.'), `Unexpected bare specifier "${specifier}" in ${absPath}`);
+        await crawl(path.resolve(path.dirname(absPath), specifier));
       }
     };
     await crawl(path.join(MISSION_DIST, hashed[0]));

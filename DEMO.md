@@ -13,7 +13,7 @@
 </div>
 
 > [!NOTE]
-> Every screenshot, HTTP header, and live browser proof in this guide was verified against this repository's compiled `dist/` bundles, local CloudFront + S3 edge simulator (`tools/local-edge-server/server.mjs`), headless Chromium E2E gate (`tests/integration/liveBrowserE2E.test.mjs`), `@build-once-spa/deploy-cli`, and `@build-once-spa/npm-publisher`—zero AWS credentials or external npm registries required.
+> Every screenshot, HTTP header, and live browser proof in this guide was verified against this repository's compiled `dist/` bundles, local CloudFront + S3 edge simulator (`tools/local-edge-server/server.mjs`), headless Chromium E2E gate (`tests/integration/liveBrowserE2E.test.ts`), `@build-once-spa/deploy-cli`, and `@build-once-spa/npm-publisher`—zero AWS credentials or external npm registries required.
 
 ## Sky-High Control-Plane Overview & Live Interactive Boundary Consoles
 

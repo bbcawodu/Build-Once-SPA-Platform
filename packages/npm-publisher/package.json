@@ -23,7 +23,7 @@
   "scripts": {
     "typecheck": "tsc --noEmit",
     "build": "tsc",
-    "test": "node --test src/__tests__/*.test.mjs"
+    "test": "node --test src/__tests__/*.test.ts"
   },
   "publishConfig": {
     "access": "public"

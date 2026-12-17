@@ -17,6 +17,7 @@ import {
   toPublicPath,
   toRouterBasename,
 } from '../index.ts';
+import type { GlobalRuntimeLike } from '../index.ts';
 
 test('normalizeBasePath canonicalizes slashes, dot segments, and unsafe inputs', () => {
   assert.equal(normalizeBasePath(undefined), '/');
@@ -84,7 +85,7 @@ test('resolveBasePath follows strict precedence: override > global > meta > path
     __BUILD_ONCE_BASE_PATH__: '/from-global/',
     location: { pathname: '/previews/pr-99/home' },
     document: {
-      querySelector(selector) {
+      querySelector(selector: string) {
         if (selector === 'meta[name="app-base-path"]') {
           return { getAttribute: () => '/from-meta/' };
         }
@@ -125,7 +126,7 @@ test('resolveBasePath follows strict precedence: override > global > meta > path
 });
 
 test('setWebpackPublicPath sets trailing-slash __webpack_public_path__', () => {
-  const mockGlobal = {
+  const mockGlobal: GlobalRuntimeLike = {
     location: { pathname: '/previews/pr-142/items/99' },
   };
 
@@ -133,7 +134,7 @@ test('setWebpackPublicPath sets trailing-slash __webpack_public_path__', () => {
   assert.equal(previewPublicPath, '/previews/pr-142/');
   assert.equal(mockGlobal.__webpack_public_path__, '/previews/pr-142/');
 
-  const rootGlobal = { location: { pathname: '/items/99' } };
+  const rootGlobal: GlobalRuntimeLike = { location: { pathname: '/items/99' } };
   const rootPublicPath = setWebpackPublicPath({ runtimeGlobal: rootGlobal });
   assert.equal(rootPublicPath, '/');
   assert.equal(rootGlobal.__webpack_public_path__, '/');
@@ -227,7 +228,7 @@ test('packaged Smart TV app protocols (file:, app:, widget:) fall back to relati
   assert.equal(isPackagedAppProtocol('https:'), false);
 
   // Simulated Samsung Tizen .wgt / LG WebOS .ipk minimal legacy global (no document)
-  const tizenGlobal = {
+  const tizenGlobal: GlobalRuntimeLike = {
     location: {
       protocol: 'file:',
       pathname: '/opt/usr/home/owner/apps_rw/com.example.tv/index.html',

@@ -9,6 +9,7 @@ import {
   setWebpackPublicPath,
   stripBasePath,
 } from '../index.ts';
+import type { GlobalRuntimeLike } from '../index.ts';
 import { matchBasePathPattern } from '../utils/matchBasePathPattern.ts';
 
 describe('runtime-base-path legacy global and edge-case behavior', () => {
@@ -23,76 +24,76 @@ describe('runtime-base-path legacy global and edge-case behavior', () => {
     });
 
     it('should fall back to window in legacy Smart TV runtimes lacking globalThis', () => {
-      const origGlobal = globalThis;
+      const origGlobal: object = globalThis;
       const hadWindow = Object.prototype.hasOwnProperty.call(origGlobal, 'window');
-      const origWindow = origGlobal.window;
+      const origWindow: unknown = Reflect.get(origGlobal, 'window');
       const fakeWindow = { location: { pathname: '/previews/pr-7' } };
 
       try {
-        origGlobal.window = fakeWindow;
-        origGlobal.globalThis = undefined;
+        Reflect.set(origGlobal, 'window', fakeWindow);
+        Reflect.set(origGlobal, 'globalThis', undefined);
         assert.equal(getSafeRuntimeGlobal(), fakeWindow);
       } finally {
-        origGlobal.globalThis = origGlobal;
+        Reflect.set(origGlobal, 'globalThis', origGlobal);
         if (hadWindow) {
-          origGlobal.window = origWindow;
+          Reflect.set(origGlobal, 'window', origWindow);
         } else {
-          delete origGlobal.window;
+          Reflect.deleteProperty(origGlobal, 'window');
         }
       }
     });
 
     it('should fall back to self in legacy worker runtimes lacking globalThis and window', () => {
-      const origGlobal = globalThis;
+      const origGlobal: object = globalThis;
       const hadWindow = Object.prototype.hasOwnProperty.call(origGlobal, 'window');
-      const origWindow = origGlobal.window;
+      const origWindow: unknown = Reflect.get(origGlobal, 'window');
       const hadSelf = Object.prototype.hasOwnProperty.call(origGlobal, 'self');
-      const origSelf = origGlobal.self;
+      const origSelf: unknown = Reflect.get(origGlobal, 'self');
       const fakeSelf = { location: { pathname: '/worker' } };
 
       try {
-        delete origGlobal.window;
-        origGlobal.self = fakeSelf;
-        origGlobal.globalThis = undefined;
+        Reflect.deleteProperty(origGlobal, 'window');
+        Reflect.set(origGlobal, 'self', fakeSelf);
+        Reflect.set(origGlobal, 'globalThis', undefined);
         assert.equal(getSafeRuntimeGlobal(), fakeSelf);
       } finally {
-        origGlobal.globalThis = origGlobal;
+        Reflect.set(origGlobal, 'globalThis', origGlobal);
         if (hadWindow) {
-          origGlobal.window = origWindow;
+          Reflect.set(origGlobal, 'window', origWindow);
         } else {
-          delete origGlobal.window;
+          Reflect.deleteProperty(origGlobal, 'window');
         }
         if (hadSelf) {
-          origGlobal.self = origSelf;
+          Reflect.set(origGlobal, 'self', origSelf);
         } else {
-          delete origGlobal.self;
+          Reflect.deleteProperty(origGlobal, 'self');
         }
       }
     });
 
     it('should fall back to an empty object when globalThis, window, and self are all undefined', () => {
-      const origGlobal = globalThis;
+      const origGlobal: object = globalThis;
       const hadWindow = Object.prototype.hasOwnProperty.call(origGlobal, 'window');
-      const origWindow = origGlobal.window;
+      const origWindow: unknown = Reflect.get(origGlobal, 'window');
       const hadSelf = Object.prototype.hasOwnProperty.call(origGlobal, 'self');
-      const origSelf = origGlobal.self;
+      const origSelf: unknown = Reflect.get(origGlobal, 'self');
 
       try {
-        delete origGlobal.window;
-        delete origGlobal.self;
-        origGlobal.globalThis = undefined;
+        Reflect.deleteProperty(origGlobal, 'window');
+        Reflect.deleteProperty(origGlobal, 'self');
+        Reflect.set(origGlobal, 'globalThis', undefined);
         assert.deepEqual(getSafeRuntimeGlobal(), {});
       } finally {
-        origGlobal.globalThis = origGlobal;
+        Reflect.set(origGlobal, 'globalThis', origGlobal);
         if (hadWindow) {
-          origGlobal.window = origWindow;
+          Reflect.set(origGlobal, 'window', origWindow);
         } else {
-          delete origGlobal.window;
+          Reflect.deleteProperty(origGlobal, 'window');
         }
         if (hadSelf) {
-          origGlobal.self = origSelf;
+          Reflect.set(origGlobal, 'self', origSelf);
         } else {
-          delete origGlobal.self;
+          Reflect.deleteProperty(origGlobal, 'self');
         }
       }
     });
@@ -100,7 +101,7 @@ describe('runtime-base-path legacy global and edge-case behavior', () => {
 
   describe('setWebpackPublicPath', () => {
     it('should honor an explicit custom basePath option without inspecting location.pathname', () => {
-      const mockGlobal = { location: { pathname: '/ignored/path' } };
+      const mockGlobal: GlobalRuntimeLike = { location: { pathname: '/ignored/path' } };
 
       const publicPath = setWebpackPublicPath({
         basePath: '/partner-a/portal',
@@ -112,7 +113,7 @@ describe('runtime-base-path legacy global and edge-case behavior', () => {
     });
 
     it('should use relative ./ publicPath for packaged app protocol even when basePath is provided', () => {
-      const mockGlobal = {};
+      const mockGlobal: GlobalRuntimeLike = {};
 
       const publicPath = setWebpackPublicPath({
         basePath: '/previews/pr-12',
@@ -125,18 +126,19 @@ describe('runtime-base-path legacy global and edge-case behavior', () => {
     });
 
     it('should write to the active global and safely ignore undeclared __webpack_public_path__ when runtimeGlobal is omitted', () => {
-      const orig = globalThis.__webpack_public_path__;
+      const activeGlobal: object = globalThis;
+      const orig: unknown = Reflect.get(activeGlobal, '__webpack_public_path__');
       const hadProp = Object.prototype.hasOwnProperty.call(globalThis, '__webpack_public_path__');
 
       try {
         const publicPath = setWebpackPublicPath({ basePath: '/releases/v3.0.0' });
         assert.equal(publicPath, '/releases/v3.0.0/');
-        assert.equal(globalThis.__webpack_public_path__, '/releases/v3.0.0/');
+        assert.equal(Reflect.get(activeGlobal, '__webpack_public_path__'), '/releases/v3.0.0/');
       } finally {
         if (hadProp) {
-          globalThis.__webpack_public_path__ = orig;
+          Reflect.set(activeGlobal, '__webpack_public_path__', orig);
         } else {
-          delete globalThis.__webpack_public_path__;
+          Reflect.deleteProperty(activeGlobal, '__webpack_public_path__');
         }
       }
     });
@@ -170,7 +172,7 @@ describe('runtime-base-path legacy global and edge-case behavior', () => {
       assert.equal(matchBasePathPattern('/apple/pie', /^\/app/), null);
       assert.equal(matchBasePathPattern('/app/pie', /\/app/g), '/app');
       assert.equal(
-        resolveBasePath({ pathname: '/items', mountPatterns: [undefined, '/items'] }),
+        Reflect.apply(resolveBasePath, undefined, [{ pathname: '/items', mountPatterns: [undefined, '/items'] }]),
         '/items',
       );
     });

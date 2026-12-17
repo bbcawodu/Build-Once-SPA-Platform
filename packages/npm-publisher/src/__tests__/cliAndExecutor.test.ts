@@ -17,11 +17,21 @@ import {
   syncConsumerPackageDependencies,
   validatePackageForPublish,
 } from '../index.ts';
+import type {
+  FetchLike,
+  PackageManifestLike,
+  PublishPlan,
+  PublishReport,
+} from '../index.ts';
 
 async function createSampleWorkspace({ valid = true } = {}) {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), 'bosp-pub-cli-'));
 
-  const writePkg = async (folder, manifest, createDist = true) => {
+  const writePkg = async (
+    folder: string,
+    manifest: PackageManifestLike,
+    createDist = true,
+  ) => {
     const dir = path.join(root, folder);
     await fs.mkdir(dir, { recursive: true });
     if (createDist) {
@@ -74,6 +84,7 @@ describe('npm-publisher CLI routing and publish executor', () => {
         assert.equal(res.ok, true);
         assert.equal(res.body.code, 200);
         assert.equal(res.body.type, 'CLI_HELP');
+        assert.ok(res.rawText);
         assert.match(res.rawText, /Usage: build-once-spa-publish/);
       }
     });
@@ -85,6 +96,7 @@ describe('npm-publisher CLI routing and publish executor', () => {
       assert.equal(res.body.code, 400);
       assert.equal(res.body.type, 'UNKNOWN_COMMAND');
       assert.equal(res.body.message, 'Unknown command: nonexistent-subcommand');
+      assert.ok(res.rawText);
       assert.match(res.rawText, /Usage: build-once-spa-publish/);
     });
 
@@ -94,6 +106,7 @@ describe('npm-publisher CLI routing and publish executor', () => {
       assert.equal(res.ok, true);
       assert.equal(res.body.code, 200);
       assert.equal(res.body.type, 'NPMRC_RENDERED');
+      assert.ok(res.rawText);
       assert.ok(res.rawText.includes('registry=https://registry.npmjs.org/'));
       assert.ok(res.rawText.includes('//registry.npmjs.org/:_authToken=${NPM_TOKEN}'));
     });
@@ -118,7 +131,8 @@ describe('npm-publisher CLI routing and publish executor', () => {
         assert.equal(res.ok, true);
         assert.equal(res.body.code, 200);
         assert.equal(res.body.type, 'PUBLISH_PLAN_READY');
-        assert.equal(res.body.data.counts.publish, 2);
+        const planData = res.body.data as PublishPlan;
+        assert.equal(planData.counts.publish, 2);
       } finally {
         await fs.rm(dir, { recursive: true, force: true });
       }
@@ -135,7 +149,8 @@ describe('npm-publisher CLI routing and publish executor', () => {
         assert.equal(res.ok, false);
         assert.equal(res.body.code, 422);
         assert.equal(res.body.type, 'PUBLISH_PLAN_INVALID');
-        assert.equal(res.body.data.counts.invalid, 1);
+        const planData = res.body.data as PublishPlan;
+        assert.equal(planData.counts.invalid, 1);
       } finally {
         await fs.rm(dir, { recursive: true, force: true });
       }
@@ -143,7 +158,7 @@ describe('npm-publisher CLI routing and publish executor', () => {
 
     it('should execute dry-run publish forwarding --dry-run, --access, --tag, and --provenance flags', async () => {
       const dir = await createSampleWorkspace({ valid: true });
-      const calls = [];
+      const calls: Array<{ cmd: string; args: readonly string[]; cwd: string }> = [];
       try {
         const res = await dispatchPublishCliCommand(
           [
@@ -173,12 +188,13 @@ describe('npm-publisher CLI routing and publish executor', () => {
         assert.equal(res.body.code, 200);
         assert.equal(res.body.type, 'PUBLISH_COMPLETED');
         assert.equal(calls.length, 2);
-        assert.ok(calls[0].args.includes('--dry-run'));
-        assert.ok(calls[0].args.includes('--provenance'));
-        assert.ok(calls[0].args.includes('restricted'));
-        assert.ok(calls[0].args.includes('next'));
+        assert.ok(calls[0]?.args.includes('--dry-run'));
+        assert.ok(calls[0]?.args.includes('--provenance'));
+        assert.ok(calls[0]?.args.includes('restricted'));
+        assert.ok(calls[0]?.args.includes('next'));
+        const reportData = res.body.data as PublishReport;
         assert.deepEqual(
-          res.body.data.results.map((r) => r.status),
+          reportData.results.map((r) => r.status),
           ['dry-run', 'dry-run'],
         );
       } finally {
@@ -188,8 +204,8 @@ describe('npm-publisher CLI routing and publish executor', () => {
 
     it('should skip already-published versions idempotently and publish only new packages', async () => {
       const dir = await createSampleWorkspace({ valid: true });
-      const calls = [];
-      const mockFetch = async (url) => {
+      const calls: Array<{ cmd: string; args: readonly string[]; cwd: string }> = [];
+      const mockFetch: FetchLike = async (url) => {
         if (url.includes('core')) {
           return {
             ok: true,
@@ -215,8 +231,9 @@ describe('npm-publisher CLI routing and publish executor', () => {
 
         assert.equal(res.ok, true);
         assert.equal(calls.length, 1);
+        const reportData = res.body.data as PublishReport;
         assert.deepEqual(
-          res.body.data.results.map((r) => [r.name, r.status]),
+          reportData.results.map((r) => [r.name, r.status]),
           [
             ['@openclient/core', 'skipped'],
             ['@openclient/ui', 'published'],
@@ -247,9 +264,10 @@ describe('npm-publisher CLI routing and publish executor', () => {
         assert.equal(res.body.code, 500);
         assert.equal(res.body.type, 'PUBLISH_FAILED');
         assert.equal(invocations, 1);
-        assert.equal(res.body.data.results.length, 1);
-        assert.equal(res.body.data.results[0].status, 'failed');
-        assert.equal(res.body.data.results[0].reason, 'E403 forbidden');
+        const reportData = res.body.data as PublishReport;
+        assert.equal(reportData.results.length, 1);
+        assert.equal(reportData.results[0]?.status, 'failed');
+        assert.equal(reportData.results[0]?.reason, 'E403 forbidden');
       } finally {
         await fs.rm(dir, { recursive: true, force: true });
       }
@@ -288,22 +306,23 @@ describe('npm-publisher CLI routing and publish executor', () => {
 
     it('should clean up the temporary .npmrc directory even when the publish runner fails with empty stderr', async () => {
       const dir = await createSampleWorkspace({ valid: true });
-      let capturedNpmrcPath = null;
+      let capturedNpmrcPath: string | null = null;
 
       try {
         const plan = await buildPublishPlan({ packagesDir: dir, skipRegistryCheck: true });
         const report = await executePublishPlan(plan, {
           runner: async (_cmd, args) => {
             const idx = args.indexOf('--userconfig');
-            capturedNpmrcPath = idx >= 0 ? args[idx + 1] : null;
+            capturedNpmrcPath = idx >= 0 ? (args[idx + 1] ?? null) : null;
             return { ok: false, code: 42, stdout: '', stderr: '   ' };
           },
         });
 
         assert.equal(report.ok, false);
-        assert.equal(report.results[0].reason, 'npm publish exited with code 42');
+        assert.equal(report.results[0]?.reason, 'npm publish exited with code 42');
         assert.ok(capturedNpmrcPath);
-        await assert.rejects(() => fs.access(capturedNpmrcPath));
+        const npmrcPath = capturedNpmrcPath;
+        await assert.rejects(() => fs.access(npmrcPath));
       } finally {
         await fs.rm(dir, { recursive: true, force: true });
       }
@@ -367,8 +386,8 @@ describe('npm-publisher CLI routing and publish executor', () => {
           internalDependencies: [],
         });
         assert.equal(missingArtifactErrors.length, 2);
-        assert.ok(missingArtifactErrors[0].includes('Declared main entry does not exist'));
-        assert.ok(missingArtifactErrors[1].includes('Declared types entry does not exist'));
+        assert.ok(missingArtifactErrors[0]?.includes('Declared main entry does not exist'));
+        assert.ok(missingArtifactErrors[1]?.includes('Declared types entry does not exist'));
       } finally {
         await fs.rm(dir, { recursive: true, force: true });
       }
@@ -416,9 +435,13 @@ describe('npm-publisher CLI routing and publish executor', () => {
         res.writeHead(404, { 'content-type': 'application/json' });
         res.end('{}');
       });
-      await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+      await new Promise<void>((resolve) => {
+        server.listen(0, '127.0.0.1', resolve);
+      });
       try {
-        const registryUrl = `http://127.0.0.1:${server.address().port}/`;
+        const address = server.address();
+        assert.ok(address && typeof address !== 'string');
+        const registryUrl = `http://127.0.0.1:${address.port}/`;
         const missingSync = await syncConsumerPackageDependencies({
           registryUrl,
           verifyOnRegistry: true,
@@ -428,7 +451,9 @@ describe('npm-publisher CLI routing and publish executor', () => {
         assert.deepEqual(missingSync.missingOnRegistry, ['@openclient/missing@9.9.9']);
         assert.ok(renderNpmrc(createRegistryConfig({ registryUrl })).includes(`registry=${registryUrl}`));
       } finally {
-        await new Promise((resolve) => server.close(resolve));
+        await new Promise<void>((resolve) => {
+          server.close(() => resolve());
+        });
       }
     });
   });

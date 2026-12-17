@@ -8,6 +8,37 @@ import {
   createViteRuntimeBootstrapScript,
   installViteAssetResolver,
 } from '../index.ts';
+import type { BuildOnceVitePluginOptions } from '../index.ts';
+import type { GlobalRuntimeLike } from '@build-once-spa/runtime-base-path';
+
+interface MockDomNode {
+  tag: string;
+  attrs: Record<string, string>;
+  setAttribute(k: string, v: string): void;
+  getAttribute(k: string): string | undefined;
+}
+
+interface MockSandboxWindow {
+  location: { protocol: string; pathname: string };
+  document: {
+    head: {
+      firstChild: MockDomNode | null;
+      insertBefore(node: MockDomNode): void;
+    };
+    querySelector(selector: string): { getAttribute(): string | null } | MockDomNode | null;
+    createElement(tag: string): MockDomNode;
+  };
+  __BUILD_ONCE_BASE_PATH__?: string;
+  __BUILD_ONCE_RESOLVE_ASSET__?: (assetPath: string) => string;
+}
+
+interface RunBootstrapOptions {
+  protocol?: string;
+  pathname?: string;
+  metaContent?: string | null;
+  predefinedBasePath?: string;
+  pluginOptions?: BuildOnceVitePluginOptions;
+}
 
 function runBootstrapInSandbox({
   protocol = 'https:',
@@ -15,18 +46,18 @@ function runBootstrapInSandbox({
   metaContent = null,
   predefinedBasePath = undefined,
   pluginOptions = {},
-} = {}) {
-  const insertedNodes = [];
-  const head = {
+}: RunBootstrapOptions = {}) {
+  const insertedNodes: MockDomNode[] = [];
+  const head: MockSandboxWindow['document']['head'] = {
     firstChild: null,
-    insertBefore(node) {
+    insertBefore(node: MockDomNode) {
       insertedNodes.unshift(node);
       this.firstChild = node;
     },
   };
-  const doc = {
+  const doc: MockSandboxWindow['document'] = {
     head,
-    querySelector(selector) {
+    querySelector(selector: string) {
       if (selector.startsWith('meta[') && metaContent !== null) {
         return { getAttribute: () => metaContent };
       }
@@ -35,22 +66,22 @@ function runBootstrapInSandbox({
       }
       return null;
     },
-    createElement(tag) {
-      const attrs = {};
+    createElement(tag: string) {
+      const attrs: Record<string, string> = {};
       return {
         tag,
         attrs,
-        setAttribute(k, v) {
+        setAttribute(k: string, v: string) {
           attrs[k] = v;
         },
-        getAttribute(k) {
+        getAttribute(k: string) {
           return attrs[k];
         },
       };
     },
   };
 
-  const win = {
+  const win: MockSandboxWindow = {
     location: { protocol, pathname },
     document: doc,
   };
@@ -79,7 +110,7 @@ test('buildOnceSpaVitePlugin configures relative base, experimental.renderBuiltU
     type: 'asset',
     ssr: false,
   });
-  assert.ok(jsRes && typeof jsRes === 'object' && 'runtime' in jsRes);
+  assert.ok(jsRes && typeof jsRes === 'object' && 'runtime' in jsRes && typeof jsRes.runtime === 'string');
   assert.match(jsRes.runtime, /__BUILD_ONCE_RESOLVE_ASSET__/);
   assert.match(jsRes.runtime, /assets\/Details-abc123\.js/);
 
@@ -107,9 +138,11 @@ test('buildOnceSpaVitePlugin configures relative base, experimental.renderBuiltU
     '<html><head><script type="module" crossorigin src="./assets/app.Ab12Cd34.js"></script><link rel="stylesheet" crossorigin href="./assets/app.Xy98Zw76.css"></head><body></body></html>',
   );
   assert.equal(htmlResult.tags.length, 1);
-  assert.equal(htmlResult.tags[0].tag, 'script');
-  assert.equal(htmlResult.tags[0].injectTo, 'head-prepend');
-  assert.match(htmlResult.tags[0].children || '', /__BUILD_ONCE_RESOLVE_ASSET__/);
+  const firstTag = htmlResult.tags[0];
+  assert.ok(firstTag);
+  assert.equal(firstTag.tag, 'script');
+  assert.equal(firstTag.injectTo, 'head-prepend');
+  assert.match(firstTag.children || '', /__BUILD_ONCE_RESOLVE_ASSET__/);
   assert.equal(
     htmlResult.html.includes('src="./assets/app.Ab12Cd34.js"'),
     false,
@@ -122,17 +155,17 @@ test('buildOnceSpaVitePlugin configures relative base, experimental.renderBuiltU
 test('Vite bootstrap script resolves root, PR preview deep links, pinned releases, and injects <base>', () => {
   const root = runBootstrapInSandbox({ pathname: '/items/99' });
   assert.equal(root.win.__BUILD_ONCE_BASE_PATH__, '/');
-  assert.equal(root.win.__BUILD_ONCE_RESOLVE_ASSET__('assets/app.js'), '/assets/app.js');
+  assert.equal(root.win.__BUILD_ONCE_RESOLVE_ASSET__?.('assets/app.js'), '/assets/app.js');
   assert.equal(root.insertedNodes[0]?.attrs.href, '/');
 
   const preview = runBootstrapInSandbox({ pathname: '/previews/pr-142/items/99' });
   assert.equal(preview.win.__BUILD_ONCE_BASE_PATH__, '/previews/pr-142');
   assert.equal(
-    preview.win.__BUILD_ONCE_RESOLVE_ASSET__('assets/Details.js'),
+    preview.win.__BUILD_ONCE_RESOLVE_ASSET__?.('assets/Details.js'),
     '/previews/pr-142/assets/Details.js',
   );
   assert.equal(
-    preview.win.__BUILD_ONCE_RESOLVE_ASSET__('https://cdn.example.com/sdk.js'),
+    preview.win.__BUILD_ONCE_RESOLVE_ASSET__?.('https://cdn.example.com/sdk.js'),
     'https://cdn.example.com/sdk.js',
   );
   assert.equal(preview.insertedNodes[0]?.attrs.href, '/previews/pr-142/');
@@ -149,7 +182,7 @@ test('Vite bootstrap script supports packaged Smart TV file:// fallback and sani
   });
   assert.equal(packaged.win.__BUILD_ONCE_BASE_PATH__, '/');
   assert.equal(
-    packaged.win.__BUILD_ONCE_RESOLVE_ASSET__('assets/Details.js'),
+    packaged.win.__BUILD_ONCE_RESOLVE_ASSET__?.('assets/Details.js'),
     './assets/Details.js',
   );
   // Must NOT inject <base href="/"> on packaged file:// TV containers
@@ -168,7 +201,7 @@ test('Vite bootstrap script supports packaged Smart TV file:// fallback and sani
 });
 
 test('installViteAssetResolver wires runtime resolver onto custom global for hosted and packaged modes', () => {
-  const hostedGlobal = {
+  const hostedGlobal: GlobalRuntimeLike = {
     location: { protocol: 'https:', pathname: '/previews/pr-77/settings' },
   };
   const resolveHosted = installViteAssetResolver({ runtimeGlobal: hostedGlobal });

@@ -19,7 +19,7 @@
   "scripts": {
     "typecheck": "tsc --noEmit",
     "build": "tsc",
-    "test": "node --test src/__tests__/*.test.mjs"
+    "test": "node --test src/__tests__/*.test.ts"
   },
   "dependencies": {
     "@build-once-spa/runtime-base-path": "0.1.0"

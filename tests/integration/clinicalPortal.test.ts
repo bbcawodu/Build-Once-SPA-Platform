@@ -21,10 +21,10 @@ describe('Regulated Clinical & GovCloud Enclave Build-Once Portal', () => {
     const north = INSTITUTION_MOUNTS[0];
     const superAdmin = ABAC_PRINCIPALS[0];
     const westCoord = ABAC_PRINCIPALS.find((p) => p.id === 'west-coord');
-    assert.ok(westCoord);
+    assert.ok(north && superAdmin && westCoord);
 
     const proof = {
-      status: 'verified',
+      status: 'verified' as const,
       brokenUrl: '/assets/clinical-portal.js',
       brokenHttpStatus: '404 Not Found',
       liveUrl: '/hospital-north/assets/clinical-portal.js',
@@ -121,15 +121,19 @@ describe('Regulated Clinical & GovCloud Enclave Build-Once Portal', () => {
     assert.equal(suite.totalProbes, 7);
     assert.equal(suite.passedAssertions, 7);
 
+    const firstMount = INSTITUTION_MOUNTS[0];
+    const firstPrincipal = ABAC_PRINCIPALS[0];
+    assert.ok(firstMount && firstPrincipal);
+
     const summary = '✓ Automated Boundary Proof Complete: 7/7 IAM LeadingKeys & RBAC assertions enforced.';
     const postProofHtml = renderClinicalPortalHtml({
-      activeMount: INSTITUTION_MOUNTS[0],
+      activeMount: firstMount,
       resolvedBasePath: '/hospital-north',
       browserPathname: '/Build-Once-SPA-Platform/hospital-north/cases',
       assetUrl: '/hospital-north/assets/clinical-portal.js',
       previewUnlocked: false,
       abacViewMode: 'sky-high-admin',
-      activePrincipal: ABAC_PRINCIPALS[0],
+      activePrincipal: firstPrincipal,
       versionSha: 'abc12345',
       cases: SYNTHETIC_INTAKE_CASES,
       auditLog: suite.decisions,
@@ -161,14 +165,15 @@ describe('Regulated Clinical & GovCloud Enclave Build-Once Portal', () => {
     const manifest = JSON.parse(await fs.readFile(path.join(PORTAL_DIST, 'version.json'), 'utf8'));
     assert.equal(manifest.appName, 'build-once-spa-clinical-portal');
 
-    const seen = new Set();
-    const crawl = async (absPath) => {
+    const seen = new Set<string>();
+    const crawl = async (absPath: string): Promise<void> => {
       if (seen.has(absPath)) return;
       seen.add(absPath);
       const src = await fs.readFile(absPath, 'utf8');
       for (const m of src.matchAll(/(?:from|import)\s+['"]([^'"]+)['"]/g)) {
-        assert.ok(m[1].startsWith('.'), `Unexpected bare specifier "${m[1]}" in ${absPath}`);
-        await crawl(path.resolve(path.dirname(absPath), m[1]));
+        const specifier = m[1];
+        assert.ok(specifier && specifier.startsWith('.'), `Unexpected bare specifier "${specifier}" in ${absPath}`);
+        await crawl(path.resolve(path.dirname(absPath), specifier));
       }
     };
     await crawl(path.join(PORTAL_DIST, hashed[0]));
