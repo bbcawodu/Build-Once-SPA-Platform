@@ -65,6 +65,8 @@ describe('Air-Gapped GovCloud Build-Once & Flight-Test FMV Console POC', () => {
     });
 
     assert.ok(html.includes('Sky-High All-Enclave Matrix'));
+    assert.ok(html.includes('id="cold-start-audit-banner"'), 'Cold-start strip must display immediate inline enclave audit status');
+    assert.ok(html.includes('id="enclave-audit-results"'), 'Audit verdicts container must expose scroll anchor');
     assert.ok(html.includes('HTTP 403 GovCloud Preview Gate'));
     assert.ok(html.includes('LIVE SYNCHRONIZED TELEMETRY'));
     assert.ok(html.includes('class="active" data-fmv-source="flir-thermal"'));

@@ -152,6 +152,7 @@ export function mountMissionConsole(rootEl: HTMLElement | null): void {
       const audit = runAllEnclaveBoundaryAudit(state.previewUnlocked);
       state.boundaryVerdicts = [...audit.verdicts];
       render();
+      rootEl.querySelector('#enclave-audit-results')?.scrollIntoView?.({ behavior: 'smooth', block: 'center' });
     };
 
     rootEl.querySelector('#btn-audit-all-enclaves')?.addEventListener('click', runAllAudit);

@@ -120,6 +120,35 @@ describe('Regulated Clinical & GovCloud Enclave Build-Once Portal', () => {
     const suite = runFullBoundaryVerificationSuite(SYNTHETIC_INTAKE_CASES);
     assert.equal(suite.totalProbes, 7);
     assert.equal(suite.passedAssertions, 7);
+
+    const summary = '✓ Automated Boundary Proof Complete: 7/7 IAM LeadingKeys & RBAC assertions enforced.';
+    const postProofHtml = renderClinicalPortalHtml({
+      activeMount: INSTITUTION_MOUNTS[0],
+      resolvedBasePath: '/hospital-north',
+      browserPathname: '/Build-Once-SPA-Platform/hospital-north/cases',
+      assetUrl: '/hospital-north/assets/clinical-portal.js',
+      previewUnlocked: false,
+      abacViewMode: 'sky-high-admin',
+      activePrincipal: ABAC_PRINCIPALS[0],
+      versionSha: 'abc12345',
+      cases: SYNTHETIC_INTAKE_CASES,
+      auditLog: suite.decisions,
+      suiteSummary: summary,
+      networkProof: {
+        status: 'verified',
+        brokenUrl: '/assets/clinical-portal.js',
+        brokenHttpStatus: '404 Not Found',
+        liveUrl: '/hospital-north/assets/clinical-portal.js',
+        liveHttpStatus: '200 OK',
+        liveBytes: 14200,
+        liveSha256: 'deadbeef12345678',
+      },
+      calcTenants: 4,
+      calcSeats: 10,
+    });
+    assert.ok(postProofHtml.includes('id="cold-start-proof-banner"'), 'Cold-start strip must display immediate inline proof status');
+    assert.ok(postProofHtml.includes('Re-Run 7-Probe Proof (7/7 Passed)'), 'Cold-start CTA label must confirm completion inline');
+    assert.ok(postProofHtml.includes('id="abac-proof-results"') && postProofHtml.includes('id="abac-audit-panel"'), 'Scroll anchors for Section 2 audit trace must render');
   });
 
   it('should emit content-hashed clinical-portal.<hash>.js, runtime bootstrap, and version.json', async () => {

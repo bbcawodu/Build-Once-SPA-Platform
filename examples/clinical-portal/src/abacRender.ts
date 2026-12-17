@@ -151,7 +151,7 @@ export function renderAbacSimulatorSection(vm: AbacSectionViewModel): string {
   const isSkyHigh = vm.viewMode === 'sky-high-admin';
 
   return `
-    <section class="panel" aria-label="Tenant Isolation and ABAC Demo">
+    <section class="panel" id="abac-proof-results" aria-label="Tenant Isolation and ABAC Demo">
       <div class="subhead-row">
         <h2>2. Interactive Tenant Isolation &amp; IAM LeadingKeys ABAC Simulator</h2>
         <div class="btn-row" role="tablist" aria-label="ABAC Simulator View Mode">
@@ -171,7 +171,7 @@ export function renderAbacSimulatorSection(vm: AbacSectionViewModel): string {
       </div>
       ${vm.suiteSummary ? `<div class="gate-box"><div>${esc(vm.suiteSummary)}</div></div>` : ''}
       ${isSkyHigh ? renderSkyHighView(vm) : renderIsolatedRoleView(vm)}
-      <div class="audit-panel" aria-label="Live IAM Policy Evaluation Trace">
+      <div class="audit-panel" id="abac-audit-panel" aria-label="Live IAM Policy Evaluation Trace">
         <div class="subhead-row"><h3>Live IAM Policy Evaluation &amp; Boundary Audit Trace</h3></div>
         ${renderAuditTrace(vm.auditLog)}
       </div>
