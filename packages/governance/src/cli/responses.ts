@@ -9,7 +9,8 @@ Commands:
   check-quality      [--root <dir>] [--config <path>]
   check-pr           [--root <dir>] [--config <path>] [--title <str>] [--body <str>] [--body-file <path>] [--author <login>] [--head-branch <name>] [--labels <a,b>] [--repo <owner/repo> --pr <num>] [--no-ticket-required]
   sync-parent-issue  --repo <owner/repo> --issue <num> [--root <dir>] [--config <path>] [--dry-run]
-  audit-ticket-drift --repos <owner/repo,...> [--root <dir>] [--config <path>] [--lookback-days 7] [--format json|markdown]`;
+  audit-ticket-drift --repos <owner/repo,...> [--root <dir>] [--config <path>] [--lookback-days 7] [--format json|markdown]
+  setup-app-secrets  --app-id <id> [--pem <file>] [--orgs <a,b>] [--repos <o/r,...>] [--visibility all|private|selected] [--dry-run]`;
 
 export function createGovSuccess<T>(
   message: string,
