@@ -90,31 +90,80 @@ Every package in this monorepo exists to eliminate a concrete, expensive operati
   - Topologically sorts workspaces (with cycle detection), validates built `dist/` outputs, skips already-published versions idempotently, emits secret-free `${ENV_VAR}` `.npmrc` configs, and pairs optionally with least-privilege AWS CodeArtifact IaC (`CodeArtifactRegistryConstruct`).
 - **Drop-In Package:** [`@build-once-spa/npm-publisher`](./packages/npm-publisher/README.md).
 
-### Monthly Infrastructure & Tooling Cost Breakdown (Real Numbers)
+### Problem-by-Problem Before vs. After Cost & Time Savings Analysis
 
-Compare typical 10-engineer team costs (50 PR previews/month, ~100 GB/month CDN egress, private preview gating, CI compliance scoring):
+*Transparent modeling baseline: a **12-engineer frontend / streaming / web platform team** shipping ~20 deployments/day across 5 environments (`dev`, `qa`, `staging`, `prod`, plus TV/packaged targets), ~50 PRs/month, ~100 GB/month CDN egress, and a conservative `$100/hr` blended fully-loaded engineering rate (`$200K/yr`). Adjust linearly for your team size.*
 
-- **Managed PaaS Pro / Enterprise (e.g., Vercel Pro / Enterprise + Add-On Security / BAA):**
-  - **Seats & Previews:** `$200/mo` (10 seats × `$20/seat` Pro) up to **`$2,000–$5,000+/mo`** for Enterprise SSO, HIPAA BAA, custom WAF, and dedicated IP/VPC controls.
-  - **Compliance Blocker:** Frequently rejected outright by studio DRM contracts or healthcare security teams requiring 100% AWS account residency.
-- **Naive DIY AWS Setup (NAT Gateways + Lambda@Edge + Unexpired S3 Previews):**
-  - **2 NAT Gateways (unnecessary for static SPAs):** `~$65–$90/mo` idle fixed cost.
-  - **Lambda@Edge on every HTML hit + unbounded S3 preview growth:** `~$15–$40/mo` and rising every sprint.
-  - **Total:** **`~$80–$130+/mo`** before engineering maintenance time.
-- **`Build-Once-SPA-Platform` — AWS-Native Serverless Mode (`BuildOnceSpaConstruct`):**
-  - **CloudFront CDN (1 TB/mo always-free tier):** `$0.00/mo` (then `$0.085/GB` above 1 TB).
-  - **CloudFront Functions JS 2.0 (2M invocations/mo always-free tier):** `$0.00/mo` (then `$0.10` per 1M invocations — ~1/6th Lambda@Edge).
-  - **Private Versioned S3 + 14-Day Lifecycle Expiry (~2–5 GB active artifacts):** `~$0.05–$0.15/mo`.
-  - **Optional Route 53 Hosted Zone + ACM TLS Certificate:** `$0.50/mo` (ACM public TLS cert is `$0.00`).
-  - **NAT Gateways:** `$0.00/mo` (zero NAT Gateways provisioned).
-  - **`@build-once-spa/deploy-cli` (`rfc-score` + GitHub Models advisory + SARIF) & `@build-once-spa/npm-publisher`:** `$0.00/mo` (MIT open source).
-  - **Total AWS-Native Production + Unlimited PR Previews:** **`$0.05 – $1.50/month`** (under AWS free tiers; `~$5–$15/month` at heavy multi-TB traffic) — a **>95% cost reduction** with 100% AWS data residency.
-- **`Build-Once-SPA-Platform` — Static Host Mode (`stamp-static --platform github-pages` / Cloudflare Pages):**
-  - **Total:** **`$0.00/month`** for public repos and open-source workbenches using the exact same build-once artifact.
+#### Problem 1 — Multi-Environment / Smart TV Rebuild Sprawl (`@build-once-spa/runtime-base-path` + `@build-once-spa/vite`)
+- **Before (Rebuild per Env + Target):**
+  - **CI Runner Compute:** 5 targets × 20 builds/day × 6 min/build ≈ `12,000 CI min/mo` → **`~$180–$450/mo`** (larger GitHub Actions / Buildkite runners).
+  - **Engineering Wait & Drift Debugging:** ~35–42 eng-hrs/mo lost waiting on redundant builds and chasing *"worked in QA, broke in prod/Tizen"* base-path bugs → **`~$3,800/mo`**.
+- **After (`Build-Once-SPA-Platform`):**
+  - **Single Immutable Build:** 1 build promoted everywhere → **`~$40–$90/mo`** CI compute + **<4 eng-hrs/mo** promotion overhead (`~$400/mo`).
+- **Net Savings Over Time:**
+  - **Monthly:** `~$140–$360` infra + `~34 eng-hrs` (`~$3,400` engineering capacity)
+  - **Year 1:** **`~$1,680–$4,320` infra + `~408 eng-hrs` (`~$40,800` value)**
+  - **3-Year Cumulative:** **`~$5,040–$12,960` infra + `~1,224 eng-hrs` (`~$122,400` value)**
+
+#### Problem 2 — Regulated AWS Hosting vs. Third-Party Enterprise PaaS (`@build-once-spa/cdk-spa-preview`)
+- **Before (Vercel/Netlify Enterprise w/ SSO, BAA, WAF OR Naive DIY AWS with 2 NAT Gateways + Lambda@Edge):**
+  - **Enterprise PaaS:** `$2,500–$4,500/mo` (`$30,000–$54,000/yr`) plus ~80–120 hrs/yr in vendor security reviews / BAA renewals.
+  - **Naive DIY AWS (NAT Gateways + Lambda@Edge + Unexpired S3):** `$80–$130/mo` (`$960–$1,560/yr`) plus unbounded S3 growth.
+- **After (`BuildOnceSpaConstruct` — Private S3 OAC + CloudFront JS 2.0 + 14-day Lifecycle, Zero NAT Gateways):**
+  - **AWS Cost:** **`$0.05–$1.50/mo`** under AWS free tiers (1 TB/mo CloudFront + 2M/mo CF Functions free; `~$5–$15/mo` at multi-TB traffic) — or **`$0.00/mo`** on GitHub Pages via `stamp-static`.
+- **Net Savings Over Time (vs. Enterprise PaaS):**
+  - **Monthly:** **`~$2,495–$4,495/mo`** direct SaaS savings + 100% AWS account residency
+  - **Year 1:** **`~$29,940–$53,940/yr`** direct cash + `~100 eng/sec-hrs` saved
+  - **3-Year Cumulative:** **`~$89,820–$161,820`** direct cash saved
+
+#### Problem 3 — Shared Staging Bottlenecks & Big-Bang Releases (`@build-once-spa/cdk-spa-preview` + Canary Split)
+- **Before (Single Shared Staging + Big-Bang Prod Pushes):**
+  - **Staging Queue Wait Time:** QA/PM/designers blocked waiting for staging deploys (~55–65 team-hrs/mo) + `$300–$450/mo` extra staging infrastructure → **`~$6,000/mo`** combined drag.
+  - **Bad Prod Releases:** 2–4 bad releases/year × 60 min rollback & stale-cache incident triage → **`~40–60 eng-hrs/yr`** + customer churn risk.
+- **After (Token-Gated `/previews/pr-N/` + Weighted CloudFront Canary `5% → 25% → 100%`):**
+  - **Unlimited Parallel PR Previews:** **`~$0.10–$8/mo`** (auto-expired at 14 days), instant `?preview_token` TV/stakeholder links, and `<2 min` canary rollback.
+- **Net Savings Over Time:**
+  - **Monthly:** `~$300–$440` infra + `~55–65 team-hrs` (`~$5,500–$6,500` velocity reclaimed)
+  - **Year 1:** **`~$3,600–$5,280` infra + `~720 team-hrs` (`~$72,000` value)**
+  - **3-Year Cumulative:** **`~$10,800–$15,840` infra + `~2,160 team-hrs` (`~$216,000` value)**
+
+#### Problem 4 — Fragile Bash CI Scripts & Architecture/RFC Drift (`@build-once-spa/deploy-cli` + `rfc-score`)
+- **Before (Hand-Rolled CI YAML + Manual Staff PR Policing):**
+  - **Manual Review & Drift Tax:** ~20–24 Senior/Staff hrs/mo catching circular dependencies, `any` leaks, stale `version.json` SHAs, and broken deep links manually → **`~$2,200/mo`**.
+- **After (`deploy-cli verify --browser`, `lint`, `coverage-gate`, and `rfc-score --ref v2.7` DAG Cycle Gate):**
+  - **Automated Deterministic Gates:** **`$0.00/mo`** (MIT open source), catches regressions before merge with `0–100` PR scorecards and SARIF inline annotations.
+- **Net Savings Over Time:**
+  - **Monthly:** `~20–24 Staff eng-hrs` (`~$2,200/mo` review leverage reclaimed)
+  - **Year 1:** **`~264 eng-hrs` (`~$26,400` value)**
+  - **3-Year Cumulative:** **`~792 eng-hrs` (`~$79,200` value)**
+
+#### Problem 5 — Broken Multi-Package npm Publishing & Registry Lock-In (`@build-once-spa/npm-publisher`)
+- **Before (Manual Leaf-First Releases & Hardcoded `.npmrc`):**
+  - **Release Failures & Retries:** ~6–10 eng-hrs/mo fixing out-of-order publishes, version collisions, and private registry migration scripts → **`~$800/mo`**.
+- **After (`build-once-spa-publish` Topological Publisher + Injectable Registry + `CodeArtifactRegistryConstruct`):**
+  - **One-Command Idempotent Publishes:** **`$0.00/mo`** tool cost, `<1 eng-hr/mo` release overhead across `npmjs.org`, GitHub Packages, Verdaccio, Artifactory, or AWS CodeArtifact.
+- **Net Savings Over Time:**
+  - **Monthly:** `~7 eng-hrs` (`~$700/mo`)
+  - **Year 1:** **`~84 eng-hrs` (`~$8,400` value)**
+  - **3-Year Cumulative:** **`~252 eng-hrs` (`~$25,200` value)**
+
+#### Cumulative Summary Across All 5 Problems (12-Engineer Team)
+- **Direct Hard Infrastructure / SaaS Cash Saved:**
+  - **Year 1:** **`~$35,200 – $63,500/yr`** (vs. Enterprise PaaS + extra CI/staging)
+  - **3-Year Total:** **`~$105,600 – $190,600`** hard cash retained
+- **Engineering & QA Time Reclaimed:**
+  - **Year 1:** **`~1,570+ hours/year`** (~0.8 FTE of Staff/Senior engineering capacity)
+  - **3-Year Total:** **`~4,720+ hours`** (~2.4 FTE-years redirected from CI/deploy friction into product features)
+- **AWS-Native Monthly Operating Cost Floor:** **`$0.05 – $1.50/month`** under AWS free tiers (or **`$0.00/month`** in GitHub Pages static mode).
 
 <details>
-<summary><b>Engineering Trade-Offs: Why AWS-Native vs. Vercel/Netlify & Why CloudFront Functions vs. Lambda@Edge?</b></summary>
+<summary><b>Monthly AWS Line-Item Breakdown & Engineering Trade-Offs</b></summary>
 
+- **CloudFront CDN (1 TB/mo always-free tier):** `$0.00/mo` (then `$0.085/GB` above 1 TB).
+- **CloudFront Functions JS 2.0 (2M invocations/mo always-free tier):** `$0.00/mo` (then `$0.10` per 1M invocations — ~1/6th Lambda@Edge).
+- **Private Versioned S3 + 14-Day Lifecycle Expiry (~2–5 GB active artifacts):** `~$0.05–$0.15/mo`.
+- **Optional Route 53 Hosted Zone + ACM TLS Certificate:** `$0.50/mo` (ACM public TLS cert is `$0.00`).
+- **NAT Gateways:** `$0.00/mo` (zero NAT Gateways provisioned).
 - **Why AWS-Native instead of Vercel/Netlify:** Constrained applications—especially **Smart TV streaming platforms** (studio DRM/EME, enterprise CDN/WAF/geo-blocking contracts, legacy TV TLS cipher suites) and **Healthcare / HIPAA systems** (BAA data residency, private S3 encryption/access logs, VPC/IP-restricted clinical previews)—frequently cannot route builds or traffic through third-party edge SaaS clouds. Private S3 + CloudFront OAC keeps 100% of assets and audit logs inside your AWS account for pennies per month.
 - **Why CloudFront Functions (JS 2.0) instead of Lambda@Edge:** URI rewrites, bare-prefix `302`s, token cookie bootstrap, and FNV-1a canary hashing require zero network I/O. CloudFront Functions run at sub-millisecond latency with zero cold starts at ~1/6th the cost of Lambda@Edge—and run identically locally via `tools/local-edge-server/server.mjs`.
 
