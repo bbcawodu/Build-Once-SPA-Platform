@@ -19,6 +19,7 @@ Follow **RFC-001 v2.5**, **RFC-002 v1.5**, and **RFC-003 v1.5** across every edi
 - **Post-Departure Mechanical Guardrails (`MUST`):** Zero silent empty `catch {}` blocks in production code; zero direct `process.env.*` reads inside `controllers/` (inject config via middleware DI); zero `autoUpdate: true` coverage threshold mutation; keep `.nvmrc` aligned with `package.json` `"engines"`.
 - **Cloud-Agnostic & Inspectable Packaging (`MUST` / `SHOULD`):** Keep static host stamping (`stamp-static`) injectable per platform; include `"src"`, `.d.ts.map`, `.js.map`, `"@openclient/source"`, and `"repository.directory"` in publishable TypeScript packages; keep governance CLIs self-contained in `@build-once-spa/deploy-cli` (zero `../` sibling-repo paths).
 - **Behavioral Testing (`MUST`):** Structure specs as `describe -> it('should <outcome> when <condition>')` covering Unit + CDK assertions + coverage gate (`80/75/80`), with zero coverage theater.
+- **Pedagogical Docs & Verified Manual UI Walkthroughs (`MUST` / `SHOULD`):** Never guess or fabricate cloud/web console button names or radio options in onboarding docs (`CONTRIBUTING.md`, `DEMO.md`) — verify live official docs and list every screen, required field, email/MFA pause, and success cue explicitly; use clickable `Section N — Topic` links, 4-stage Overview-to-Isolation demos, and **Where to Go Next** footers.
 
 ## Required Verification Before Completing Changes
 
