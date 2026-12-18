@@ -61,25 +61,26 @@ export const MISSION_BASE_STYLES = `
     backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); border-bottom: 1px solid var(--rim);
   }
   .topbar-inner {
-    width: min(1140px, 100% - 32px); margin: 0 auto; min-height: 58px;
-    display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; min-width: 0;
+    width: min(1248px, 100% - 32px); margin: 0 auto; min-height: 58px;
+    display: flex; align-items: center; justify-content: space-between; gap: 0.65rem; min-width: 0;
   }
   .brand {
-    display: inline-flex; align-items: center; gap: 0.65rem; min-width: 0; min-height: 40px;
-    font-weight: 600; font-size: 0.92rem; letter-spacing: -0.01em; color: var(--text); text-decoration: none;
+    display: inline-flex; align-items: center; gap: 0.55rem; min-height: 40px;
+    font-weight: 600; font-size: 0.9rem; letter-spacing: -0.01em; color: var(--text); text-decoration: none;
+    white-space: nowrap; flex-shrink: 0;
   }
   .brand-mark {
     width: 28px; height: 28px; flex-shrink: 0; border-radius: 8px; display: grid; place-items: center;
     background: var(--surface); border: 1px solid var(--rim-strong); box-shadow: var(--rim-specular); color: var(--accent);
   }
-  .topnav { display: flex; align-items: center; gap: 0.25rem; flex-wrap: wrap; }
+  .topnav { display: flex; align-items: center; gap: 0.18rem; flex-wrap: nowrap; min-width: 0; }
   .topnav a {
-    display: inline-flex; align-items: center; min-height: 40px; padding: 0.36rem 0.72rem; border-radius: 8px;
-    color: var(--text-muted); text-decoration: none; font-size: 0.82rem; font-weight: 500;
-    touch-action: manipulation; transition: color 180ms ease, background 180ms ease;
+    display: inline-flex; align-items: center; min-height: 36px; padding: 0.3rem 0.5rem; border-radius: 8px;
+    color: var(--text-muted); text-decoration: none; font-size: 0.8rem; font-weight: 500;
+    white-space: nowrap; flex-shrink: 0; touch-action: manipulation; transition: color 180ms ease, background 180ms ease;
   }
   .topnav a:hover { color: var(--text); background: rgba(255, 255, 255, 0.05); }
-  .topbar-actions { display: inline-flex; align-items: center; gap: 0.5rem; min-width: 0; }
+  .topbar-actions { display: inline-flex; align-items: center; gap: 0.45rem; flex-shrink: 0; }
   .nav-toggle { display: none; padding: 0.45rem 0.6rem; min-width: 40px; justify-content: center; }
   .drawer-backdrop { position: fixed; inset: 0; z-index: var(--z-overlay); background: rgba(4, 6, 12, 0.72); backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px); }
   .mobile-drawer {

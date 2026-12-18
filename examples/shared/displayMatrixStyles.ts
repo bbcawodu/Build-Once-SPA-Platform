@@ -32,8 +32,8 @@ export const DISPLAY_MATRIX_STYLES = `
   [data-layout-mode="mobile-compact"] .role-metrics-grid { grid-template-columns: minmax(0, 1fr); }
   [data-layout-mode="mobile-compact"] .panel { padding: 0.9rem; }
   [data-layout-mode="mobile-compact"] .wrap { width: min(1140px, 100% - 20px); padding: 1.1rem 0 3rem; gap: 0.95rem; }
-  [data-layout-mode="mobile-compact"] .topbar-inner { width: min(1140px, 100% - 20px); gap: 0.5rem; }
-  [data-layout-mode="mobile-compact"] .pill { max-width: 130px; overflow: hidden; text-overflow: ellipsis; }
+  [data-layout-mode="mobile-compact"] .topbar-inner { width: min(1248px, 100% - 20px); gap: 0.45rem; }
+  [data-layout-mode="mobile-compact"] .topbar .pill,
   [data-layout-mode="mobile-compact"] .topbar .status-pill { display: none; }
   [data-layout-mode="tablet-split"] .diff-grid,
   [data-layout-mode="tablet-split"] .split-tables,
@@ -44,10 +44,13 @@ export const DISPLAY_MATRIX_STYLES = `
   [data-layout-mode="tablet-split"] .matrix-grid,
   [data-layout-mode="tablet-split"] .cold-steps,
   [data-layout-mode="tablet-split"] .role-metrics-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  [data-layout-mode="tablet-split"] .pill,
-  [data-layout-mode="tablet-split"] .topbar .status-pill { max-width: 185px; overflow: hidden; text-overflow: ellipsis; }
+  [data-layout-mode="tablet-split"] .topbar .pill,
+  [data-layout-mode="tablet-split"] .topbar .status-pill { display: none; }
   [data-layout-mode="desktop-wide"] .wrap,
-  [data-layout-mode="desktop-wide"] .topbar-inner { width: min(1280px, 100% - 40px); }
+  [data-layout-mode="desktop-wide"] .topbar-inner { width: min(1320px, 100% - 40px); }
+  @media (max-width: 1399px) {
+    .topbar .pill, .topbar .status-pill { display: none; }
+  }
   [data-hero-density="compact"] .banner,
   [data-hero-density="compact"] .hero { padding-bottom: 0.75rem; gap: 0.65rem; }
   [data-hero-density="compact"] h1 { font-size: clamp(1.3rem, 2.4vw, 1.8rem); margin-bottom: 0.3rem; }
@@ -55,16 +58,20 @@ export const DISPLAY_MATRIX_STYLES = `
   [data-layout-mode] select,
   [data-layout-mode] a { max-width: 100%; }
   [data-layout-mode] button { white-space: normal; text-align: start; overflow-wrap: anywhere; }
+  [data-layout-mode] .topbar button,
+  [data-layout-mode] .topbar a,
+  [data-layout-mode] .brand { white-space: nowrap; flex-shrink: 0; overflow-wrap: normal; word-break: normal; }
   [data-layout-mode] .badge,
   [data-layout-mode] .badge-chip,
   [data-layout-mode] .http-pill,
   [data-layout-mode] .pk-tag,
   [data-layout-mode] .audit-pass-badge,
   [data-layout-mode] .audit-protected-badge,
-  [data-layout-mode] .brand,
   [data-layout-mode] code { max-width: 100%; overflow-wrap: anywhere; word-break: break-word; }
   [data-layout-mode] .pill,
-  [data-layout-mode] .status-pill { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+  [data-layout-mode] .status-pill { max-width: 100%; }
+  [data-layout-mode] main.wrap .pill,
+  [data-layout-mode] main.wrap .status-pill { white-space: normal; overflow-wrap: anywhere; }
   [data-layout-mode] .panel > *,
   [data-layout-mode] .case-row > *,
   [data-layout-mode] .matrix-card > *,

@@ -22,11 +22,18 @@ import {
   BIO_PERSPECTIVES,
   CLINICAL_PERSPECTIVES,
   DEFENSE_PERSPECTIVES,
+  DEMO_LIGHT_THEME_STYLES,
   FINANCE_PERSPECTIVES,
   createGuidedTourState,
   createInitialDogfoodState,
+  getDemoThemeIcon,
   markTourStepComplete,
+  parseLensParam,
+  renderDemoThemeToggleButton,
+  renderHeroLensStrip,
   resolveDisplayLayout,
+  resolveInitialDemoLens,
+  resolveInitialDemoTheme,
 } from '../../examples/shared/index.ts';
 
 describe('WebGL Bio-Imaging & 2-Bit Genetic Codec Workbench [SPEC-BIZ-004]', () => {
@@ -154,5 +161,33 @@ describe('WebGL Bio-Imaging & 2-Bit Genetic Codec Workbench [SPEC-BIZ-004]', () 
     assert.ok(html.includes('Founder / CEO'));
     assert.ok(html.includes('Academic / CS Researcher'));
     assert.ok(html.includes('Shannon-Optimal 2-Bit Alphabet Encoding'));
+    assert.ok(html.includes('id="theme-toggle"'));
+    assert.ok(html.includes('Viewing as:'));
+    assert.ok(html.includes('class="btn colormap-btn active"'));
+    assert.ok(html.includes('class="kv-box metric-card readout"'));
+    assert.equal(html.includes('<style>'), false, 'Stylesheet must mount in document.head rather than inline inside rootEl');
+  });
+
+  it('should resolve DemoTheme icons/styles and parse ?lens= aliases deterministically', () => {
+    assert.equal(resolveInitialDemoTheme(), 'dark');
+    assert.ok(getDemoThemeIcon('dark').includes('<svg'));
+    assert.ok(getDemoThemeIcon('light').includes('<svg'));
+    assert.notEqual(getDemoThemeIcon('dark'), getDemoThemeIcon('light'));
+    assert.ok(renderDemoThemeToggleButton('dark').includes('id="theme-toggle"'));
+    assert.ok(DEMO_LIGHT_THEME_STYLES.includes(':root[data-theme="light"]'));
+
+    assert.equal(parseLensParam('engineer'), 'staff');
+    assert.equal(parseLensParam('researcher'), 'academic-researcher');
+    assert.equal(parseLensParam('founder'), 'founder-ceo');
+    assert.equal(parseLensParam('pm'), 'em-pm');
+    assert.equal(parseLensParam('cto'), 'cto');
+    assert.equal(parseLensParam('unknown'), null);
+    assert.equal(resolveInitialDemoLens('?lens=researcher'), 'academic-researcher');
+    assert.equal(resolveInitialDemoLens('?lens=designer'), 'designer');
+    assert.equal(resolveInitialDemoLens(''), 'staff');
+
+    const strip = renderHeroLensStrip(BIO_PERSPECTIVES, 'cto');
+    assert.ok(strip.includes('data-hero-lens-tab="cto"'));
+    assert.ok(strip.includes('Why this matters to a CTO:'));
   });
 });

@@ -2,8 +2,10 @@ import {
   CLINICAL_PERSPECTIVES,
   createGuidedTourState,
   createInitialDogfoodState,
+  renderDemoThemeToggleButton,
   renderDogfoodTriggerButton,
   renderGuidedTourBar,
+  renderHeroLensStrip,
   renderLayoutDogfoodDrawer,
   renderRolePerspectiveSection,
   resolveDisplayLayout,
@@ -18,7 +20,6 @@ import type { AbacPolicyDecision, AbacPrincipalProfile } from './abacSimulator.t
 import type { LiveNetworkProof } from './liveNetworkProof.ts';
 import { INSTITUTION_MOUNTS, type InstitutionMountProfile, type SyntheticIntakeCase } from './portalData.ts';
 import { PORTAL_ICONS } from './portalInteractions.ts';
-import { CLINICAL_PORTAL_STYLES } from './portalStyles.ts';
 
 /** Runtime telemetry, live fetch proof, Sky-High/Isolated ABAC state, and cost calculator state. */
 export interface PortalViewModel {
@@ -62,16 +63,17 @@ function renderTopbar(sector: string, dogfoodOpen: boolean): string {
           <span>Build-Once Clinical Portal</span>
         </a>
         <div class="topnav">
-          <a href="#subpath-proof">Subpath Proof</a>
+          <a href="#subpath-proof">Subpath</a>
           <a href="#abac-proof-results">IAM ABAC</a>
-          <a href="#cost-model">Cost Model</a>
-          <a href="#role-perspectives">Perspectives</a>
-          <a href="https://build-once-spa.github.io/Build-Once-SPA-Platform/defense/">Defense FMV ↗</a>
-          <a href="https://build-once-spa.github.io/Build-Once-SPA-Platform/finance/">Finance PnL ↗</a>
-          <a href="https://build-once-spa.github.io/Build-Once-SPA-Platform/bio/">Bio-Imaging ↗</a>
+          <a href="#cost-model">Cost</a>
+          <a href="#role-perspectives">Roles</a>
+          <a href="https://build-once-spa.github.io/Build-Once-SPA-Platform/defense/">Defense ↗</a>
+          <a href="https://build-once-spa.github.io/Build-Once-SPA-Platform/finance/">Finance ↗</a>
+          <a href="https://build-once-spa.github.io/Build-Once-SPA-Platform/bio/">Bio ↗</a>
         </div>
         <div class="topbar-actions">
           <span class="pill">${escapeHtml(sector)}</span>
+          ${renderDemoThemeToggleButton()}
           ${renderDogfoodTriggerButton(dogfoodOpen)}
           <button type="button" class="nav-toggle" id="btn-mobile-nav" aria-expanded="false" aria-controls="mobile-nav-drawer" aria-label="Open navigation menu">${PORTAL_ICONS['menu']}</button>
         </div>
@@ -107,7 +109,6 @@ export function renderClinicalPortalHtml(vm: PortalViewModel): string {
   const layout = vm.layout ?? resolveDisplayLayout({ clientClass: 'desktop', inputMode: 'pointer' }, { width: 1280, height: 800 });
 
   return `
-    <style>${CLINICAL_PORTAL_STYLES}</style>
     ${renderTopbar(vm.activeMount.sector, dogfood.isOpen)}
     <main class="wrap" id="top">
       <header class="banner">
@@ -118,6 +119,7 @@ export function renderClinicalPortalHtml(vm: PortalViewModel): string {
         </div>
         <button type="button" class="primary" id="btn-cold-start-proof">${vm.suiteSummary ? 'Re-Run 7-Probe Proof (7/7 Passed)' : 'Run 7-Probe Proof Now'}</button>
       </header>
+      ${renderHeroLensStrip(CLINICAL_PERSPECTIVES, vm.activeRole ?? 'staff')}
       ${renderGuidedTourBar('Verify Build-Once HIPAA Isolation in 3 Clicks', CLINICAL_TOUR_STEPS, tour)}
       <section class="cold-start-strip" aria-label="30-Second Guided Walk-In Proof">
         <div class="subhead-row">
@@ -143,7 +145,11 @@ export function renderClinicalPortalHtml(vm: PortalViewModel): string {
             return `<button type="button" role="tab" aria-selected="${on}" class="${on ? 'active' : ''}" tabindex="${on ? '0' : '-1'}" data-mount-id="${escapeHtml(m.id)}">${escapeHtml(m.name)} (${escapeHtml(m.mountPrefix)})</button>`;
           }).join('')}
         </div>
-        ${blockedByGate ? `<div class="gate-box"><div><strong>HTTP 403 Preview Gate Active:</strong> Ephemeral preview <code>/previews/pr-142</code> blocks unauthenticated viewers at CloudFront until a signed <code>?preview_token</code> sets an <code>HttpOnly; Secure</code> cookie.</div><button type="button" class="primary" id="btn-unlock-preview">Simulate ?preview_token=clinical-qa-2026 (302 Cookie)</button></div>` : ''}
+        ${blockedByGate
+          ? `<div class="gate-box"><div><strong>HTTP 403 Preview Gate Active:</strong> Ephemeral preview <code>${escapeHtml(vm.activeMount.mountPrefix)}</code> blocks unauthenticated viewers at CloudFront until a signed <code>?preview_token</code> sets an <code>HttpOnly; Secure</code> cookie.</div><button type="button" class="primary" id="btn-unlock-preview">Simulate ?preview_token=clinical-qa-2026 (302 Cookie)</button></div>`
+          : vm.activeMount.previewTokenRequired && vm.previewUnlocked
+            ? `<div class="gate-box pass-banner" id="preview-unlocked-banner" role="status" aria-live="polite"><div><strong>HTTP 302 → 200 Preview Gate Unlocked:</strong> CloudFront Function verified <code>?preview_token=clinical-qa-2026</code>, set <code>HttpOnly; Secure; SameSite=Lax</code> cookie <code>preview_session</code>, stripped the token from the URL, and unlocked <code>${escapeHtml(vm.activeMount.mountPrefix)}</code>.</div><button type="button" id="btn-lock-preview">Revoke Cookie (Re-Test 403)</button></div>`
+            : ''}
         <div class="diff-grid">
           <div class="diff-card diff-fail">
             <span class="diff-title">${PORTAL_ICONS['xCircle']}<span>Live Browser Probe: Standard Hardcoded SPA</span></span>
@@ -163,7 +169,7 @@ export function renderClinicalPortalHtml(vm: PortalViewModel): string {
           <div class="kv-box"><span class="kv-label">AWS Residency &amp; Auth</span><span class="kv-val">${escapeHtml(vm.activeMount.residency)}</span></div>
         </div>
       </section>
-      ${renderAbacSimulatorSection({ viewMode: vm.abacViewMode, activePrincipal: vm.activePrincipal, cases: vm.cases, auditLog: vm.auditLog, suiteSummary: vm.suiteSummary })}
+      ${renderAbacSimulatorSection({ viewMode: vm.abacViewMode, activePrincipal: vm.activePrincipal, activeMountId: vm.activeMount.id, cases: vm.cases, auditLog: vm.auditLog, suiteSummary: vm.suiteSummary })}
       <section class="panel" id="cost-model" aria-label="Private AWS Cost Calculator">
         <h2>3. Interactive Private AWS vs. Enterprise PaaS + HIPAA BAA Cost Calculator</h2>
         <p class="problem-note"><strong>Why this section exists:</strong> Regulated teams often pay $30K–$54K/yr for Enterprise PaaS plans + HIPAA BAA add-ons + per-seat fees just to host static frontend bundles. Slide your team size below to compare against private AWS S3 OAC + CloudFront JS 2.0 (zero NAT Gateways, zero external SaaS transit).</p>

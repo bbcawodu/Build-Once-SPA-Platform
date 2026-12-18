@@ -1,5 +1,7 @@
 import type { DisplayMatrixController } from './bindDisplayMatrix.ts';
 import { containerWidthToScale, scaleToContainerWidth } from './displayMatrix.ts';
+import type { ResolvedDisplayLayout } from './displayMatrixTypes.ts';
+import { persistDemoLens } from './heroLens.ts';
 import { runLiveContainmentSweep } from './layoutDogfoodSweep.ts';
 import { DOGFOOD_DEVICE_PRESETS, type DogfoodDrawerState, type RolePerspectiveId } from './layoutDogfoodTypes.ts';
 
@@ -7,6 +9,38 @@ function isEditableElement(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) return false;
   const tag = target.tagName;
   return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target.isContentEditable;
+}
+
+function patchDogfoodReadoutsInPlace(
+  rootEl: HTMLElement,
+  resolved: ResolvedDisplayLayout,
+  simWidth: number,
+): void {
+  const setReadout = (key: string, text: string): void => {
+    const el = rootEl.querySelector<HTMLElement>(`[data-dogfood-readout="${key}"]`);
+    if (el) el.textContent = text;
+  };
+
+  setReadout('mode', `mode=${resolved.mode}`);
+  setReadout('strict', `strict=${String(resolved.strictBinding)}`);
+  setReadout('width', `width=${resolved.effectiveWidthPx}px`);
+  setReadout('scale', `scale=${resolved.scale01.toFixed(2)}`);
+
+  const widthInput = rootEl.querySelector<HTMLInputElement>('#dogfood-width');
+  if (widthInput) widthInput.value = String(simWidth);
+
+  const strictBtn = rootEl.querySelector<HTMLButtonElement>('#btn-dogfood-strict');
+  if (strictBtn) {
+    strictBtn.classList.toggle('active', resolved.strictBinding);
+    strictBtn.setAttribute('aria-pressed', String(resolved.strictBinding));
+    strictBtn.textContent = resolved.strictBinding
+      ? 'Strict Binding: ON (Auto ResizeObserver)'
+      : 'Strict Binding: OFF (Dogfood Override)';
+  }
+
+  rootEl.querySelectorAll<HTMLButtonElement>('[data-dogfood-preset]').forEach((btn) => {
+    btn.classList.remove('active');
+  });
 }
 
 /** Binds Shift+D, Escape, Strict Binding toggle, DeviceContext presets, W×H/Rotate, 0→1 scrub, and 0→1 Sweep. */
@@ -77,8 +111,8 @@ export function bindLayoutDogfoodDrawer(
 
     controller.setStrictBinding(false);
     controller.setOverrideMode(null);
-    controller.setOverrideScale(scale);
-    onRerender();
+    const resolved = controller.setOverrideScale(scale);
+    patchDogfoodReadoutsInPlace(rootEl, resolved, state.simWidth);
   });
 
   rootEl.querySelector('#btn-dogfood-sweep')?.addEventListener('click', () => {
@@ -126,7 +160,10 @@ export function bindRolePerspectiveTabs(
   tabs.forEach((btn) => {
     btn.addEventListener('click', () => {
       const id = btn.dataset['roleTab'] ?? '';
-      if (validIds.has(id)) onSelect(id as RolePerspectiveId);
+      if (validIds.has(id)) {
+        persistDemoLens(id as RolePerspectiveId);
+        onSelect(id as RolePerspectiveId);
+      }
     });
   });
 
@@ -145,10 +182,12 @@ export function bindRolePerspectiveTabs(
     if (nextIdx < 0) return;
 
     e.preventDefault();
+    e.stopImmediatePropagation();
     const target = tabs[nextIdx];
     const id = target?.dataset['roleTab'];
     if (target && id && validIds.has(id)) {
       onFocusRestore?.(`button[data-role-tab="${id}"]`);
+      persistDemoLens(id as RolePerspectiveId);
       onSelect(id as RolePerspectiveId);
     }
   });

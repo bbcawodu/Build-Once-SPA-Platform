@@ -462,7 +462,7 @@ async function runCdpResizeAndContainmentSuite(
 
     for (let attempt = 0; attempt < 40; attempt += 1) {
       const readyRes = await send('Runtime.evaluate', {
-        expression: `Boolean(document.querySelector('[role="tablist"]') && document.querySelector('#portal-root[data-layout-mode], #mission-root[data-layout-mode], #pnl-root[data-layout-mode]'))`,
+        expression: `Boolean(document.querySelector('[role="tablist"]') && document.querySelector('#portal-root[data-layout-mode], #mission-root[data-layout-mode], #pnl-root[data-layout-mode], #bio-root[data-layout-mode]'))`,
         returnByValue: true,
       });
       if ((readyRes['result'] as { value?: boolean } | undefined)?.value === true) break;
@@ -503,6 +503,267 @@ async function runCdpResizeAndContainmentSuite(
   }
 }
 
+interface HeaderThemeLensSnapshot {
+  readonly width: number;
+  readonly docOverflowPx: number;
+  readonly headMountedStyle: boolean;
+  readonly inlineRootStylesCount: number;
+  readonly clippedHeaderItems: readonly string[];
+  readonly headerOverlaps: readonly string[];
+  readonly topnavRowsSpreadPx: number;
+  readonly initialTheme: string | null;
+  readonly lightTheme: string | null;
+  readonly restoredTheme: string | null;
+  readonly darkBg: string;
+  readonly lightBg: string;
+  readonly restoredBg: string;
+  readonly heroLensUrlSynced: boolean;
+  readonly heroLensCalloutSynced: boolean;
+  readonly bottomRoleTabSynced: boolean;
+  readonly heroLensSyncedFromBottom: boolean;
+  readonly sliderSameNode: boolean;
+  readonly sliderModes: readonly (string | null)[];
+  readonly sliderWidths: readonly string[];
+  readonly clinicalPutItemAllowVerified: boolean;
+  readonly clinicalPutItemDenyVerified: boolean;
+  readonly clinicalPreviewToggleVerified: boolean;
+}
+
+const HEADER_THEME_LENS_EXPR = `(() => {
+  const root = document.querySelector('#portal-root, #mission-root, #pnl-root, #bio-root') || document.documentElement;
+  const isVisible = (el) => {
+    if (!el || el.hidden || el.closest('[hidden]')) return false;
+    const s = getComputedStyle(el);
+    if (s.display === 'none' || s.visibility === 'hidden') return false;
+    const r = el.getBoundingClientRect();
+    return r.width > 0.5 && r.height > 0.5;
+  };
+  const describeEl = (el) => {
+    const cls = typeof el.className === 'string' ? el.className.trim().split(/\\s+/).filter(Boolean).slice(0, 2).join('.') : '';
+    return el.tagName.toLowerCase() + (el.id ? '#' + el.id : '') + (cls ? '.' + cls : '');
+  };
+
+  const clippedHeaderItems = [];
+  const headerCheckEls = document.querySelectorAll('.topbar .brand, .topbar .brand span, .topbar .topnav a, .topbar .pill, .topbar .status-pill, .topbar #theme-toggle, .topbar #btn-layout-dogfood, .topbar #btn-mobile-nav');
+  for (const el of headerCheckEls) {
+    if (!isVisible(el)) continue;
+    if (el.clientWidth > 0 && el.scrollWidth > el.clientWidth + 1) {
+      clippedHeaderItems.push(describeEl(el) + ' (' + el.scrollWidth + '>' + el.clientWidth + ')');
+    }
+  }
+
+  const headerOverlaps = [];
+  const topbarItems = Array.from(document.querySelectorAll('.topbar .brand, .topbar .topnav a, .topbar-actions > *')).filter(isVisible);
+  const topbarRects = topbarItems.map((el) => ({ el, r: el.getBoundingClientRect() }));
+  for (let i = 0; i < topbarRects.length; i += 1) {
+    for (let j = i + 1; j < topbarRects.length; j += 1) {
+      const a = topbarRects[i];
+      const b = topbarRects[j];
+      if (a.el.contains(b.el) || b.el.contains(a.el)) continue;
+      if (a.r.left < b.r.right - 1 && a.r.right > b.r.left + 1 && a.r.top < b.r.bottom - 1 && a.r.bottom > b.r.top + 1) {
+        headerOverlaps.push(describeEl(a.el) + ' overlaps ' + describeEl(b.el));
+      }
+    }
+  }
+
+  const navLinks = Array.from(document.querySelectorAll('.topbar .topnav a')).filter(isVisible);
+  const navTops = navLinks.map((a) => a.getBoundingClientRect().top);
+  const topnavRowsSpreadPx = navTops.length > 1 ? Math.round(Math.max(...navTops) - Math.min(...navTops)) : 0;
+
+  const headMountedStyle = Boolean(document.head.querySelector('style[id$="-styles"]'));
+  const inlineRootStylesCount = root.querySelectorAll('style').length;
+  const docOverflowPx = Math.max(0, document.documentElement.scrollWidth - window.innerWidth);
+
+  const themeBtn = document.querySelector('#theme-toggle');
+  const initialTheme = document.documentElement.getAttribute('data-theme');
+  const darkBg = getComputedStyle(document.body).backgroundColor;
+  let lightTheme = initialTheme;
+  let lightBg = darkBg;
+  let restoredTheme = initialTheme;
+  let restoredBg = darkBg;
+  if (themeBtn instanceof HTMLElement) {
+    themeBtn.click();
+    lightTheme = document.documentElement.getAttribute('data-theme');
+    lightBg = getComputedStyle(document.body).backgroundColor;
+    themeBtn.click();
+    restoredTheme = document.documentElement.getAttribute('data-theme');
+    restoredBg = getComputedStyle(document.body).backgroundColor;
+  }
+
+  let heroLensUrlSynced = false;
+  let heroLensCalloutSynced = false;
+  let bottomRoleTabSynced = false;
+  let heroLensSyncedFromBottom = false;
+  const heroCto = document.querySelector('button[data-hero-lens-tab="cto"]');
+  if (heroCto instanceof HTMLElement) {
+    heroCto.click();
+    heroLensUrlSynced = window.location.search.includes('lens=cto');
+    heroLensCalloutSynced = (document.querySelector('#hero-lens-callout')?.textContent || '').includes('Why this matters to a CTO:');
+    bottomRoleTabSynced = document.querySelector('button[data-role-tab="cto"]')?.getAttribute('aria-selected') === 'true';
+    document.querySelector('button[data-role-tab="academic-researcher"]')?.click();
+    heroLensSyncedFromBottom = document.querySelector('button[data-hero-lens-tab="academic-researcher"]')?.getAttribute('aria-selected') === 'true';
+  }
+
+  let sliderSameNode = true;
+  const sliderModes = [];
+  const sliderWidths = [];
+  if (window.innerWidth >= 1024) {
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'D', shiftKey: true, bubbles: true, cancelable: true }));
+    const sliderBefore = document.querySelector('#dogfood-scale');
+    if (sliderBefore instanceof HTMLInputElement) {
+      for (const nextVal of ['0.1', '0.5', '0.9']) {
+        sliderBefore.value = nextVal;
+        sliderBefore.dispatchEvent(new Event('input', { bubbles: true }));
+        if (document.querySelector('#dogfood-scale') !== sliderBefore) sliderSameNode = false;
+        sliderModes.push(root.getAttribute('data-layout-mode'));
+        const wInput = document.querySelector('#dogfood-width');
+        sliderWidths.push(wInput instanceof HTMLInputElement ? wInput.value : '');
+      }
+    } else {
+      sliderSameNode = false;
+    }
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+  }
+
+  let clinicalPutItemAllowVerified = true;
+  let clinicalPutItemDenyVerified = true;
+  let clinicalPreviewToggleVerified = true;
+  if (document.querySelector('#portal-root') && window.innerWidth >= 1024) {
+    document.querySelector('button[data-abac-view="isolated-role"]')?.click();
+    document.querySelector('button[data-impersonate-id="north-admin"]')?.click();
+    const beforeAllowRows = document.querySelectorAll('.allow-col .case-row').length;
+    document.querySelector('#btn-add-case')?.click();
+    const afterAllowRows = document.querySelectorAll('.allow-col .case-row').length;
+    const allowVerdict = document.querySelector('#abac-last-verdict')?.textContent || '';
+    clinicalPutItemAllowVerified = afterAllowRows === beforeAllowRows + 1 && allowVerdict.includes('HTTP 200 ALLOW');
+
+    document.querySelector('button[data-mount-id="govcloud-enclave"]')?.click();
+    document.querySelector('button[data-impersonate-id="gov-auditor"]')?.click();
+    const beforeDenyRows = document.querySelectorAll('.allow-col .case-row').length;
+    document.querySelector('#btn-add-case')?.click();
+    const afterDenyRows = document.querySelectorAll('.allow-col .case-row').length;
+    const denyVerdict = document.querySelector('#abac-last-verdict')?.textContent || '';
+    clinicalPutItemDenyVerified = afterDenyRows === beforeDenyRows && denyVerdict.includes('403') && denyVerdict.includes('RBAC_ROLE_DENY');
+
+    document.querySelector('button[data-mount-id="pr-142-qa"]')?.click();
+    document.querySelector('#btn-unlock-preview')?.click();
+    const unlockedVisible = Boolean(document.querySelector('#preview-unlocked-banner'));
+    document.querySelector('#btn-lock-preview')?.click();
+    const lockedRestored = Boolean(document.querySelector('#btn-unlock-preview')) && !document.querySelector('#preview-unlocked-banner');
+    clinicalPreviewToggleVerified = unlockedVisible && lockedRestored;
+  }
+
+  return {
+    width: window.innerWidth,
+    docOverflowPx,
+    headMountedStyle,
+    inlineRootStylesCount,
+    clippedHeaderItems,
+    headerOverlaps,
+    topnavRowsSpreadPx,
+    initialTheme,
+    lightTheme,
+    restoredTheme,
+    darkBg,
+    lightBg,
+    restoredBg,
+    heroLensUrlSynced,
+    heroLensCalloutSynced,
+    bottomRoleTabSynced,
+    heroLensSyncedFromBottom,
+    sliderSameNode,
+    sliderModes,
+    sliderWidths,
+    clinicalPutItemAllowVerified,
+    clinicalPutItemDenyVerified,
+    clinicalPreviewToggleVerified,
+  };
+})()`;
+
+async function runCdpHeaderThemeLensProbe(
+  chrome: string,
+  url: string,
+  width: number,
+  height: number,
+): Promise<HeaderThemeLensSnapshot> {
+  const proc = spawn(
+    chrome,
+    ['--headless=new', '--disable-gpu', '--no-sandbox', '--disable-dev-shm-usage', '--remote-debugging-port=0', `--window-size=${width},${height}`, 'about:blank'],
+    { stdio: ['ignore', 'ignore', 'pipe'] },
+  );
+
+  try {
+    const wsUrl = await new Promise<string>((resolve, reject) => {
+      let stderrBuf = '';
+      const timer = setTimeout(() => reject(new Error(`Chrome CDP startup timed out: ${stderrBuf}`)), 15_000);
+      proc.stderr.on('data', (chunk: Buffer) => {
+        stderrBuf += chunk.toString('utf8');
+        const match = /DevTools listening on (ws:\/\/[^\s]+)/.exec(stderrBuf);
+        if (match?.[1]) {
+          clearTimeout(timer);
+          resolve(match[1]);
+        }
+      });
+      proc.once('exit', (code) => {
+        clearTimeout(timer);
+        reject(new Error(`Chrome exited early (${code}): ${stderrBuf}`));
+      });
+    });
+
+    const parsed = new URL(wsUrl);
+    const listRes = await fetch(`http://127.0.0.1:${parsed.port}/json/list`);
+    const targets = (await listRes.json()) as Array<{ type: string; webSocketDebuggerUrl?: string }>;
+    const pageWsUrl = targets.find((t) => t.type === 'page' && t.webSocketDebuggerUrl)?.webSocketDebuggerUrl;
+    assert.ok(pageWsUrl, 'Expected DevTools page target WebSocket URL');
+
+    const ws = new WebSocket(pageWsUrl);
+    await new Promise<void>((resolve, reject) => {
+      ws.addEventListener('open', () => resolve(), { once: true });
+      ws.addEventListener('error', (e) => reject(e), { once: true });
+    });
+
+    let seq = 0;
+    const pending = new Map<number, { resolve: (v: Record<string, unknown>) => void; reject: (e: Error) => void }>();
+    ws.addEventListener('message', (ev) => {
+      const msg = JSON.parse(String(ev.data)) as { id?: number; result?: Record<string, unknown>; error?: { message: string } };
+      if (typeof msg.id === 'number' && pending.has(msg.id)) {
+        const p = pending.get(msg.id)!;
+        pending.delete(msg.id);
+        if (msg.error) p.reject(new Error(msg.error.message));
+        else p.resolve(msg.result ?? {});
+      }
+    });
+
+    const send = (method: string, params: Record<string, unknown> = {}): Promise<Record<string, unknown>> =>
+      new Promise((resolve, reject) => {
+        const id = ++seq;
+        pending.set(id, { resolve, reject });
+        ws.send(JSON.stringify({ id, method, params }));
+      });
+
+    await send('Page.enable');
+    await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: width < 640 });
+    await send('Page.navigate', { url });
+
+    for (let attempt = 0; attempt < 40; attempt += 1) {
+      const readyRes = await send('Runtime.evaluate', {
+        expression: `Boolean(document.querySelector('#theme-toggle') && document.querySelector('[data-hero-lens-tab]'))`,
+        returnByValue: true,
+      });
+      if ((readyRes['result'] as { value?: boolean } | undefined)?.value === true) break;
+      await new Promise((r) => setTimeout(r, 150));
+    }
+
+    const res = await send('Runtime.evaluate', { expression: HEADER_THEME_LENS_EXPR, returnByValue: true });
+    ws.close();
+    const snap = (res['result'] as { value?: HeaderThemeLensSnapshot } | undefined)?.value;
+    assert.ok(snap, 'Expected HeaderThemeLensSnapshot from headless Chrome');
+    return snap;
+  } finally {
+    proc.kill('SIGKILL');
+  }
+}
+
 describe('Live Headless Browser Subpath Routing & Hydration E2E (RFC-001 SHOULD Gate)', () => {
   it('should boot Clinical Portal and Defense Console behind subpath mounts, update real URL paths, verify live SHA-256, and survive deep-subpath reload with 0 asset 404s [SPEC-PERF-001]', async (t) => {
     const chrome = findChromeBinary();
@@ -516,13 +777,20 @@ describe('Live Headless Browser Subpath Routing & Hydration E2E (RFC-001 SHOULD 
       const runChrome = async (urlPath: string, expectedText: string): Promise<string> => {
         let lastDom = '';
         for (let attempt = 0; attempt < 3; attempt += 1) {
-          const { stdout } = await execFileAsync(
-            chrome,
-            ['--headless=new', '--disable-gpu', '--no-sandbox', '--disable-dev-shm-usage', '--virtual-time-budget=10000', '--dump-dom', `${baseUrl}${urlPath}`],
-            { encoding: 'utf8', timeout: 25_000, maxBuffer: 4 * 1024 * 1024 },
-          );
-          lastDom = stdout;
-          if (stdout.includes(expectedText)) return stdout;
+          try {
+            const { stdout } = await execFileAsync(
+              chrome,
+              ['--headless=new', '--disable-gpu', '--no-sandbox', '--disable-dev-shm-usage', '--virtual-time-budget=10000', '--dump-dom', `${baseUrl}${urlPath}`],
+              { encoding: 'utf8', timeout: 25_000, maxBuffer: 4 * 1024 * 1024 },
+            );
+            lastDom = stdout;
+            if (stdout.includes(expectedText)) return stdout;
+          } catch (err: unknown) {
+            const stdout = typeof (err as { stdout?: unknown }).stdout === 'string' ? (err as { stdout: string }).stdout : '';
+            if (stdout) lastDom = stdout;
+            if (stdout.includes(expectedText)) return stdout;
+            if (attempt === 2) throw err;
+          }
         }
         return lastDom;
       };
@@ -698,6 +966,80 @@ describe('Live Headless Browser Subpath Routing & Hydration E2E (RFC-001 SHOULD 
         assert.equal(overrideSnaps[0]?.layoutMode, 'mobile-compact', `${demo.name}: ?layout=mobile-compact must override 1280px viewport`);
         assert.equal(overrideSnaps[0]?.layoutStrict, 'false', `${demo.name}: ?layout=mobile-compact must unlock strictBinding`);
         assert.equal(overrideSnaps[0]?.layoutOverride, 'true', `${demo.name}: ?layout=mobile-compact must mark data-layout-override=true`);
+      }
+    } finally {
+      await new Promise<void>((resolve) => {
+        server.close(() => resolve());
+      });
+    }
+  });
+
+  it('should ship Zero-FOUC critical CSS, fit single-row headers with 0 clipping, toggle Dark/Light theme, sync hero persona lens, and preserve #dogfood-scale mid-drag across all 4 demos [SPEC-VIS-004]', async (t) => {
+    for (const [label, distDir] of [
+      ['Clinical Portal', CLINICAL_DIST],
+      ['Defense Console', DEFENSE_DIST],
+      ['Financial PnL Explorer', FINANCE_DIST],
+      ['Bio-Imaging Workbench', BIO_DIST],
+    ] as const) {
+      const builtHtml = await fsp.readFile(path.join(distDir, 'index.html'), 'utf8');
+      assert.ok(builtHtml.includes('<style id="demo-critical-css">'), `${label}: built dist/index.html must include pre-JS <style id="demo-critical-css"> in <head>`);
+      assert.ok(builtHtml.includes('#090a0f') && builtHtml.includes('#f8fafc'), `${label}: critical CSS must define dark (#090a0f) and light (#f8fafc) backgrounds`);
+      assert.ok(builtHtml.includes('bos-demo-theme'), `${label}: built dist/index.html must include synchronous pre-JS theme resolver`);
+    }
+
+    const chrome = findChromeBinary();
+    if (!chrome) {
+      t.diagnostic('Headless Chrome unavailable on runner; skipping live header/theme/slider CDP gate.');
+      return;
+    }
+
+    const { server, baseUrl } = await startSubpathServer();
+    try {
+      const demos = [
+        { name: 'Clinical Portal', path: '/Build-Once-SPA-Platform/' },
+        { name: 'Defense Console', path: '/Build-Once-SPA-Platform/defense/' },
+        { name: 'Financial PnL Explorer', path: '/Build-Once-SPA-Platform/finance/' },
+        { name: 'Bio-Imaging Workbench', path: '/Build-Once-SPA-Platform/bio/' },
+      ];
+      const viewports = [
+        { width: 1280, height: 720 },
+        { width: 1440, height: 900 },
+        { width: 390, height: 844 },
+      ];
+
+      for (const demo of demos) {
+        for (const vp of viewports) {
+          const snap = await runCdpHeaderThemeLensProbe(chrome, `${baseUrl}${demo.path}`, vp.width, vp.height);
+          assert.equal(snap.docOverflowPx, 0, `${demo.name} @ ${vp.width}px: expected 0px horizontal overflow`);
+          assert.equal(snap.headMountedStyle, true, `${demo.name} @ ${vp.width}px: app stylesheet must mount in document.head`);
+          assert.equal(snap.inlineRootStylesCount, 0, `${demo.name} @ ${vp.width}px: rootEl must contain 0 inline <style> tags`);
+          assert.deepEqual(snap.clippedHeaderItems, [], `${demo.name} @ ${vp.width}px: header elements clipped: ${snap.clippedHeaderItems.join('; ')}`);
+          assert.deepEqual(snap.headerOverlaps, [], `${demo.name} @ ${vp.width}px: header elements overlap: ${snap.headerOverlaps.join('; ')}`);
+          if (vp.width >= 1280) {
+            assert.ok(snap.topnavRowsSpreadPx <= 4, `${demo.name} @ ${vp.width}px: desktop topnav must stay on 1 single row (spread=${snap.topnavRowsSpreadPx}px)`);
+          }
+
+          assert.ok(snap.initialTheme === 'dark' || snap.initialTheme === 'light', `${demo.name} @ ${vp.width}px: initial data-theme must be dark or light (got ${String(snap.initialTheme)})`);
+          const expectedToggled = snap.initialTheme === 'dark' ? 'light' : 'dark';
+          assert.equal(snap.lightTheme, expectedToggled, `${demo.name} @ ${vp.width}px: clicking #theme-toggle must flip data-theme to ${expectedToggled}`);
+          assert.notEqual(snap.lightBg, snap.darkBg, `${demo.name} @ ${vp.width}px: toggling theme must change computed body backgroundColor`);
+          assert.equal(snap.restoredTheme, snap.initialTheme, `${demo.name} @ ${vp.width}px: clicking #theme-toggle again must restore ${snap.initialTheme} theme`);
+          assert.equal(snap.restoredBg, snap.darkBg, `${demo.name} @ ${vp.width}px: restoring theme must restore initial body backgroundColor`);
+
+          assert.equal(snap.heroLensUrlSynced, true, `${demo.name} @ ${vp.width}px: hero lens click must sync ?lens=cto`);
+          assert.equal(snap.heroLensCalloutSynced, true, `${demo.name} @ ${vp.width}px: hero lens callout must update for CTO`);
+          assert.equal(snap.bottomRoleTabSynced, true, `${demo.name} @ ${vp.width}px: bottom role tab must sync with hero lens`);
+          assert.equal(snap.heroLensSyncedFromBottom, true, `${demo.name} @ ${vp.width}px: hero lens must sync when clicking bottom role tab`);
+
+          if (vp.width >= 1024) {
+            assert.equal(snap.sliderSameNode, true, `${demo.name} @ ${vp.width}px: #dogfood-scale must keep exact same DOM node across consecutive input events`);
+            assert.deepEqual(snap.sliderModes, ['mobile-compact', 'desktop-standard', 'desktop-wide'], `${demo.name} @ ${vp.width}px: #dogfood-scale drag must update data-layout-mode live`);
+            assert.deepEqual(snap.sliderWidths, ['480', '1120', '1760'], `${demo.name} @ ${vp.width}px: #dogfood-scale drag must update #dogfood-width live`);
+            assert.equal(snap.clinicalPutItemAllowVerified, true, `${demo.name} @ ${vp.width}px: Clinical PutItem as Northshore Site Admin must render inline HTTP 200 ALLOW and increment visible rows`);
+            assert.equal(snap.clinicalPutItemDenyVerified, true, `${demo.name} @ ${vp.width}px: Clinical PutItem as GovCloud Mission Auditor must render inline 403 RBAC_ROLE_DENY with unchanged rows`);
+            assert.equal(snap.clinicalPreviewToggleVerified, true, `${demo.name} @ ${vp.width}px: Clinical PR preview gate must render #preview-unlocked-banner and restore #btn-unlock-preview on revoke`);
+          }
+        }
       }
     } finally {
       await new Promise<void>((resolve) => {

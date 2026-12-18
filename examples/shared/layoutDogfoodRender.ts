@@ -32,10 +32,10 @@ export function renderLayoutDogfoodDrawer(layout: ResolvedDisplayLayout, state: 
       <div class="dogfood-head">
         <div class="dogfood-title">${SLIDERS_ICON}<span>4-Control Layout &amp; Device Dogfooding Inspector (Shift+D)</span></div>
         <div class="dogfood-meta">
-          <span class="http-pill">mode=${escapeText(layout.mode)}</span>
-          <span class="http-pill">strict=${String(layout.strictBinding)}</span>
-          <span class="http-pill">width=${layout.effectiveWidthPx}px</span>
-          <span class="http-pill">scale=${layout.scale01.toFixed(2)}</span>
+          <span class="http-pill" data-dogfood-readout="mode">mode=${escapeText(layout.mode)}</span>
+          <span class="http-pill" data-dogfood-readout="strict">strict=${String(layout.strictBinding)}</span>
+          <span class="http-pill" data-dogfood-readout="width">width=${layout.effectiveWidthPx}px</span>
+          <span class="http-pill" data-dogfood-readout="scale">scale=${layout.scale01.toFixed(2)}</span>
           <button type="button" id="btn-close-dogfood" aria-label="Close layout inspector">${CLOSE_ICON}</button>
         </div>
       </div>

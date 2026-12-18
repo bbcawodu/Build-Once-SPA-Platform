@@ -1,8 +1,10 @@
 import { BIO_PERSPECTIVES } from '../../shared/perspectivePresetsBio.ts';
 import {
   createGuidedTourState,
+  renderDemoThemeToggleButton,
   renderDogfoodTriggerButton,
   renderGuidedTourBar,
+  renderHeroLensStrip,
   renderLayoutDogfoodDrawer,
   renderRolePerspectiveSection,
   type DogfoodDrawerState,
@@ -17,7 +19,6 @@ import {
   renderHelixAndMutationSection,
   renderSliceViewerSection,
 } from './bioSections.ts';
-import { BIO_IMAGING_STYLES } from './bioStyles.ts';
 import type {
   BioNetworkProof,
   Dna2BitBenchmarkResult,
@@ -60,15 +61,16 @@ function renderTopbar(dogfoodOpen: boolean): string {
         </a>
         <div class="topnav">
           <a href="#medical-slice">16-Bit Slice</a>
-          <a href="#dna-helix-lab">3D DNA Helix</a>
-          <a href="#dna-benchmark">100K Speed Race</a>
-          <a href="#role-perspectives">Perspectives</a>
+          <a href="#dna-helix-lab">3D Helix</a>
+          <a href="#dna-benchmark">Speed Race</a>
+          <a href="#role-perspectives">Roles</a>
           <a href="https://build-once-spa.github.io/Build-Once-SPA-Platform/">Clinical ↗</a>
-          <a href="https://build-once-spa.github.io/Build-Once-SPA-Platform/defense/">Defense FMV ↗</a>
-          <a href="https://build-once-spa.github.io/Build-Once-SPA-Platform/finance/">Finance PnL ↗</a>
+          <a href="https://build-once-spa.github.io/Build-Once-SPA-Platform/defense/">Defense ↗</a>
+          <a href="https://build-once-spa.github.io/Build-Once-SPA-Platform/finance/">Finance ↗</a>
         </div>
         <div class="topbar-actions">
-          <span class="pill">Zero Three.js · 4.00× 2-Bit</span>
+          <span class="pill">Zero Three.js · 4.00×</span>
+          ${renderDemoThemeToggleButton()}
           ${renderDogfoodTriggerButton(dogfoodOpen)}
           <button type="button" class="nav-toggle" id="btn-mobile-nav" aria-expanded="false" aria-controls="mobile-nav-drawer" aria-label="Open navigation menu">${BIO_ICONS['menu']}</button>
         </div>
@@ -97,7 +99,6 @@ export function renderBioWorkbenchHtml(vm: BioWorkbenchViewModel): string {
   const tour = vm.tour ?? createGuidedTourState();
 
   return `
-    <style>${BIO_IMAGING_STYLES}</style>
     ${renderTopbar(vm.dogfood.isOpen)}
     <main class="wrap" id="top">
       <header class="banner">
@@ -106,8 +107,9 @@ export function renderBioWorkbenchHtml(vm: BioWorkbenchViewModel): string {
           <h1>WebGL Bio-Imaging &amp; 2-Bit Genetic Codec Workbench</h1>
           <p class="sub">Zero-dependency <strong>WebGL GLSL 16-bit Shepp-Logan medical imaging slice viewer</strong>, interactive <strong>3D B-DNA double helix</strong> with live Silent/Missense/Nonsense point-mutation lab, and an exact <strong>4.00× lossless 2-bit DNA codec</strong> benchmarked over 100,000 bases — compiled once and mounted at <code>/bio/</code>.</p>
         </div>
-        <button type="button" class="primary" id="btn-hero-race">${BIO_ICONS['zap']}<span>Run 100K-Base Speed Race</span></button>
+        <button type="button" class="btn primary race-btn" id="btn-hero-race">${BIO_ICONS['zap']}<span>Run 100K-Base Speed Race</span></button>
       </header>
+      ${renderHeroLensStrip(BIO_PERSPECTIVES, vm.activeRole)}
       ${renderGuidedTourBar('Explore Medical Shaders, 3D DNA & 4.00× Compression in 4 Steps', BIO_TOUR_STEPS, tour)}
       ${renderSliceViewerSection(vm.sliceSettings, vm.sliceBackend)}
       ${renderHelixAndMutationSection(vm.mutation, vm.activePresetId, vm.helixBackend)}

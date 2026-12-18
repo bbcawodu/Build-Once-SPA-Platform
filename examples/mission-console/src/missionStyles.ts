@@ -1,4 +1,4 @@
-import { DISPLAY_MATRIX_STYLES, LAYOUT_DOGFOOD_STYLES } from '../../shared/index.ts';
+import { DEMO_LIGHT_THEME_STYLES, DISPLAY_MATRIX_STYLES, LAYOUT_DOGFOOD_STYLES } from '../../shared/index.ts';
 import { MISSION_BASE_STYLES } from './missionBaseStyles.ts';
 import { MISSION_FMV_STYLES } from './missionFmvStyles.ts';
 
@@ -91,14 +91,16 @@ ${MISSION_FMV_STYLES}
   code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.88em; color: #e2e8f0; }
   a { color: #f5d07a; text-decoration-color: rgba(245, 208, 122, 0.35); text-underline-offset: 3px; touch-action: manipulation; }
   a:hover { color: #fde68a; }
-  @media (max-width: 860px) {
-    .fmv-grid, .cost-row, .diff-grid { grid-template-columns: 1fr; }
+  @media (max-width: 1023px) {
     .topnav { display: none; }
     .nav-toggle { display: inline-flex; }
-    .panel { padding: 1rem; }
-    .topbar .status-pill { max-width: 155px; overflow: hidden; text-overflow: ellipsis; }
   }
-  @media (max-width: 480px) { .topbar .status-pill { display: none; } }
+  @media (max-width: 860px) {
+    .fmv-grid, .cost-row, .diff-grid { grid-template-columns: 1fr; }
+    .panel { padding: 1rem; }
+  }
+  [data-layout-mode="mobile-compact"] .brand { font-size: 0.78rem; gap: 0.38rem; }
+  [data-layout-mode="mobile-compact"] .brand-mark { width: 24px; height: 24px; }
   @media (prefers-reduced-motion: reduce) {
     html { scroll-behavior: auto; }
     *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
@@ -109,4 +111,5 @@ ${MISSION_FMV_STYLES}
   }
 ${DISPLAY_MATRIX_STYLES}
 ${LAYOUT_DOGFOOD_STYLES}
+${DEMO_LIGHT_THEME_STYLES}
 `;

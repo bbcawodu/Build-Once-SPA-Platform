@@ -520,6 +520,21 @@ describe('deterministic 5-state ticket delivery lifecycle FSM', () => {
       });
       assert.equal(skipped.results[0]?.syncedProjects, undefined);
       assert.equal(graphqlCalls, 0);
+
+      let requestedSlug = '';
+      await applyDeliveryTransitionToGithub({
+        owner: 'build-once-spa',
+        repo: 'Build-Once-SPA-Platform',
+        event: 'pr-opened',
+        issues: [2],
+        dryRun: true,
+        getToken: async (slug) => {
+          requestedSlug = slug;
+          return 'app-tok';
+        },
+        fetchImpl: mockFetch,
+      });
+      assert.equal(requestedSlug, 'build-once-spa/Build-Once-SPA-Platform');
     });
   });
 });

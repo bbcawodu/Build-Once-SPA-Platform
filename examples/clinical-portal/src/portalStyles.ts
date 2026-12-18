@@ -1,4 +1,4 @@
-import { DISPLAY_MATRIX_STYLES, LAYOUT_DOGFOOD_STYLES } from '../../shared/index.ts';
+import { DEMO_LIGHT_THEME_STYLES, DISPLAY_MATRIX_STYLES, LAYOUT_DOGFOOD_STYLES } from '../../shared/index.ts';
 import { CLINICAL_BASE_STYLES } from './portalBaseStyles.ts';
 
 /** Linear/Stripe-grade obsidian enterprise stylesheet for the regulated Clinical Portal demo. */
@@ -58,6 +58,12 @@ export const CLINICAL_PORTAL_STYLES = `${CLINICAL_BASE_STYLES}
     background: var(--surface-inset); border: 1px solid var(--rim-strong); box-shadow: var(--rim-specular);
     border-radius: 12px; padding: 0.92rem 1rem; display: grid; gap: 0.62rem; font-size: 0.85rem; min-width: 0;
   }
+  .abac-verdict-banner {
+    border-radius: 10px; padding: 0.72rem 0.9rem; display: grid; gap: 0.3rem; font-size: 0.82rem;
+    border: 1px solid var(--rim-strong); min-width: 0;
+  }
+  .abac-verdict-banner.verdict-allow { background: rgba(16, 185, 129, 0.11); border-color: rgba(16, 185, 129, 0.42); border-inline-start: 3px solid var(--accent); }
+  .abac-verdict-banner.verdict-deny { background: rgba(244, 63, 94, 0.11); border-color: rgba(244, 63, 94, 0.45); border-inline-start: 3px solid var(--danger); }
   .split-tables { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0.85rem; }
   .partition-col { border-radius: 12px; padding: 0.92rem; display: grid; gap: 0.58rem; align-content: start; min-width: 0; }
   .partition-col h3 { margin: 0; font-size: 0.86rem; font-weight: 600; font-variant-numeric: tabular-nums; }
@@ -100,13 +106,16 @@ export const CLINICAL_PORTAL_STYLES = `${CLINICAL_BASE_STYLES}
   #p-tenants-val, #p-seats-val { font-variant-numeric: tabular-nums; }
   a { color: #6ee7b7; text-decoration-color: rgba(110, 231, 183, 0.35); text-underline-offset: 3px; touch-action: manipulation; }
   a:hover { color: #a7f3d0; }
-  @media (max-width: 860px) {
-    .diff-grid, .split-tables { grid-template-columns: 1fr; }
+  @media (max-width: 1023px) {
     .topnav { display: none; }
     .nav-toggle { display: inline-flex; }
-    .panel { padding: 1rem; }
-    .pill { max-width: 155px; overflow: hidden; text-overflow: ellipsis; }
   }
+  @media (max-width: 860px) {
+    .diff-grid, .split-tables { grid-template-columns: 1fr; }
+    .panel { padding: 1rem; }
+  }
+  [data-layout-mode="mobile-compact"] .brand { font-size: 0.78rem; gap: 0.38rem; }
+  [data-layout-mode="mobile-compact"] .brand-mark { width: 24px; height: 24px; }
   @media (prefers-reduced-motion: reduce) {
     html { scroll-behavior: auto; }
     *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
@@ -117,4 +126,5 @@ export const CLINICAL_PORTAL_STYLES = `${CLINICAL_BASE_STYLES}
   }
 ${DISPLAY_MATRIX_STYLES}
 ${LAYOUT_DOGFOOD_STYLES}
+${DEMO_LIGHT_THEME_STYLES}
 `;
