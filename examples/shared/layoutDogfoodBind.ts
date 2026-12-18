@@ -113,7 +113,14 @@ export function bindRolePerspectiveTabs(
   onSelect: (id: RolePerspectiveId) => void,
   onFocusRestore?: (selector: string) => void,
 ): void {
-  const validIds: ReadonlySet<string> = new Set(['designer', 'staff', 'em-pm', 'cto']);
+  const validIds: ReadonlySet<string> = new Set([
+    'designer',
+    'staff',
+    'em-pm',
+    'cto',
+    'founder-ceo',
+    'academic-researcher',
+  ]);
   const tabs = Array.from(rootEl.querySelectorAll<HTMLButtonElement>('[data-role-tab]'));
 
   tabs.forEach((btn) => {

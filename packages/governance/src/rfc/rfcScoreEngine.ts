@@ -1,6 +1,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { runRfcLint } from '../lint/rfcLint.ts';
+import { evaluatePolyglotAndSarifFindings } from '../polyglot/scoreBridge.ts';
+import { resolveTargetSpec } from '../polyglot/targetMatrix.ts';
 import { runRfcAiAdvisory } from './rfcAiAdvisory.ts';
 import { loadRfcManifest } from './rfcManifestLoader.ts';
 import {
@@ -80,6 +82,9 @@ export async function runRfcScore(options: RfcScoreOptions): Promise<RfcScoreRep
   findings.push(...evaluateGraphCycleFindings(manifest.rules, targetFiles, options, warnOnly));
   findings.push(...evaluateProductSpecFindings(options.rootDir, warnOnly));
 
+  const polyglotAndSarif = evaluatePolyglotAndSarifFindings(targetFiles, options, warnOnly);
+  findings.push(...polyglotAndSarif.findings);
+
   const advisory = await runRfcAiAdvisory(manifest.rules, targetFiles, options);
   findings.push(...advisory.findings);
 
@@ -104,6 +109,8 @@ export async function runRfcScore(options: RfcScoreOptions): Promise<RfcScoreRep
   const report: RfcScoreReport = {
     ok, status, score, failUnder, warnUnder, warnOnly,
     manifestVersion: manifest.version, manifestSource: loaded.source, manifestSourceMode: loaded.sourceMode,
+    target: options.target ? resolveTargetSpec(options.target) : undefined,
+    sarifFindingsCount: polyglotAndSarif.sarifFindingsCount > 0 ? polyglotAndSarif.sarifFindingsCount : undefined,
     filesEvaluated: targetFiles.length, mustFindings, shouldFindings, advisoryFindings,
     advisoryNote: advisory.note, breakdown: buildRfcBreakdown(manifest.rules, findings), findings,
   };

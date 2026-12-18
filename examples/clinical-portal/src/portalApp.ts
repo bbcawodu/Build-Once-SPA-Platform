@@ -1,10 +1,13 @@
 import { resolveBasePath, resolveStaticAssetUrl } from '@build-once-spa/runtime-base-path';
 import {
   bindContainerDisplayMatrix,
+  bindGuidedTourBar,
   bindLayoutDogfoodDrawer,
   bindRolePerspectiveTabs,
+  createGuidedTourState,
   createInitialDogfoodState,
   detectDisplayDeviceContext,
+  markTourStepComplete,
   type RolePerspectiveId,
 } from '../../shared/index.ts';
 import { ABAC_PRINCIPALS } from './abacSimulator.ts';
@@ -26,6 +29,7 @@ export function mountClinicalPortal(rootEl: HTMLElement | null): void {
 
   const displayCtrl = bindContainerDisplayMatrix(rootEl, detectDisplayDeviceContext());
   const dogfood = createInitialDogfoodState();
+  const tour = createGuidedTourState();
   let activeRole: RolePerspectiveId = 'staff';
 
   const realBasePath = resolveBasePath();
@@ -66,12 +70,23 @@ export function mountClinicalPortal(rootEl: HTMLElement | null): void {
       previewUnlocked: state.previewUnlocked, abacViewMode: state.abacViewMode,
       activePrincipal: state.activePrincipal, versionSha, cases: state.cases, auditLog: state.auditLog,
       suiteSummary: state.suiteSummary, networkProof, calcTenants: calcState.calcTenants, calcSeats: calcState.calcSeats,
-      activeRole, layout: displayCtrl.getLayout(), dogfood,
+      activeRole, layout: displayCtrl.getLayout(), dogfood, tour,
     });
 
-    bindPortalActionControls(rootEl, state, realBasePath, render, refreshProbe);
+    bindPortalActionControls(rootEl, state, realBasePath, () => {
+      if (state.activeMount.id !== INSTITUTION_MOUNTS[0]!.id) markTourStepComplete(tour, 'switch-mount');
+      if (state.suiteSummary) markTourStepComplete(tour, 'run-7-probe');
+      render();
+    }, refreshProbe);
     bindPortalCalculator(rootEl, calcState);
-    bindRolePerspectiveTabs(rootEl, (nextRole) => { activeRole = nextRole; render(); }, (sel) => { pendingFocusSelector = sel; });
+    bindGuidedTourBar(rootEl, tour, render);
+
+    bindRolePerspectiveTabs(rootEl, (nextRole) => {
+      activeRole = nextRole;
+      markTourStepComplete(tour, 'switch-role');
+      render();
+    }, (sel) => { pendingFocusSelector = sel; });
+
     bindRovingTablists(rootEl, (sel) => { pendingFocusSelector = sel; });
     cleanupDrawer = bindMobileDrawer(rootEl);
     cleanupDogfood = bindLayoutDogfoodDrawer(rootEl, displayCtrl, dogfood, render);

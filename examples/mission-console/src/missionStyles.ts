@@ -1,5 +1,6 @@
 import { DISPLAY_MATRIX_STYLES, LAYOUT_DOGFOOD_STYLES } from '../../shared/index.ts';
 import { MISSION_BASE_STYLES } from './missionBaseStyles.ts';
+import { MISSION_FMV_STYLES } from './missionFmvStyles.ts';
 
 /** Linear/Stripe-grade obsidian enterprise stylesheet for the GovCloud & Flight-Test FMV console. */
 export const MISSION_CONSOLE_STYLES = `${MISSION_BASE_STYLES}
@@ -16,16 +17,7 @@ export const MISSION_CONSOLE_STYLES = `${MISSION_BASE_STYLES}
     font: 500 0.82rem ui-monospace, SFMono-Regular, Menlo, monospace; font-variant-numeric: tabular-nums;
     color: var(--text); word-break: break-word; overflow-wrap: anywhere;
   }
-  .fmv-grid { display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(0, 0.85fr); gap: 1rem; align-items: start; }
-  .fmv-stage { display: grid; gap: 0.55rem; min-width: 0; }
-  .viewport { position: relative; background: #020408; border: 1px solid var(--rim-strong); border-radius: 12px; overflow: hidden; aspect-ratio: 16 / 9; }
-  canvas#fmv-canvas, video#fmv-video { width: 100%; height: 100%; display: block; background: #000; object-fit: contain; }
-  .hidden { display: none !important; }
-  .scrubber { width: 100%; min-height: 36px; accent-color: var(--accent); cursor: pointer; touch-action: manipulation; }
-  .dropzone {
-    border: 1px dashed rgba(212, 168, 67, 0.35); border-radius: 10px; padding: 0.75rem 0.92rem; min-height: 44px;
-    background: rgba(212, 168, 67, 0.05); font-size: 0.82rem; color: #f5d07a; cursor: pointer; text-align: center; touch-action: manipulation;
-  }
+${MISSION_FMV_STYLES}
   .telem-card {
     background: var(--surface-inset); border: 1px solid var(--rim); box-shadow: var(--rim-specular); border-radius: 12px;
     padding: 0.95rem; display: grid; gap: 0.52rem; font: 500 0.8rem ui-monospace, SFMono-Regular, Menlo, monospace;

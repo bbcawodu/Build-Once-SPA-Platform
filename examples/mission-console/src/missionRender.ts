@@ -1,11 +1,15 @@
 import {
   DEFENSE_PERSPECTIVES,
+  createGuidedTourState,
   createInitialDogfoodState,
   renderDogfoodTriggerButton,
+  renderGuidedTourBar,
   renderLayoutDogfoodDrawer,
   renderRolePerspectiveSection,
   resolveDisplayLayout,
   type DogfoodDrawerState,
+  type GuidedTourState,
+  type GuidedTourStep,
   type ResolvedDisplayLayout,
   type RolePerspectiveId,
 } from '../../shared/index.ts';
@@ -37,13 +41,21 @@ export interface MissionConsoleModel {
   activeSourceId: FmvSourceTab['id'];
   activeClipLabel: string;
   isPlaying: boolean;
+  isMuted?: boolean;
   markers: ReadonlyArray<{ timeSec: number; note: string }>;
   calcEnclaves: number;
   calcReleasesPerMonth: number;
   activeRole?: RolePerspectiveId;
   layout?: ResolvedDisplayLayout;
   dogfood?: DogfoodDrawerState;
+  tour?: GuidedTourState;
 }
+
+const MISSION_TOUR_STEPS: ReadonlyArray<GuidedTourStep> = Object.freeze([
+  { id: 'audit-enclaves', prompt: 'Click "Run 4-Enclave Audit Now"', why: 'Proves one SHA-256 bundle passes NIPR, GovCloud HTTP 403 locks, SCIF 0-egress, and offline file:// checks.', targetSelector: '#btn-cold-start-audit' },
+  { id: 'promote-enclave', prompt: 'Promote the same bundle to the next enclave', why: 'Watch the live URL switch enclaves while keeping the exact same cryptographic file fingerprint.', targetSelector: '#btn-promote-next' },
+  { id: 'switch-sensor', prompt: 'Switch camera to FLIR Thermal', why: 'Inspect offline darkroom infrared telemetry with zero internet connections or iframes.', targetSelector: '#fmv-console' },
+]);
 
 function renderMissionTopbar(dogfoodOpen: boolean): string {
   return `
@@ -61,6 +73,7 @@ function renderMissionTopbar(dogfoodOpen: boolean): string {
           <a href="#role-perspectives">Perspectives</a>
           <a href="https://build-once-spa.github.io/Build-Once-SPA-Platform/">Clinical ↗</a>
           <a href="https://build-once-spa.github.io/Build-Once-SPA-Platform/finance/">Finance PnL ↗</a>
+          <a href="https://build-once-spa.github.io/Build-Once-SPA-Platform/bio/">Bio-Imaging ↗</a>
         </div>
         <div class="topbar-actions">
           <span class="status-pill">0 External PaaS · 0 <abbr title="Fixed-cost VPC network routers (~$32+/mo each) avoided by serverless S3/CloudFront">NAT Gateways</abbr></span>
@@ -82,6 +95,7 @@ function renderMissionTopbar(dogfoodOpen: boolean): string {
         <a href="#role-perspectives">Role Perspectives</a>
         <a href="https://build-once-spa.github.io/Build-Once-SPA-Platform/">Clinical Portal ↗</a>
         <a href="https://build-once-spa.github.io/Build-Once-SPA-Platform/finance/">Finance PnL Explorer ↗</a>
+        <a href="https://build-once-spa.github.io/Build-Once-SPA-Platform/bio/">Bio-Imaging &amp; DNA Lab ↗</a>
       </nav>
     </aside>`;
 }
@@ -91,6 +105,7 @@ export function renderMissionConsoleHtml(vm: MissionConsoleModel): string {
   const gated = vm.enclave.previewGate && !vm.previewUnlocked;
   const isSkyHigh = vm.enclaveViewMode === 'sky-high-matrix';
   const dogfood = vm.dogfood ?? createInitialDogfoodState();
+  const tour = vm.tour ?? createGuidedTourState();
   const layout = vm.layout ?? resolveDisplayLayout({ clientClass: 'desktop', inputMode: 'pointer' }, { width: 1280, height: 800 });
 
   return `
@@ -105,6 +120,7 @@ export function renderMissionConsoleHtml(vm: MissionConsoleModel): string {
         </div>
         <button type="button" class="primary" id="btn-cold-start-audit">${vm.boundaryVerdicts.length > 0 ? `Re-Run 4-Enclave Audit (${vm.boundaryVerdicts.length} Logged)` : 'Run 4-Enclave Audit Now'}</button>
       </header>
+      ${renderGuidedTourBar('Verify Zero-Rebuild Enclave Parity in 3 Clicks', MISSION_TOUR_STEPS, tour)}
       <section class="cold-start-strip" aria-label="30-Second Guided Walk-In Proof">
         <div class="panel-head">
           <strong>30-Second Guided Proof (Dev · Program Lead · Flight-Test Operator)</strong>
@@ -165,8 +181,8 @@ export function renderMissionConsoleHtml(vm: MissionConsoleModel): string {
       ${renderRolePerspectiveSection(
         DEFENSE_PERSPECTIVES,
         vm.activeRole ?? 'staff',
-        '4. Multi-Role Deep Dive & Enclave Economics',
-        'Switch personas to inspect how zero-rebuild ATO parity, offline EO/IR flight-test video, and zero-NAT GovCloud hosting map to Design, Staff Engineering, EM/PM, and CTO goals.',
+        '4. 6-Role Deep Dive & Enclave Economics',
+        'Switch personas (Designer → Staff Engineer → EM/PM → CTO → Founder/CEO → CS Researcher) to inspect zero-rebuild ATO parity, offline EO/IR flight-test video, and zero-NAT GovCloud hosting.',
       )}
     </main>
     ${renderLayoutDogfoodDrawer(layout, dogfood)}

@@ -1,9 +1,13 @@
 import {
   FINANCE_PERSPECTIVES,
+  createGuidedTourState,
   renderDogfoodTriggerButton,
+  renderGuidedTourBar,
   renderLayoutDogfoodDrawer,
   renderRolePerspectiveSection,
   type DogfoodDrawerState,
+  type GuidedTourState,
+  type GuidedTourStep,
   type ResolvedDisplayLayout,
   type RolePerspectiveId,
 } from '../../shared/index.ts';
@@ -41,7 +45,14 @@ export interface PnlExplorerViewModel {
   readonly activeRole: RolePerspectiveId;
   readonly layout: ResolvedDisplayLayout;
   readonly dogfood: DogfoodDrawerState;
+  readonly tour?: GuidedTourState;
 }
+
+const PNL_TOUR_STEPS: ReadonlyArray<GuidedTourStep> = Object.freeze([
+  { id: 'run-benchmark', prompt: 'Click "Run Live 50K Benchmark"', why: 'Races plain JS objects against packed TypedArrays live in your browser using real milliseconds.', targetSelector: '#btn-hero-benchmark' },
+  { id: 'slice-region', prompt: 'Filter by Region or Asset Class', why: 'Watch 50,000 rows re-aggregate instantly while keeping only ~26 visible rows in the page.', targetSelector: '#pnl-grid' },
+  { id: 'switch-chart', prompt: 'Inspect the Calibration Curve tab', why: 'See whether predicted probabilities match actual outcomes along the ideal y = x diagonal.', targetSelector: '#pnl-charts' },
+]);
 
 function renderTopbar(dogfoodOpen: boolean): string {
   return `
@@ -59,6 +70,7 @@ function renderTopbar(dogfoodOpen: boolean): string {
           <a href="#role-perspectives">Perspectives</a>
           <a href="https://build-once-spa.github.io/Build-Once-SPA-Platform/">Clinical ↗</a>
           <a href="https://build-once-spa.github.io/Build-Once-SPA-Platform/defense/">Defense FMV ↗</a>
+          <a href="https://build-once-spa.github.io/Build-Once-SPA-Platform/bio/">Bio-Imaging ↗</a>
         </div>
         <div class="topbar-actions">
           <span class="pill">50K Ticks · Synthetic</span>
@@ -80,6 +92,7 @@ function renderTopbar(dogfoodOpen: boolean): string {
         <a href="#role-perspectives">Role Perspectives</a>
         <a href="https://build-once-spa.github.io/Build-Once-SPA-Platform/">Clinical Portal ↗</a>
         <a href="https://build-once-spa.github.io/Build-Once-SPA-Platform/defense/">Defense FMV Console ↗</a>
+        <a href="https://build-once-spa.github.io/Build-Once-SPA-Platform/bio/">Bio-Imaging &amp; DNA Lab ↗</a>
       </nav>
     </aside>`;
 }
@@ -88,6 +101,7 @@ function renderTopbar(dogfoodOpen: boolean): string {
 export function renderPnlExplorerHtml(vm: PnlExplorerViewModel): string {
   const regions: ReadonlyArray<'ALL' | (typeof REGION_LIST)[number]> = ['ALL', ...REGION_LIST];
   const assets: ReadonlyArray<'ALL' | (typeof ASSET_CLASS_LIST)[number]> = ['ALL', ...ASSET_CLASS_LIST];
+  const tour = vm.tour ?? createGuidedTourState();
 
   return `
     <style>${PNL_EXPLORER_STYLES}</style>
@@ -101,6 +115,7 @@ export function renderPnlExplorerHtml(vm: PnlExplorerViewModel): string {
         </div>
         <button type="button" class="primary" id="btn-hero-benchmark">${PNL_ICONS['zap']}<span>Run Live 50K Benchmark</span></button>
       </header>
+      ${renderGuidedTourBar('Explore 50,000 Ticks & TypedArray Speed in 3 Clicks', PNL_TOUR_STEPS, tour)}
       <section class="cold-start-strip" aria-label="30-Second Guided Walk-In Proof">
         <div class="subhead-row">
           <strong>30-Second Guided Proof (Quant · Staff Engineer · CTO)</strong>
@@ -141,8 +156,8 @@ export function renderPnlExplorerHtml(vm: PnlExplorerViewModel): string {
       ${renderRolePerspectiveSection(
         FINANCE_PERSPECTIVES,
         vm.activeRole,
-        '4. Multi-Role Deep Dive & Cost-Benefit Analysis',
-        'Switch personas to inspect how columnar TypedArrays, 60fps virtualization, and build-once edge delivery map to UX, Staff engineering, delivery velocity, and CTO FinOps.',
+        '4. 6-Role Deep Dive & Cost-Benefit Analysis',
+        'Switch personas (Designer → Staff Engineer → EM/PM → CTO → Founder/CEO → CS Researcher) to inspect columnar TypedArrays, 60fps virtualization, and build-once edge FinOps.',
       )}
     </main>
     ${renderLayoutDogfoodDrawer(vm.layout, vm.dogfood)}

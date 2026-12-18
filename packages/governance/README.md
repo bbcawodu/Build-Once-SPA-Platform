@@ -7,7 +7,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](../../LICENSE)
 [![Node >= 22.18](https://img.shields.io/badge/Node-%3E%3D22.18-brightgreen.svg)](../../.nvmrc)
 
-**Jump to:** [**Quickstart →**](#quickstart) · [**Bring Your Own RFCs →**](#bring-your-own-rfcs-swapping-out-rfc-docs) · [**Config Discovery & Precedence →**](#configuration-discovery--precedence) · [**Full Schema Reference →**](#governanceconfig-data-contract) · [**RFC-005 Opt-In Product Spec →**](#opt-in-rfc-005-product-spec-contract-specproduct-specjson) · [**5-State Delivery FSM →**](#deterministic-5-state-ticket-delivery-lifecycle-fsm-ticket-delivery) · [**Presets Matrix →**](#built-in-preset-expansions) · [**CLI Reference →**](#cli-commands-flags--env-vars) · [**Adapter Contract →**](#issuetrackeradapter-contract)
+**Jump to:** [**Quickstart →**](#quickstart) · [**Polyglot `[0, 1]` Typing Topology & SARIF →**](#polyglot-language-runtime-matrix-continuous-0-1-typing-topology--sarif-210) · [**Bring Your Own RFCs →**](#bring-your-own-rfcs-swapping-out-rfc-docs) · [**Config Discovery & Precedence →**](#configuration-discovery--precedence) · [**Full Schema Reference →**](#governanceconfig-data-contract) · [**RFC-005 Opt-In Product Spec →**](#opt-in-rfc-005-product-spec-contract-specproduct-specjson) · [**5-State Delivery FSM →**](#deterministic-5-state-ticket-delivery-lifecycle-fsm-ticket-delivery) · [**Presets Matrix →**](#built-in-preset-expansions) · [**CLI Reference →**](#cli-commands-flags--env-vars) · [**Adapter Contract →**](#issuetrackeradapter-contract)
 
 </div>
 
@@ -17,7 +17,52 @@
 
 Copying 200+ lines of GitHub Actions YAML, inline `node -e` PR checks, and hardcoded repo-specific lint allowlists across every repository creates silent policy drift (`20/21` PRs merging without auto-linked tickets) and high cross-repo maintenance overhead (`~180 eng-hrs/yr` at 30-repo scale).
 
-`@build-once-spa/governance` extracts every CI-agnostic governance invariant into a single strict-TypeScript package with zero SPA, browser, or AWS dependencies—usable equally by SPAs, backend services, shared libraries, and RFC repositories.
+`@build-once-spa/governance` is **authored in maximum-strict TypeScript** (consumable by both plain JavaScript and strict TypeScript apps), with zero SPA, browser, or AWS dependencies—and **configurably governs repositories across a continuous `[0, 1]` typing topology** from dynamic/legacy to maximum-strict across **Web (TS/JS), Python, C#/ASP.NET, and C++** (plus external **SARIF 2.1.0** ingestion from `mypy`, `pyright`, `ruff`, Roslyn, `clang-tidy`, `cppcheck`, and `eslint`).
+
+---
+
+## Polyglot `(language, runtime)` Matrix, Continuous `[0, 1]` Typing Topology & SARIF 2.1.0
+
+> **Plain-English Analogy (High-Schooler Intuition First):** Traditional linters act like an **all-or-nothing light switch**: either you turn strict mode OFF for an entire legacy repo, or you turn it ON and get buried under 4,000 errors overnight. A **Continuous `[0, 1]` Typing Topology** acts like a **dimmer switch per room**: legacy folders (`src/legacy/**`) stay calm at `0.25`, new/modified files automatically ratchet up to `newCodeFloor: 0.80`, and `previewHorizon: 0.15` prints non-blocking lookahead warnings showing which rules will turn on at the next dial notch. Pair it with **`--sarif-in`** ("Static Analysis Results Interchange Format" — a universal report card JSON standard spoken by `mypy`, `pyright`, `ruff`, Roslyn, `clang-tidy`, `cppcheck`, and `eslint`) to unify polyglot CI under one `0–100` scorecard.
+
+### Supported `(language, runtime)` Matrix (`target`)
+
+| `target.language` | Default `target.runtime` | Supported `target.runtime` Values | Native Built-In Monotone Rules (`tau in (0, 1]`) |
+| :--- | :--- | :--- | :--- |
+| **`typescript`** *(default)* | `browser-modern` | `browser-modern`, `browser-es2017-tv`, `node-esm`, `react`, `vue`, `angular`, `multi-framework-migration` | `eval` (`0.10`), empty `catch` (`0.20`), `@ts-nocheck` (`0.35`), exported untyped `fn` (`0.55`), `: any`/`as any` (`0.70`), `as unknown as` (`0.85`), `@ts-ignore`/`@ts-expect-error` (`0.95`) |
+| **`javascript`** | `browser-modern` | `browser-modern`, `node-esm`, `legacy-mixed` | `eval`/`new Function` (`0.10`), empty `catch` (`0.20`), `@ts-nocheck` (`0.35`) |
+| **`python`** | `cpython-3.12` | `cpython-3.12`, `pypy`, `django-web`, `fastapi`, `data-ml-pipeline`, `uv-ruff-strict` | `eval`/`exec`/`pickle.loads` (`0.15`), bare `except:` (`0.35`), untyped public `def` (`0.65`), `# type: ignore` (`0.90`) |
+| **`csharp-aspnet`** | `dotnet-webapi` | `dotnet-webapi`, `nservicebus-worker`, `legacy-mvc` | empty `catch (Exception) {}` (`0.15`), raw SQL concat (`0.25`), `.Result`/`.Wait()` (`0.50`), `async void` (`0.65`), `public dynamic` (`0.85`) |
+| **`cpp`** | `native-desktop` | `native-desktop`, `game-recomp`, `embedded` | `gets`/`strcpy`/`sprintf` (`0.10`), silent `catch (...) {}` (`0.25`), `#pragma warning(disable:...)` (`0.60`), `// TODO`/`// STUB` (`0.80`) |
+
+### `typingStrictness` & `--sarif-in` Data Contract
+
+| Field / Flag | Type | Default | Semantics |
+| :--- | :--- | :--- | :--- |
+| `target.language` / `--language` | `TargetLanguage` | `'typescript'` | Selects active polyglot rule subset (`typescript \| javascript \| python \| csharp-aspnet \| cpp`). |
+| `target.runtime` / `--runtime` | `TargetRuntime` | Per-language default | Validated against `SUPPORTED_RUNTIMES_BY_LANGUAGE[language]` (mismatches fail fast with `400`). |
+| `typingStrictness` / `--typing-strictness` | `number \| 'permissive' \| 'gradual' \| 'strict' \| TypingTopologySpec` | `1.0` (`'strict'`) | Scalar in `[0, 1]`, alias (`0.0` / `0.5` / `1.0`), or spatial zone topology. Rules with `tau <= effectiveLevel` block (`MUST`). |
+| `typingStrictness.zones[]` | `{ match: string; level: number }[]` | `[]` | Most-specific glob wins per file (e.g., `src/legacy/**` at `0.25`, `src/legacy/payments/**` at `0.90`). |
+| `typingStrictness.newCodeFloor` | `number` (`[0, 1]`) | `0` | Ratchet applied to changed PR files: `effectiveLevel = Math.max(zoneLevel, newCodeFloor)`. |
+| `typingStrictness.previewHorizon` | `number` (`[0, 1]`) | `0` | Emits non-blocking `[Lookahead Preview]` `SHOULD` warnings (`penalty: 0`) for rules in `(effectiveLevel, effectiveLevel + previewHorizon]`. |
+| `sarifIn` / `--sarif-in <paths>` | `readonly string[]` | `[]` | Ingests one or more external **SARIF 2.1.0** files (`mypy`, `pyright`, `ruff`, Roslyn `/p:ErrorLog`, `clang-tidy`, `cppcheck`, `eslint`) directly into `runRfcScore` (`error` → `MUST`, `warning` → `SHOULD`, `note` → `MAY`). |
+
+```ts
+import { defineGovernanceConfig } from '@build-once-spa/governance';
+
+export default defineGovernanceConfig({
+  target: { language: 'python', runtime: 'fastapi' },
+  typingStrictness: {
+    default: 0.5,
+    zones: [
+      { match: 'legacy/**', level: 0.2 },
+      { match: 'services/billing/**', level: 0.95 },
+    ],
+    newCodeFloor: 0.75,
+    previewHorizon: 0.15,
+  },
+});
+```
 
 ---
 
@@ -46,7 +91,7 @@ export default defineGovernanceConfig({
 
 `loadGovernanceConfig(rootDir, explicitPath?)` loads configuration deterministically. Higher layers override lower layers:
 
-1. **CLI flags** (e.g., `--min-lines 90`, `--ref v2.16`, `--no-ticket-required`)
+1. **CLI flags** (e.g., `--min-lines 90`, `--ref v2.17`, `--language python`, `--typing-strictness 0.7`, `--sarif-in mypy.sarif`, `--no-ticket-required`)
 2. **Environment variables** (`GOV_APP_ID`, `GOV_APP_PRIVATE_KEY`, `SYNC_TOKEN`, `GITHUB_TOKEN`, `PR_TITLE`, `PR_BODY`, `PR_AUTHOR`, `PR_HEAD_BRANCH`)
 3. **Explicit `--config <path>`** (if passed on the CLI)
 4. **Auto-discovered root config file** (first match wins):
@@ -73,9 +118,11 @@ All TypeScript interfaces are exported directly from `@build-once-spa/governance
 | :--- | :--- | :--- | :--- | :--- |
 | `extends` | `string` | `undefined` | Recursive | Relative path (e.g. `./base.config.ts`) or module specifier for a parent config. Throws on cycles. |
 | `presets` | `readonly GovernancePresetName[]` | `['rfc-001']` | Union (dedupe) | Ordered preset IDs: `'rfc-001' \| 'zero-framework' \| 'spa-app' \| 'backend-service' \| 'docs-only'`. |
+| `target` | `TargetSpec` | `{ language: 'typescript', runtime: 'browser-modern' }` | Merge | Polyglot target language & validated runtime profile. |
+| `typingStrictness` | `TypingStrictnessInput` | `1.0` | Replace | Continuous `[0, 1]` strictness dial, alias (`permissive \| gradual \| strict`), or spatial `TypingTopologySpec`. |
 | `lint` | `LintConfig` | `DEFAULT_LINT_CONFIG` | Deep merge | RFC-001/004 AST linter, boundary folders, forbidden imports, and §7.5 readability rules. |
 | `coverage` | `CoverageConfig` | `80 / 75 / 80` | Deep merge | Native Node test-runner coverage floors and test/file globs. |
-| `rfcScore` | `RfcScoreConfig` | `bbcawodu/engineering-rfcs@v2.16` | Deep merge | Executable RFC manifest coordinates, thresholds, and optional non-blocking AI advisory. |
+| `rfcScore` | `RfcScoreConfig` | `bbcawodu/engineering-rfcs@v2.17` | Deep merge | Executable RFC manifest coordinates, thresholds, and optional non-blocking AI advisory. |
 | `prPolicy` | `PrPolicyConfig` | `DEFAULT_PR_POLICY` | Deep merge | PR template, body sections, Conventional Commit titles, diff budgets, publish safety, and ticket linkage. |
 | `ticketSync` | `TicketSyncConfig` | `DEFAULT_TICKET_SYNC_POLICY` | Deep merge | Issue tracker API coordinates, parent Epic rollup, Projects v2 sync, and weekly drift audit. |
 
@@ -110,7 +157,7 @@ All TypeScript interfaces are exported directly from `@build-once-spa/governance
 | Field | Type | Default | Merge | Description |
 | :--- | :--- | :--- | :--- | :--- |
 | `rfcScore.rfcRepo` | `string` | `'bbcawodu/engineering-rfcs'` | Replace | GitHub `owner/repo` hosting the compiled `rfc-manifest.json`. |
-| `rfcScore.rfcRef` | `string` | `'v2.16'` | Replace | Pinned Git tag or commit SHA (floating branches like `main` are rejected in hard-gate mode unless `--allow-floating-ref` is passed). |
+| `rfcScore.rfcRef` | `string` | `'v2.17'` | Replace | Pinned Git tag or commit SHA (floating branches like `main` are rejected in hard-gate mode unless `--allow-floating-ref` is passed). |
 | `rfcScore.rawBaseUrl` | `string` | `'https://raw.githubusercontent.com'` | Replace | Base URL for raw manifest fetches (override for GitHub Enterprise / internal mirrors). |
 | `rfcScore.manifestPath` | `string` | `'rules/rfc-manifest.json'` | Replace | Path inside `rfcRepo` to the compiled JSON rule manifest. |
 | `rfcScore.baseRef` | `string` | `'origin/main'` | Replace | Git diff base ref used to scope evaluation to changed files (unless `--all` is set). |
@@ -257,7 +304,7 @@ Source-verified against `RfcManifest`, `RfcManifestThresholds`, and `RfcRuleSpec
 | Field | Type | Required | Default *(when omitted)* | Semantics |
 | :--- | :--- | :---: | :--- | :--- |
 | `schemaVersion` | `string` | No | `'1.0'` | Schema contract version string. |
-| `version` | `string` | No | `'unknown'` | Human-readable manifest release tag (e.g. `'v2.16'`), stamped into PR scorecards and SARIF reports. |
+| `version` | `string` | No | `'unknown'` | Human-readable manifest release tag (e.g. `'v2.17'`), stamped into PR scorecards and SARIF reports. |
 | `name` | `string` | No | `'Custom RFC Manifest'` | Display name of your organization's RFC suite. |
 | `description` | `string` | No | `undefined` | Optional summary of included RFC documents. |
 | `homepage` | `string` | No | `undefined` | Optional link to your internal RFC portal or repository. |
@@ -356,7 +403,7 @@ Every `build-once-gov <command>` accepts `--root <dir>` (defaults to `process.cw
 | :--- | :--- | :--- |
 | `lint` | `--root`, `--config`, `--no-frameworks` | Merges `config.lint`; `--no-frameworks` adds React/Vue/Angular/Svelte import bans. |
 | `coverage-gate` | `--root`, `--config`, `--tests <csv>` *(required unless set in config)*, `--min-lines <n>`, `--min-branches <n>`, `--min-funcs <n>`, `--include <csv>`, `--exclude <csv>` | Defaults to `config.coverage` (`80`/`75`/`80`). |
-| `rfc-score` | `--root`, `--config`, `--rfc-source <path-or-url>`, `--rfc-repo <owner/repo>`, `--ref <tag-or-sha>`, `--raw-base-url <url>`, `--manifest-path <path>`, `--base <git-ref>`, `--all`, `--fail-under <n>`, `--warn-under <n>`, `--warn-only`, `--allow-floating-ref`, `--strict-remote`, `--ai-advisory`, `--ai-endpoint <url>`, `--ai-model <id>`, `--format <json\|markdown>`, `--markdown-out <file>`, `--sarif-out <file>` | Defaults to `config.rfcScore`. `--format` defaults to `json`. |
+| `rfc-score` | `--root`, `--config`, `--rfc-source <path-or-url>`, `--rfc-repo <owner/repo>`, `--ref <tag-or-sha>`, `--raw-base-url <url>`, `--manifest-path <path>`, `--base <git-ref>`, `--all`, `--language <lang>`, `--runtime <rt>`, `--typing-strictness <0..1\|alias>`, `--sarif-in <csv-paths>`, `--fail-under <n>`, `--warn-under <n>`, `--warn-only`, `--allow-floating-ref`, `--strict-remote`, `--ai-advisory`, `--ai-endpoint <url>`, `--ai-model <id>`, `--format <json\|markdown>`, `--markdown-out <file>`, `--sarif-out <file>` | Defaults to `config.rfcScore`, `config.target`, and `config.typingStrictness`. `--format` defaults to `json`. |
 | `check-quality` | `--root`, `--config` | Verifies `prPolicy.templatePaths` contain all `prPolicy.requiredTemplateSections`. |
 | `check-pr` | **Remote mode:** `--repo <owner/repo>`, `--pr <num>`, `--token <tok>`, `--app-id <id>`, `--api-base-url <url>`<br>**Local mode:** `--title <str>`, `--body <str>`, `--body-file <path>`, `--author <user>`, `--head-branch <name>`, `--labels <csv>`<br>**Shared:** `--root`, `--config`, `--no-ticket-required` | Local env fallbacks: `PR_TITLE`, `PR_BODY`, `PR_AUTHOR`, `PR_HEAD_BRANCH`. Auth precedence: `--token` → `GOV_APP_ID` + `GOV_APP_PRIVATE_KEY` → `SYNC_TOKEN` → `GITHUB_TOKEN`. |
 | `sync-parent-issue` | `--repo <owner/repo>` *(required)*, `--issue <num>` *(required)*, `--dry-run`, `--token`, `--app-id`, `--api-base-url`, `--root`, `--config` | Uses same tracker auth precedence as `check-pr`. |
