@@ -1,5 +1,12 @@
 import { resolveBasePath, resolveStaticAssetUrl } from '@build-once-spa/runtime-base-path';
-import { bindContainerDisplayMatrix, detectDisplayDeviceContext } from '../../shared/index.ts';
+import {
+  bindContainerDisplayMatrix,
+  bindLayoutDogfoodDrawer,
+  bindRolePerspectiveTabs,
+  createInitialDogfoodState,
+  detectDisplayDeviceContext,
+  type RolePerspectiveId,
+} from '../../shared/index.ts';
 import { ABAC_PRINCIPALS } from './abacSimulator.ts';
 import { runLiveBuildOnceProbe, type LiveNetworkProof } from './liveNetworkProof.ts';
 import { bindPortalActionControls, buildLiveBrowserPath, type PortalControllerState } from './portalActionBindings.ts';
@@ -17,7 +24,9 @@ function detectInitialMount(pathname: string): InstitutionMountProfile {
 export function mountClinicalPortal(rootEl: HTMLElement | null): void {
   if (!rootEl) return;
 
-  bindContainerDisplayMatrix(rootEl, detectDisplayDeviceContext());
+  const displayCtrl = bindContainerDisplayMatrix(rootEl, detectDisplayDeviceContext());
+  const dogfood = createInitialDogfoodState();
+  let activeRole: RolePerspectiveId = 'staff';
 
   const realBasePath = resolveBasePath();
   const calcState = { calcTenants: 4, calcSeats: 10 };
@@ -34,6 +43,7 @@ export function mountClinicalPortal(rootEl: HTMLElement | null): void {
   let versionSha = 'loading version.json...';
   let pendingFocusSelector = '';
   let cleanupDrawer: () => void = () => {};
+  let cleanupDogfood: () => void = () => {};
   let networkProof: LiveNetworkProof = {
     status: 'running', brokenUrl: '/assets/clinical-portal.js', brokenHttpStatus: 'probing...',
     liveUrl: resolveStaticAssetUrl('assets/clinical-portal.js', { basePath: realBasePath }),
@@ -42,6 +52,7 @@ export function mountClinicalPortal(rootEl: HTMLElement | null): void {
 
   const render = (): void => {
     cleanupDrawer();
+    cleanupDogfood();
 
     const browserPathname = typeof location !== 'undefined' ? location.pathname : buildLiveBrowserPath(realBasePath, state.activeMount.mountPrefix);
     const simulatedBase = resolveBasePath({
@@ -55,12 +66,15 @@ export function mountClinicalPortal(rootEl: HTMLElement | null): void {
       previewUnlocked: state.previewUnlocked, abacViewMode: state.abacViewMode,
       activePrincipal: state.activePrincipal, versionSha, cases: state.cases, auditLog: state.auditLog,
       suiteSummary: state.suiteSummary, networkProof, calcTenants: calcState.calcTenants, calcSeats: calcState.calcSeats,
+      activeRole, layout: displayCtrl.getLayout(), dogfood,
     });
 
     bindPortalActionControls(rootEl, state, realBasePath, render, refreshProbe);
     bindPortalCalculator(rootEl, calcState);
+    bindRolePerspectiveTabs(rootEl, (nextRole) => { activeRole = nextRole; render(); }, (sel) => { pendingFocusSelector = sel; });
     bindRovingTablists(rootEl, (sel) => { pendingFocusSelector = sel; });
     cleanupDrawer = bindMobileDrawer(rootEl);
+    cleanupDogfood = bindLayoutDogfoodDrawer(rootEl, displayCtrl, dogfood, render);
 
     if (pendingFocusSelector) {
       const el = rootEl.querySelector<HTMLElement>(pendingFocusSelector);

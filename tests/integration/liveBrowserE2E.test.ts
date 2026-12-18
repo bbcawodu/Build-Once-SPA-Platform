@@ -15,6 +15,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(__dirname, '../..');
 const CLINICAL_DIST = path.join(REPO_ROOT, 'examples/clinical-portal/dist');
 const DEFENSE_DIST = path.join(REPO_ROOT, 'examples/mission-console/dist');
+const FINANCE_DIST = path.join(REPO_ROOT, 'examples/pnl-explorer/dist');
 
 const MIME_TYPES: Record<string, string> = {
   '.html': 'text/html; charset=utf-8',
@@ -45,8 +46,13 @@ async function startSubpathServer() {
   const server = http.createServer(async (req, res) => {
     const pathname = (req.url || '/').split('?')[0] ?? '/';
     const isDefense = pathname.startsWith('/Build-Once-SPA-Platform/defense');
-    const mountPrefix = isDefense ? '/Build-Once-SPA-Platform/defense' : '/Build-Once-SPA-Platform';
-    const distRoot = isDefense ? DEFENSE_DIST : CLINICAL_DIST;
+    const isFinance = pathname.startsWith('/Build-Once-SPA-Platform/finance');
+    const mountPrefix = isDefense
+      ? '/Build-Once-SPA-Platform/defense'
+      : isFinance
+        ? '/Build-Once-SPA-Platform/finance'
+        : '/Build-Once-SPA-Platform';
+    const distRoot = isDefense ? DEFENSE_DIST : isFinance ? FINANCE_DIST : CLINICAL_DIST;
 
     if (!pathname.startsWith(mountPrefix)) {
       res.writeHead(404);
@@ -100,6 +106,10 @@ interface CraftProbeResult {
   readonly drawerOpened: boolean;
   readonly drawerClosedOnEscape: boolean;
   readonly drawerFocusRestored: boolean;
+  readonly roleTabSwitched: boolean;
+  readonly dogfoodOpened: boolean;
+  readonly dogfoodSweepPassed: boolean;
+  readonly consoleErrors: readonly string[];
 }
 
 async function runCdpCraftProbe(chrome: string, url: string, width: number, height: number): Promise<CraftProbeResult> {
@@ -203,7 +213,26 @@ async function runCdpCraftProbe(chrome: string, url: string, width: number, heig
         drawerFocusRestored = document.activeElement === openBtn;
       }
 
-      return { scrollWidth, innerWidth, hasSkipLink, emojiButtons, rovingNextActive, rovingFocusRetained, drawerOpened, drawerClosedOnEscape, drawerFocusRestored };
+      const roleCtoBtn = document.querySelector('button[data-role-tab="cto"]');
+      let roleTabSwitched = false;
+      if (roleCtoBtn instanceof HTMLElement) {
+        roleCtoBtn.click();
+        roleTabSwitched = document.querySelector('button[data-role-tab="cto"]')?.getAttribute('aria-selected') === 'true';
+      }
+
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'D', shiftKey: true, bubbles: true, cancelable: true }));
+      const dogfoodDrawer = document.querySelector('#layout-dogfood-drawer');
+      const dogfoodOpened = Boolean(dogfoodDrawer && !dogfoodDrawer.hidden);
+      let dogfoodSweepPassed = false;
+      const sweepBtn = document.querySelector('#btn-dogfood-sweep');
+      if (dogfoodOpened && sweepBtn instanceof HTMLElement) {
+        sweepBtn.click();
+        const sweepOut = document.querySelector('#dogfood-sweep-output');
+        dogfoodSweepPassed = Boolean(sweepOut && sweepOut.textContent && sweepOut.textContent.includes('PASS:'));
+      }
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+
+      return { scrollWidth, innerWidth, hasSkipLink, emojiButtons, rovingNextActive, rovingFocusRetained, drawerOpened, drawerClosedOnEscape, drawerFocusRestored, roleTabSwitched, dogfoodOpened, dogfoodSweepPassed, consoleErrors: [] };
     })()`;
 
     const evalRes = await send('Runtime.evaluate', { expression: evalExpr, awaitPromise: true, returnByValue: true });
@@ -232,7 +261,7 @@ interface BoxContainmentSnapshot {
 }
 
 const BOX_CONTAINMENT_EXPR = `(() => {
-  const root = document.querySelector('#portal-root, #mission-root') || document.documentElement;
+  const root = document.querySelector('#portal-root, #mission-root, #pnl-root') || document.documentElement;
   const navBtn = document.querySelector('#btn-mobile-nav');
   const topnav = document.querySelector('.topnav');
   const docOverflowPx = Math.max(0, document.documentElement.scrollWidth - window.innerWidth);
@@ -258,15 +287,26 @@ const BOX_CONTAINMENT_EXPR = `(() => {
     }
   }
 
+  const hasHorizontalScrollAncestor = (el) => {
+    let cur = el.parentElement;
+    while (cur && cur !== root) {
+      const s = getComputedStyle(cur);
+      if (s.overflowX === 'auto' || s.overflowX === 'scroll') return true;
+      cur = cur.parentElement;
+    }
+    return false;
+  };
+
   const parentEscapes = [];
-  const boxSelector = 'button, .panel, .kv-box, .matrix-card, .diff-card, .case-row, .badge, .badge-chip, .pill, .status-pill, .http-pill, .pk-tag, .audit-row, .audit-item, .telem-card, .cold-step, .glossary-card';
+  const boxSelector = 'button, .panel, .kv-box, .matrix-card, .diff-card, .case-row, .badge, .badge-chip, .pill, .status-pill, .http-pill, .pk-tag, .audit-row, .audit-item, .telem-card, .cold-step, .glossary-card, .vgrid-shell, .role-card, .role-metric, .pivot-card';
   for (const el of root.querySelectorAll(boxSelector)) {
     if (!isVisible(el)) continue;
     const parent = el.parentElement;
     if (!parent || !isVisible(parent)) continue;
     const cr = el.getBoundingClientRect();
     const pr = parent.getBoundingClientRect();
-    if (cr.right > pr.right + 2 || cr.left < pr.left - 2 || cr.right > window.innerWidth + 2) {
+    const inHScroll = hasHorizontalScrollAncestor(el);
+    if (cr.right > pr.right + 2 || cr.left < pr.left - 2 || (!inHScroll && cr.right > window.innerWidth + 2)) {
       parentEscapes.push(
         describeEl(el) + ' [' + Math.round(cr.left) + '..' + Math.round(cr.right) + '] escapes ' + describeEl(parent) + ' [' + Math.round(pr.left) + '..' + Math.round(pr.right) + ']'
       );
@@ -373,7 +413,7 @@ async function runCdpResizeAndContainmentSuite(
 
     for (let attempt = 0; attempt < 40; attempt += 1) {
       const readyRes = await send('Runtime.evaluate', {
-        expression: `Boolean(document.querySelector('[role="tablist"]') && document.querySelector('#portal-root[data-layout-mode], #mission-root[data-layout-mode]'))`,
+        expression: `Boolean(document.querySelector('[role="tablist"]') && document.querySelector('#portal-root[data-layout-mode], #mission-root[data-layout-mode], #pnl-root[data-layout-mode]'))`,
         returnByValue: true,
       });
       if ((readyRes['result'] as { value?: boolean } | undefined)?.value === true) break;
@@ -463,6 +503,14 @@ describe('Live Headless Browser Subpath Routing & Hydration E2E (RFC-001 SHOULD 
       const defenseDeepDom = await runChrome('/Build-Once-SPA-Platform/defense/#/enclave/govcloud-stg', 'HTTP 403 GovCloud Preview Gate');
       assert.ok(defenseDeepDom.includes('HTTP 403 GovCloud Preview Gate'), 'Deep enclave reload must hydrate GovCloud PR preview gate');
 
+      const financeRootDom = await runChrome('/Build-Once-SPA-Platform/finance/', 'Global Financial PnL');
+      assert.equal(financeRootDom.includes('Loading Global Financial PnL'), false, 'Finance explorer must not hang on boot placeholder');
+      assert.ok(financeRootDom.includes('30-Second Guided Proof'), 'Finance explorer cold-start strip must render');
+      assert.ok(financeRootDom.includes('of 50,000 ('), 'Finance explorer must hydrate 50,000-row virtualized grid readout');
+      assert.ok(financeRootDom.includes('id="canvas-intraday-pnl"') && financeRootDom.includes('id="canvas-calibration"'), 'Dual charts must render');
+      assert.ok(/SHA-256:\s*[a-f0-9]{16}/.test(financeRootDom), 'Finance explorer must compute live browser Web Crypto SHA-256');
+      assert.ok(financeRootDom.includes('404 Not Found'), 'Finance explorer live probe must prove unprefixed /assets/ fails with 404');
+
       assert.deepEqual(unexpected404s, [], `Expected 0 unexpected asset 404s, got: ${unexpected404s.join(', ')}`);
     } finally {
       await new Promise<void>((resolve) => {
@@ -485,6 +533,8 @@ describe('Live Headless Browser Subpath Routing & Hydration E2E (RFC-001 SHOULD 
         { name: 'Clinical Portal (1280px desktop)', path: '/Build-Once-SPA-Platform/', width: 1280, height: 800 },
         { name: 'Defense Console (390px mobile)', path: '/Build-Once-SPA-Platform/defense/', width: 390, height: 844 },
         { name: 'Defense Console (1280px desktop)', path: '/Build-Once-SPA-Platform/defense/', width: 1280, height: 800 },
+        { name: 'Financial PnL Explorer (390px mobile)', path: '/Build-Once-SPA-Platform/finance/', width: 390, height: 844 },
+        { name: 'Financial PnL Explorer (1280px desktop)', path: '/Build-Once-SPA-Platform/finance/', width: 1280, height: 800 },
       ];
 
       for (const target of targets) {
@@ -497,6 +547,9 @@ describe('Live Headless Browser Subpath Routing & Hydration E2E (RFC-001 SHOULD 
         assert.deepEqual(res.emojiButtons, [], `${target.name}: product chrome buttons must contain zero emojis`);
         assert.equal(res.rovingNextActive, true, `${target.name}: ArrowRight must activate next tab with aria-selected=true`);
         assert.equal(res.rovingFocusRetained, true, `${target.name}: focus must stay on newly active tab after ArrowRight`);
+        assert.equal(res.roleTabSwitched, true, `${target.name}: Role-Perspective CTO tab must switch cleanly`);
+        assert.equal(res.dogfoodOpened, true, `${target.name}: Shift+D must open 4-Control Layout Dogfooding Drawer`);
+        assert.equal(res.dogfoodSweepPassed, true, `${target.name}: 1-click Run 0->1 Sweep must report PASS with 0 leaks`);
         if (target.width <= 860) {
           assert.equal(res.drawerOpened, true, `${target.name}: mobile drawer must open cleanly`);
           assert.equal(res.drawerClosedOnEscape, true, `${target.name}: Escape must close mobile drawer`);
@@ -534,6 +587,7 @@ describe('Live Headless Browser Subpath Routing & Hydration E2E (RFC-001 SHOULD 
       const demos = [
         { name: 'Clinical Portal', path: '/Build-Once-SPA-Platform/' },
         { name: 'Defense Console', path: '/Build-Once-SPA-Platform/defense/' },
+        { name: 'Financial PnL Explorer', path: '/Build-Once-SPA-Platform/finance/' },
       ];
 
       for (const demo of demos) {

@@ -1,3 +1,14 @@
+import {
+  CLINICAL_PERSPECTIVES,
+  createInitialDogfoodState,
+  renderDogfoodTriggerButton,
+  renderLayoutDogfoodDrawer,
+  renderRolePerspectiveSection,
+  resolveDisplayLayout,
+  type DogfoodDrawerState,
+  type ResolvedDisplayLayout,
+  type RolePerspectiveId,
+} from '../../shared/index.ts';
 import { renderAbacSimulatorSection } from './abacRender.ts';
 import type { AbacPolicyDecision, AbacPrincipalProfile } from './abacSimulator.ts';
 import type { LiveNetworkProof } from './liveNetworkProof.ts';
@@ -21,13 +32,16 @@ export interface PortalViewModel {
   networkProof: LiveNetworkProof;
   calcTenants: number;
   calcSeats: number;
+  activeRole?: RolePerspectiveId;
+  layout?: ResolvedDisplayLayout;
+  dogfood?: DogfoodDrawerState;
 }
 
 function escapeHtml(raw: string): string {
   return raw.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 }
 
-function renderTopbar(sector: string): string {
+function renderTopbar(sector: string, dogfoodOpen: boolean): string {
   return `
     <a class="skip-link" href="#top">Skip to main content</a>
     <nav class="topbar" aria-label="Primary Console Navigation">
@@ -40,11 +54,13 @@ function renderTopbar(sector: string): string {
           <a href="#subpath-proof">Subpath Proof</a>
           <a href="#abac-proof-results">IAM ABAC</a>
           <a href="#cost-model">Cost Model</a>
+          <a href="#role-perspectives">Perspectives</a>
           <a href="https://build-once-spa.github.io/Build-Once-SPA-Platform/defense/">Defense FMV ↗</a>
-          <a href="https://bbcawodu.github.io/">Portfolio ↗</a>
+          <a href="https://build-once-spa.github.io/Build-Once-SPA-Platform/finance/">Finance PnL ↗</a>
         </div>
         <div class="topbar-actions">
           <span class="pill">${escapeHtml(sector)}</span>
+          ${renderDogfoodTriggerButton(dogfoodOpen)}
           <button type="button" class="nav-toggle" id="btn-mobile-nav" aria-expanded="false" aria-controls="mobile-nav-drawer" aria-label="Open navigation menu">${PORTAL_ICONS['menu']}</button>
         </div>
       </div>
@@ -59,8 +75,9 @@ function renderTopbar(sector: string): string {
         <a href="#subpath-proof">Subpath Proof</a>
         <a href="#abac-proof-results">IAM ABAC Simulator</a>
         <a href="#cost-model">Private AWS Cost Model</a>
+        <a href="#role-perspectives">Role Perspectives</a>
         <a href="https://build-once-spa.github.io/Build-Once-SPA-Platform/defense/">Defense FMV Console ↗</a>
-        <a href="https://bbcawodu.github.io/">Portfolio ↗</a>
+        <a href="https://build-once-spa.github.io/Build-Once-SPA-Platform/finance/">Finance PnL Explorer ↗</a>
       </nav>
     </aside>`;
 }
@@ -71,10 +88,12 @@ export function renderClinicalPortalHtml(vm: PortalViewModel): string {
   const paasAnnual = vm.calcTenants * 4800 + vm.calcSeats * 2400 + 18000;
   const awsAnnual = Math.max(12, vm.calcTenants * 6);
   const netSavings = Math.max(0, paasAnnual - awsAnnual);
+  const dogfood = vm.dogfood ?? createInitialDogfoodState();
+  const layout = vm.layout ?? resolveDisplayLayout({ clientClass: 'desktop', inputMode: 'pointer' }, { width: 1280, height: 800 });
 
   return `
     <style>${CLINICAL_PORTAL_STYLES}</style>
-    ${renderTopbar(vm.activeMount.sector)}
+    ${renderTopbar(vm.activeMount.sector, dogfood.isOpen)}
     <main class="wrap" id="top">
       <header class="banner">
         <div>
@@ -143,6 +162,13 @@ export function renderClinicalPortalHtml(vm: PortalViewModel): string {
           <div class="kv-box"><span class="kv-label">Source &amp; Portfolio</span><span class="kv-val"><a href="https://github.com/build-once-spa/Build-Once-SPA-Platform" target="_blank" rel="noopener">Build-Once-SPA-Platform ↗</a> · <a href="https://bbcawodu.github.io/" target="_blank" rel="noopener">Bradley Awodu ↗</a></span></div>
         </div>
       </section>
+      ${renderRolePerspectiveSection(
+        CLINICAL_PERSPECTIVES,
+        vm.activeRole ?? 'staff',
+        '4. Multi-Role Deep Dive & Cost-Benefit Analysis',
+        'Switch personas to inspect how build-once SHA parity, IAM LeadingKeys isolation, and private AWS hosting map to Design, Staff Engineering, EM/PM, and CTO priorities.',
+      )}
     </main>
+    ${renderLayoutDogfoodDrawer(layout, dogfood)}
   `;
 }

@@ -1,3 +1,14 @@
+import {
+  DEFENSE_PERSPECTIVES,
+  createInitialDogfoodState,
+  renderDogfoodTriggerButton,
+  renderLayoutDogfoodDrawer,
+  renderRolePerspectiveSection,
+  resolveDisplayLayout,
+  type DogfoodDrawerState,
+  type ResolvedDisplayLayout,
+  type RolePerspectiveId,
+} from '../../shared/index.ts';
 import { ENCLAVE_PM_SCORECARD_COPY, type EnclaveBoundaryVerdict } from './enclaveAudit.ts';
 import type { MissionNetworkProof } from './liveNetworkProof.ts';
 import { ENCLAVE_PROFILES, type EnclaveTargetProfile, type FmvSourceTab } from './missionData.ts';
@@ -29,9 +40,12 @@ export interface MissionConsoleModel {
   markers: ReadonlyArray<{ timeSec: number; note: string }>;
   calcEnclaves: number;
   calcReleasesPerMonth: number;
+  activeRole?: RolePerspectiveId;
+  layout?: ResolvedDisplayLayout;
+  dogfood?: DogfoodDrawerState;
 }
 
-function renderMissionTopbar(): string {
+function renderMissionTopbar(dogfoodOpen: boolean): string {
   return `
     <a class="skip-link" href="#top">Skip to main content</a>
     <nav class="topbar" aria-label="Primary Console Navigation">
@@ -44,11 +58,13 @@ function renderMissionTopbar(): string {
           <a href="#enclave-promotion">Enclaves</a>
           <a href="#fmv-console">Flight-Test FMV</a>
           <a href="#enclave-roi">ROI Model</a>
-          <a href="https://build-once-spa.github.io/Build-Once-SPA-Platform/">Clinical Portal ↗</a>
-          <a href="https://bbcawodu.github.io/">Portfolio ↗</a>
+          <a href="#role-perspectives">Perspectives</a>
+          <a href="https://build-once-spa.github.io/Build-Once-SPA-Platform/">Clinical ↗</a>
+          <a href="https://build-once-spa.github.io/Build-Once-SPA-Platform/finance/">Finance PnL ↗</a>
         </div>
         <div class="topbar-actions">
           <span class="status-pill">0 External PaaS · 0 <abbr title="Fixed-cost VPC network routers (~$32+/mo each) avoided by serverless S3/CloudFront">NAT Gateways</abbr></span>
+          ${renderDogfoodTriggerButton(dogfoodOpen)}
           <button type="button" class="nav-toggle" id="btn-mobile-nav" aria-expanded="false" aria-controls="mobile-nav-drawer" aria-label="Open navigation menu">${MISSION_ICONS['menu']}</button>
         </div>
       </div>
@@ -63,8 +79,9 @@ function renderMissionTopbar(): string {
         <a href="#enclave-promotion">Enclave Promotion</a>
         <a href="#fmv-console">Flight-Test FMV Console</a>
         <a href="#enclave-roi">Enclave ROI Model</a>
+        <a href="#role-perspectives">Role Perspectives</a>
         <a href="https://build-once-spa.github.io/Build-Once-SPA-Platform/">Clinical Portal ↗</a>
-        <a href="https://bbcawodu.github.io/">Portfolio ↗</a>
+        <a href="https://build-once-spa.github.io/Build-Once-SPA-Platform/finance/">Finance PnL Explorer ↗</a>
       </nav>
     </aside>`;
 }
@@ -73,10 +90,12 @@ function renderMissionTopbar(): string {
 export function renderMissionConsoleHtml(vm: MissionConsoleModel): string {
   const gated = vm.enclave.previewGate && !vm.previewUnlocked;
   const isSkyHigh = vm.enclaveViewMode === 'sky-high-matrix';
+  const dogfood = vm.dogfood ?? createInitialDogfoodState();
+  const layout = vm.layout ?? resolveDisplayLayout({ clientClass: 'desktop', inputMode: 'pointer' }, { width: 1280, height: 800 });
 
   return `
     <style>${MISSION_CONSOLE_STYLES}</style>
-    ${renderMissionTopbar()}
+    ${renderMissionTopbar(dogfood.isOpen)}
     <main class="wrap" id="top">
       <header class="hero">
         <div>
@@ -143,6 +162,13 @@ export function renderMissionConsoleHtml(vm: MissionConsoleModel): string {
       </section>
       ${renderFmvConsoleSection(vm)}
       ${renderRoiSection(vm)}
+      ${renderRolePerspectiveSection(
+        DEFENSE_PERSPECTIVES,
+        vm.activeRole ?? 'staff',
+        '4. Multi-Role Deep Dive & Enclave Economics',
+        'Switch personas to inspect how zero-rebuild ATO parity, offline EO/IR flight-test video, and zero-NAT GovCloud hosting map to Design, Staff Engineering, EM/PM, and CTO goals.',
+      )}
     </main>
+    ${renderLayoutDogfoodDrawer(layout, dogfood)}
   `;
 }

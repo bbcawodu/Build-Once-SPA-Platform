@@ -1,0 +1,21 @@
+{
+  "name": "@build-once-spa/example-pnl-explorer",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Clean-room synthetic Global Financial PnL & Forecast Time-Series Explorer build-once SPA demo.",
+  "scripts": {
+    "dev": "vite",
+    "typecheck": "tsc --noEmit",
+    "build": "tsc --noEmit && vite build"
+  },
+  "dependencies": {
+    "@build-once-spa/runtime-base-path": "0.1.0"
+  },
+  "devDependencies": {
+    "@build-once-spa/deploy-cli": "^0.1.5",
+    "@build-once-spa/vite": "^0.1.1",
+    "typescript": "^5.7.2",
+    "vite": "^8.4.4"
+  }
+}

@@ -9,8 +9,8 @@
 [![Node >= 22.18](https://img.shields.io/badge/Node-%3E%3D22.18-339933.svg?logo=node.js&logoColor=white)](https://nodejs.org/)
 [![TypeScript Strict](https://img.shields.io/badge/TypeScript-Strict-3178C6.svg?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
 [![Packages: 8](https://img.shields.io/badge/Packages-8%20%40build--once--spa%2F*-0ea5e9.svg)](#2-packages--drop-in-guide)
-[![Tests: 158 Passing](https://img.shields.io/badge/Tests-158%20Unit%2FInt%20%2B%202%20CDK-22c55e.svg)](#4-quick-start--local-verification)
-[![Coverage Gate](https://img.shields.io/badge/Coverage-96.9%25%20L%20%7C%2088.6%25%20B%20%7C%2092.3%25%20F-10b981.svg)](#4-quick-start--local-verification)
+[![Tests: 194 Passing](https://img.shields.io/badge/Tests-194%20Unit%2FInt%20%2B%206%20CDK-22c55e.svg)](#4-quick-start--local-verification)
+[![Coverage Gate](https://img.shields.io/badge/Coverage-93.7%25%20L%20%7C%2083.1%25%20B%20%7C%2087.6%25%20F-10b981.svg)](#4-quick-start--local-verification)
 
 **Jump to:** &nbsp; [**🧰 Full Stack Onboarding ↗**](https://github.com/bbcawodu/engineering-rfcs/blob/main/docs/TECH_STACK_ONBOARDING.md) &nbsp;·&nbsp; [**🧭 Codebase Tour →**](./CODEBASE_TOUR.md) &nbsp;·&nbsp; [**🎬 Visual Demo →**](./DEMO.md) &nbsp;·&nbsp; [**📦 Packages →**](#2-packages--drop-in-guide) &nbsp;·&nbsp; [**🏗️ Architecture →**](#3-architecture-overview) &nbsp;·&nbsp; [**🔒 Security Policy →**](./SECURITY.md) &nbsp;·&nbsp; [**🤝 Contributing →**](./CONTRIBUTING.md)
 
@@ -30,6 +30,26 @@
 - [4. Quick Start & Local Verification](#4-quick-start--local-verification)
 - [5. Repository Layout](#5-repository-layout)
 - [License](#license)
+
+</details>
+
+<details>
+<summary><b>Live 3-Demo Subpath Showcase (`/`, `/defense/`, `/finance/`) &amp; Multi-Perspective Cost-Benefit Matrix</b></summary>
+
+All three production demos are compiled **once** with `@build-once-spa/vite` + `@build-once-spa/runtime-base-path`, mounted cleanly under subpath prefixes via `deploy-cli stamp-static`, share the same **4-Control Layout Dogfooding Drawer (`Shift+D`)** + **Role-Perspective Switcher**, and are verified post-deploy by headless Chromium:
+
+| Live Subpath Demo | Vertical & Primary Proof | Core Technical Capabilities | Post-Deploy Verification |
+| :--- | :--- | :--- | :--- |
+| **`/` (Clinical Portal)** | Healthcare / HIPAA & GovCloud Enclave | Live subpath `fetch()` SHA-256 proof, Sky-High Admin → Isolated IAM `dynamodb:LeadingKeys` 7-probe ABAC console, Private AWS vs. PaaS cost calculator | `deploy-cli verify --browser` + `[SPEC-BIZ-001]` |
+| **`/defense/` (Defense FMV Console)** | Air-Gapped GovCloud IL4/5 & SCIF | 4-Enclave boundary audit (`NIPR`, `GovCloud 403`, `SCIF 0-Egress`, `file://`), zero-iframe offline 24fps Daylight/FLIR FMV telemetry & anomaly export | `deploy-cli verify --browser` + `[SPEC-BIZ-002]` |
+| **`/finance/` (Financial PnL & Forecast Explorer)** | Quant FinTech & AI Forecasting | 50,000-row virtualized multi-region PnL pivot grid (~26 DOM nodes mounted at 60fps), synchronized Intraday PnL & 10-decile Forecast Calibration charts (Brier/Log-Loss/ECE), live measured Naive vs. Columnar TypedArray (`kdb+`/`pandas` SoA) browser benchmark | `deploy-cli verify --browser` + `[SPEC-BIZ-003]` |
+
+**Multi-Perspective Cost-Benefit Summary *(12-engineer baseline, `$100/hr` blended rate, 5 environments)*:**
+
+- **Product Designer:** `< 30s` cold walk-in proof, deterministic container-aware Display Matrix (`320px..1920px` + `tv-10ft`), `0` box-containment leaks, `0` emojis, and progressively disclosed `Shift+D` layout dogfooding.
+- **Staff Engineer:** `1` immutable SHA-256 build promoted everywhere (–80% CI rebuilds), columnar TypedArray SoA (`~1.25 MB` vs. `~7.2 MB` JS objects with `< 1e-6 USD` parity), strict TypeScript (`0 any`), and `100/100` `engineering-rfcs@v2.16` (41 rules).
+- **EM / PM:** `~55–65 team-hrs/mo` reclaimed via parallel token-gated `/previews/pr-N/` URLs, `< 2 min` canary rollbacks, and closed-loop post-deploy live verification eliminating "Hallucinated Done" tickets.
+- **CTO:** `$0.05–$1.50/mo` private AWS S3 OAC + CloudFront JS 2.0 floor (`$0.00/mo` on GitHub Pages) vs. `$30K–$54K/yr` Enterprise PaaS + HIPAA BAA, retaining `~$105K–$190K` direct 3-year cash and `~5,150+` engineering hours.
 
 </details>
 
@@ -97,7 +117,7 @@ Every package in this monorepo exists to eliminate a concrete, expensive operati
 - **Real-World Case:**
   - *Parallel Agent Chaos:* Teams fanning out 3–10 concurrent coding agents across a multi-repo stack quickly hit four deterministic bottlenecks: (1) agents ship `TODO: implement` stubs, `: any` escapes, or hallucinated "all green" claims; (2) monolithic 1,500-LOC files cause constant merge collisions; (3) high PR velocity leaves sprint boards and cross-repo epics out of sync; and (4) unit-only verification misses broken subpath previews, memory leaks, or bundle regressions.
 - **How `Build-Once-SPA-Platform` Directly Solves It:**
-  - **Deterministic Hard Gates Only (`RFC-004` + `@build-once-spa/governance`):** Evaluates every PR against pinned `engineering-rfcs@v2.15` rules (`FM-1`/`FM-2`: zero flaky LLM judges in CI), blocking placeholder stubs (`RFC-004 §3.6`), strict-TS escapes, circular DAG imports, and oversized modules (`> 250 LOC`) in `< 5s`.
+  - **Deterministic Hard Gates Only (`RFC-004` + `@build-once-spa/governance`):** Evaluates every PR against pinned `engineering-rfcs@v2.16` (41 rules; `FM-1`/`FM-2`: zero flaky LLM judges in CI), blocking placeholder stubs (`RFC-004 §3.6`), strict-TS escapes, circular DAG imports, and oversized modules (`> 250 LOC`) in `< 5s`.
   - **Parallel-Safe Modularity & Topological Publishing:** Strict `<= 150 LOC` soft boundaries + workspace package isolation prevent cross-agent merge collisions while `@build-once-spa/npm-publisher` orders multi-package releases deterministically.
   - **Closed-Loop AI Agent Supervision & 5-State Delivery FSM (`ticket-delivery` + `verify --browser`):** Eliminates AI coding agents' **"Hallucinated Done"** failure mode. *Tickets never turn 'Done' on merge alone—they stay in `Merged · Pending Live` (`delivery:merged-pending-prod`) until a headless browser confirms the real public site is serving the new SHA with zero errors (`delivery:live-verified`), or automatically re-open as `Verification Failed` (`delivery:verification-failed`) with the exact failure log and CI run URL.* Multi-org GitHub App `ticket-sync` rolls up verified progress across parent epics automatically with zero manual Kanban dragging.
 - **Conservative Measurable Delta (5–12 Engineer Team Running Parallel Coding Agents):** Reclaims **`~12–20 eng-hrs/mo`** (`$14.4K–$24K/yr` at `$100/hr`) in Senior/Staff PR rework, merge-conflict resolution, and manual sprint triage—while preventing unverified stubs and broken subpath rollouts from reaching production.
@@ -143,7 +163,7 @@ Every package in this monorepo exists to eliminate a concrete, expensive operati
 #### Problem 4 — Fragile Bash CI Scripts & Architecture/RFC Drift (`@build-once-spa/deploy-cli` + `rfc-score`)
 - **Before (Hand-Rolled CI YAML + Manual Staff PR Policing):**
   - **Manual Review & Drift Tax:** ~20–24 Senior/Staff hrs/mo catching circular dependencies, `any` leaks, stale `version.json` SHAs, and broken deep links manually → **`~$2,200/mo`**.
-- **After (`deploy-cli verify --browser`, `lint`, `coverage-gate`, and `rfc-score --ref v2.15` DAG Cycle & AI Stub Gate):**
+- **After (`deploy-cli verify --browser`, `lint`, `coverage-gate`, and `rfc-score --ref v2.16` DAG Cycle & AI Stub Gate):**
   - **Automated Deterministic Gates:** **`$0.00/mo`** (MIT open source), catches regressions before merge with `0–100` PR scorecards and SARIF inline annotations.
 - **Net Savings Over Time:**
   - **Monthly:** `~20–24 Staff eng-hrs` (`~$2,200/mo` review leverage reclaimed)
@@ -219,14 +239,14 @@ npm install -D @build-once-spa/governance
 # 2. Add a typed build-once-spa.config.ts (or "buildOnceSpa" key in package.json)
 #    selecting a preset ("rfc-001" | "zero-framework" | "spa-app" | "backend-service" | "docs-only")
 npx build-once-gov lint --root .
-npx build-once-gov rfc-score --root . --ref v2.15 --base origin/main --format markdown
+npx build-once-gov rfc-score --root . --ref v2.16 --base origin/main --format markdown
 
 # 3. Wire PR merge & cross-repo ticket sync in GitHub Actions (zero flaky LLM gates)
 npx build-once-gov check-pr --repo "$GITHUB_REPOSITORY" --pr "$PR_NUMBER"
 npx build-once-gov sync-parent-issue --repo "$GITHUB_REPOSITORY" --issue "$ISSUE_NUMBER"
 ```
 
-See the full schema, preset expansion matrix, CLI flags, exit codes, and `IssueTrackerAdapter` contract in [`packages/governance/README.md`](./packages/governance/README.md).
+See the full schema, preset expansion matrix, CLI flags, exit codes, **`IssueTrackerAdapter` contract**, and the **[Bring Your Own RFCs / Swapping Out RFC Docs guide](./packages/governance/README.md#bring-your-own-rfcs-swapping-out-rfc-docs)** (including the complete `rfc-manifest.json` Data Contract) in [`packages/governance/README.md`](./packages/governance/README.md).
 
 </details>
 
@@ -325,8 +345,10 @@ packages/
 ├── npm-publisher/        # Problem 5 — Injectable-registry topological npm publisher & consumer .npmrc sync CLI
 └── governance/           # Problems 4 & 6 — Deterministic RFC-001..004 scoring, AST lint, PR gate & multi-agent ticket sync
 examples/
-├── clinical-portal/      # Live Healthcare / HIPAA ABAC & PM-clear 7-probe boundary audit demo
-├── mission-console/      # Live Defense FMV 4-enclave air-gap & PM-clear boundary audit demo
+├── clinical-portal/      # Live Healthcare / HIPAA ABAC & PM-clear 7-probe boundary audit demo (/)
+├── mission-console/      # Live Defense FMV 4-enclave air-gap & PM-clear boundary audit demo (/defense/)
+├── pnl-explorer/         # Live Global Financial PnL (50K virtualized grid) & Forecast Calibration demo (/finance/)
+├── shared/               # Deterministic container Display Matrix, 4-control Shift+D dogfood drawer & Role switcher
 ├── react-webpack/        # React + Webpack 5 starter (async bootstrap pattern)
 ├── vue-webpack/          # Vue 3 + Webpack 5 starter (async bootstrap pattern)
 └── cdk-app/              # Deploy-ready AWS CDK v2 stack + aws-cdk-lib/assertions template tests
