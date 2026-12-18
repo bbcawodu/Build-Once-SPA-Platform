@@ -1,0 +1,106 @@
+/** Monochrome 1.75px-stroke SVG icons for Clinical Portal chrome (zero emojis). */
+export const PORTAL_ICONS = Object.freeze({
+    shield: '<svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>',
+    menu: '<svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="20" y2="18"/></svg>',
+    close: '<svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>',
+    refresh: '<svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg>',
+    play: '<svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="6 4 20 12 6 20 6 4"/></svg>',
+    check: '<svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>',
+    xCircle: '<svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>',
+    plus: '<svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>',
+});
+/** Binds roving ArrowLeft/ArrowRight/Home/End keyboard navigation to all `[role="tablist"]` containers. */
+export function bindRovingTablists(rootEl, onFocusRestoreSelector) {
+    rootEl.querySelectorAll('[role="tablist"]').forEach((tablist) => {
+        const tabs = Array.from(tablist.querySelectorAll('[role="tab"]'));
+        if (tabs.length < 2)
+            return;
+        tablist.addEventListener('keydown', (e) => {
+            const idx = tabs.indexOf(e.target);
+            if (idx < 0)
+                return;
+            let nextIdx = -1;
+            if (e.key === 'ArrowRight' || e.key === 'ArrowDown')
+                nextIdx = (idx + 1) % tabs.length;
+            else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp')
+                nextIdx = (idx - 1 + tabs.length) % tabs.length;
+            else if (e.key === 'Home')
+                nextIdx = 0;
+            else if (e.key === 'End')
+                nextIdx = tabs.length - 1;
+            if (nextIdx < 0)
+                return;
+            e.preventDefault();
+            const target = tabs[nextIdx];
+            if (!target)
+                return;
+            const mountId = target.dataset['mountId'];
+            const abacView = target.dataset['abacView'];
+            const selector = mountId
+                ? `button[data-mount-id="${mountId}"]`
+                : abacView
+                    ? `button[data-abac-view="${abacView}"]`
+                    : '';
+            if (selector)
+                onFocusRestoreSelector(selector);
+            target.click();
+        });
+    });
+}
+/** Wires the mobile navigation drawer with Escape close and deterministic trigger focus restoration. */
+export function bindMobileDrawer(rootEl) {
+    const openBtn = rootEl.querySelector('#btn-mobile-nav');
+    const closeBtn = rootEl.querySelector('#btn-close-drawer');
+    const drawer = rootEl.querySelector('#mobile-nav-drawer');
+    const backdrop = rootEl.querySelector('#mobile-nav-backdrop');
+    if (!openBtn || !drawer || !backdrop)
+        return () => { };
+    const setOpen = (open, restoreFocus) => {
+        drawer.hidden = !open;
+        backdrop.hidden = !open;
+        openBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+        if (open)
+            closeBtn?.focus();
+        else if (restoreFocus)
+            openBtn.focus();
+    };
+    openBtn.addEventListener('click', () => setOpen(true, false));
+    closeBtn?.addEventListener('click', () => setOpen(false, true));
+    backdrop.addEventListener('click', () => setOpen(false, true));
+    drawer.querySelectorAll('a').forEach((link) => link.addEventListener('click', () => setOpen(false, false)));
+    const onKeyDown = (e) => {
+        if (e.key === 'Escape' && !drawer.hidden) {
+            e.preventDefault();
+            setOpen(false, true);
+        }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+        window.removeEventListener('keydown', onKeyDown);
+    };
+}
+/** Wires the Private AWS vs. Enterprise PaaS cost calculator range sliders. */
+export function bindPortalCalculator(rootEl, state) {
+    const recalc = () => {
+        const paas = state.calcTenants * 4800 + state.calcSeats * 2400 + 18000;
+        const aws = Math.max(12, state.calcTenants * 6);
+        const set = (id, txt) => {
+            const el = rootEl.querySelector(id);
+            if (el)
+                el.textContent = txt;
+        };
+        set('#p-tenants-val', String(state.calcTenants));
+        set('#p-seats-val', String(state.calcSeats));
+        set('#p-paas', `$${paas.toLocaleString()}/yr`);
+        set('#p-aws', `~$${aws.toLocaleString()}/yr ($0.05–$1.50/mo floor)`);
+        set('#p-save', `$${Math.max(0, paas - aws).toLocaleString()}/yr kept in-account`);
+    };
+    rootEl.querySelector('#p-tenants')?.addEventListener('input', (e) => {
+        state.calcTenants = Number(e.target.value) || 4;
+        recalc();
+    });
+    rootEl.querySelector('#p-seats')?.addEventListener('input', (e) => {
+        state.calcSeats = Number(e.target.value) || 10;
+        recalc();
+    });
+}

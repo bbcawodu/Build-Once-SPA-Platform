@@ -15,31 +15,6 @@ export function updateTelemetryDom(rootEl, timeSec) {
     if (scrub && Number.isFinite(timeSec))
         scrub.value = String(Math.min(120, Math.max(0, timeSec)));
 }
-/** Wires the interactive enclave ROI sliders to recompute avoided rebuilds and engineering savings. */
-export function bindRoiCalculator(rootEl, state) {
-    const recalc = () => {
-        const avoided = Math.max(1, state.calcEnclaves - 1) * state.calcReleasesPerMonth * 12;
-        const hrs = Math.round(avoided * 1.4);
-        const set = (id, val) => {
-            const el = rootEl.querySelector(id);
-            if (el)
-                el.textContent = val;
-        };
-        set('#calc-enclaves-val', String(state.calcEnclaves));
-        set('#calc-releases-val', String(state.calcReleasesPerMonth));
-        set('#calc-rebuilds', `${avoided} rebuilds/yr avoided`);
-        set('#calc-hours', `${hrs} eng-hrs/yr`);
-        set('#calc-dollars', `$${(hrs * 135).toLocaleString()}/yr (@ $135/hr)`);
-    };
-    rootEl.querySelector('#calc-enclaves')?.addEventListener('input', (e) => {
-        state.calcEnclaves = Number(e.target.value) || 4;
-        recalc();
-    });
-    rootEl.querySelector('#calc-releases')?.addEventListener('input', (e) => {
-        state.calcReleasesPerMonth = Number(e.target.value) || 8;
-        recalc();
-    });
-}
 /** Wires play/pause, frame-stepping, speed rate, markers, JSON debrief export, and local dropzone. */
 export function bindFmvTransport(rootEl, state, video, seekTo, render) {
     const isLocal = state.activeSourceId === 'local-file';
@@ -119,6 +94,13 @@ export function bindFmvTransport(rootEl, state, video, seekTo, render) {
     rootEl.querySelector('#btn-local-fmv')?.addEventListener('click', () => fileInput?.click());
     const dz = rootEl.querySelector('#fmv-dropzone');
     dz?.addEventListener('click', () => fileInput?.click());
+    dz?.addEventListener('keydown', (e) => {
+        const key = e.key;
+        if (key === 'Enter' || key === ' ') {
+            e.preventDefault();
+            fileInput?.click();
+        }
+    });
     dz?.addEventListener('dragover', (e) => e.preventDefault());
     dz?.addEventListener('drop', (e) => {
         e.preventDefault();

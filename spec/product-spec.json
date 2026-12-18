@@ -1,0 +1,62 @@
+{
+  "schemaVersion": "1.0",
+  "product": "Build-Once-SPA-Platform Interactive Demos (Clinical Portal & Defense FMV Console)",
+  "surfaces": ["desktop-web", "mobile-web", "demo"],
+  "invariants": [
+    {
+      "id": "SPEC-VIS-001",
+      "category": "visual",
+      "title": "Zero horizontal overflow at 390px/1280px, skip link, and emoji-free chrome",
+      "contract": "Both Clinical Portal and Defense FMV Console render with zero horizontal overflow at 390px mobile and 1280px desktop, expose a skip-to-content link, and use monochrome SVG chrome with zero emoji controls.",
+      "blocking": true,
+      "verification": {
+        "testFile": "tests/integration/liveBrowserE2E.test.ts",
+        "testTag": "SPEC-VIS-001"
+      }
+    },
+    {
+      "id": "SPEC-INT-001",
+      "category": "interaction",
+      "title": "Roving keyboard tablists and Escape-to-close drawer with focus restore",
+      "contract": "Interactive tablists support ArrowLeft/ArrowRight/Home/End roving keyboard navigation with aria-selected=true, and the mobile navigation drawer closes on Escape while restoring focus to its trigger.",
+      "blocking": true,
+      "verification": {
+        "testFile": "tests/integration/liveBrowserE2E.test.ts",
+        "testTag": "SPEC-INT-001"
+      }
+    },
+    {
+      "id": "SPEC-BIZ-001",
+      "category": "business",
+      "title": "Clinical Portal IAM LeadingKeys 403 isolation and 7-probe boundary suite",
+      "contract": "Clinical Portal enforces IAM LeadingKeys cross-tenant denies, RBAC action denies, and passes all 7 boundary verification probes with live aria-live policy traces.",
+      "blocking": true,
+      "verification": {
+        "testFile": "tests/integration/clinicalPortal.test.ts",
+        "testTag": "SPEC-BIZ-001"
+      }
+    },
+    {
+      "id": "SPEC-BIZ-002",
+      "category": "business",
+      "title": "Defense Console 4-enclave boundary audit and zero-iframe offline FMV",
+      "contract": "Defense Console enforces 4-enclave boundary verdicts (HTTP 403 GovCloud gate, 0 Egress air-gap) and deterministic 24fps telemetry with zero iframe embeds.",
+      "blocking": true,
+      "verification": {
+        "testFile": "tests/integration/missionConsole.test.ts",
+        "testTag": "SPEC-BIZ-002"
+      }
+    },
+    {
+      "id": "SPEC-PERF-001",
+      "category": "performance",
+      "title": "Subpath hydration, live Web Crypto SHA-256, and deep-link reload with 0 asset 404s",
+      "contract": "Both demos hydrate cleanly behind real subpath mounts, push real browser URLs, compute live Web Crypto SHA-256 digests, and survive deep-subpath reloads with 0 unexpected asset 404s.",
+      "blocking": true,
+      "verification": {
+        "testFile": "tests/integration/liveBrowserE2E.test.ts",
+        "testTag": "SPEC-PERF-001"
+      }
+    }
+  ]
+}

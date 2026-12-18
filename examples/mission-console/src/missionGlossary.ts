@@ -1,3 +1,5 @@
+import { MISSION_ICONS } from './missionInteractions.ts';
+
 /** Formal expansion and plain-English explanation for a defense/cloud domain term. */
 export interface MissionGlossaryTerm {
   term: string;
@@ -69,7 +71,7 @@ export function renderMissionGlossaryHtml(): string {
     <details class="glossary-panel" aria-label="Terminology and Plain-English Reference">
       <summary class="glossary-summary">
         <span><strong>Terminology &amp; Plain-English Reference</strong> — Formal expansions &amp; clear meanings for ${MISSION_GLOSSARY_TERMS.length} defense, GovCloud &amp; flight-test terms</span>
-        <span class="badge-chip">Click to Expand ▾</span>
+        <span class="badge-chip" style="display:inline-flex;align-items:center;gap:0.35rem;"><span>Click to Expand</span>${MISSION_ICONS['chevronDown']}</span>
       </summary>
       <div class="glossary-grid">
         ${MISSION_GLOSSARY_TERMS.map(

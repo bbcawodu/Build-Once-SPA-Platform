@@ -8,6 +8,13 @@ export {
   loadRfcManifest,
 } from './rfcManifestLoader.ts';
 export type { LoadedRfcManifest } from './rfcManifestLoader.ts';
+export { validateProductSpecContract } from './rfcProductSpecCheck.ts';
+export type {
+  ProductSpecCheckOptions,
+  ProductSpecCheckResult,
+  ProductSpecViolation,
+} from './rfcProductSpecCheck.ts';
+export { evaluateProductSpecFindings } from './rfcScoreMetrics.ts';
 export {
   classifyAstViolation,
   collectComplianceFiles,

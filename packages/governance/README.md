@@ -7,7 +7,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](../../LICENSE)
 [![Node >= 22.18](https://img.shields.io/badge/Node-%3E%3D22.18-brightgreen.svg)](../../.nvmrc)
 
-**Jump to:** [**Quickstart →**](#quickstart) · [**Config Discovery & Precedence →**](#configuration-discovery--precedence) · [**Full Schema Reference →**](#governanceconfig-data-contract) · [**Presets Matrix →**](#built-in-preset-expansions) · [**CLI Reference →**](#cli-commands-flags--env-vars) · [**Adapter Contract →**](#issuetrackeradapter-contract)
+**Jump to:** [**Quickstart →**](#quickstart) · [**Config Discovery & Precedence →**](#configuration-discovery--precedence) · [**Full Schema Reference →**](#governanceconfig-data-contract) · [**RFC-005 Opt-In Product Spec →**](#opt-in-rfc-005-product-spec-contract-specproduct-specjson) · [**Presets Matrix →**](#built-in-preset-expansions) · [**CLI Reference →**](#cli-commands-flags--env-vars) · [**Adapter Contract →**](#issuetrackeradapter-contract)
 
 </div>
 
@@ -122,6 +122,25 @@ All TypeScript interfaces are exported directly from `@build-once-spa/governance
 | `rfcScore.aiEndpoint` | `string` | `'https://models.github.ai/inference/chat/completions'` | Replace | Optional OpenAI-compatible endpoint used only when `--ai-advisory` is passed (strictly non-blocking, `FM-2`). |
 | `rfcScore.aiModel` | `string` | `'openai/gpt-4o-mini'` | Replace | Model identifier sent to `aiEndpoint` during `--ai-advisory` runs. |
 
+### Opt-In RFC-005 Product Spec Contract (`spec/product-spec.json`)
+
+`runRfcScore` automatically runs `validateProductSpecContract(rootDir)` **only when `spec/product-spec.json` exists** at the repository root:
+
+- **Zero-Cost Skip (`0ms`):** Pure libraries, CLIs, backend APIs, and IaC repositories without `spec/product-spec.json` are skipped immediately (`skipped: true, ok: true`) with zero warnings or config required.
+- **Fast Static Binding Validation (`<50ms` when present):** Verifies valid JSON, `schemaVersion: "1.0"`, unique `SPEC-(VIS|INT|BIZ|PERF)-*` IDs (aligned with `category` if present), and for every blocking invariant (`blocking !== false`) confirms `verification.testFile` (or shorthand `testFile`) exists inside `rootDir` and contains `verification.testTag` (or `testTag`, defaulting to `id`).
+- **Failure Behavior:** Any schema or missing-binding violation emits a deterministic `RFC-005-PRODUCT-SPEC-CONTRACT` (`MUST`, penalty `15`) finding in `runRfcScore` (exiting `422` unless `--warn-only` is set).
+
+| Field | Type | Required | Default | Constraints & Semantics |
+| :--- | :--- | :---: | :--- | :--- |
+| `schemaVersion` | `'1.0'` | Yes | — | Exact literal `'1.0'`. |
+| `product` | `string` | Recommended | — | Human-readable product/demo surface name. |
+| `surfaces` | `readonly string[]` | Recommended | — | Target surfaces (`desktop-web`, `mobile-web`, `smart-tv`, `demo`). |
+| `invariants[].id` | `string` | Yes | — | Unique ID matching `/^SPEC-(VIS\|INT\|BIZ\|PERF)-[A-Z0-9-]+$/`. |
+| `invariants[].category` | `'visual' \| 'interaction' \| 'business' \| 'performance'` | Recommended | — | Must match the `id` prefix when provided. |
+| `invariants[].blocking` | `boolean` | No | `true` | When `false` and `testFile` is omitted, binding verification is advisory/skipped. |
+| `invariants[].verification.testFile` | `string` | Yes *(when blocking)* | — | Repo-relative path to the test file enforcing this invariant (path traversal rejected; flat `testFile` shorthand also accepted). |
+| `invariants[].verification.testTag` | `string` | No | `invariants[].id` | Substring verified inside `testFile` (e.g., `SPEC-VIS-001`; flat `testTag` shorthand also accepted). |
+
 ### `prPolicy` (`PrPolicyConfig`)
 
 | Field | Type | Default | Merge | Description |
@@ -220,4 +239,4 @@ export interface IssueTrackerAdapter {
 
 - [← Platform Monorepo Hub](../../README.md)
 - [`@build-once-spa/deploy-cli`](../deploy-cli/README.md) — Immutable `version.json` stamping, static host adapters, and live Chromium smoke verification
-- [`bbcawodu/engineering-rfcs`](https://github.com/bbcawodu/engineering-rfcs) — Executable RFC-001 through RFC-004 specifications and compiled JSON rule manifest
+- [`bbcawodu/engineering-rfcs`](https://github.com/bbcawodu/engineering-rfcs) — Executable RFC-001 through RFC-005 specifications and compiled JSON rule manifest
