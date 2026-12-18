@@ -9,7 +9,7 @@
 [![Node >= 22.18](https://img.shields.io/badge/Node-%3E%3D22.18-339933.svg?logo=node.js&logoColor=white)](https://nodejs.org/)
 [![TypeScript Strict](https://img.shields.io/badge/TypeScript-Strict-3178C6.svg?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
 [![Packages: 8](https://img.shields.io/badge/Packages-8%20%40build--once--spa%2F*-0ea5e9.svg)](#2-packages--drop-in-guide)
-[![Tests: 111 Passing](https://img.shields.io/badge/Tests-109%20Unit%2FInt%20%2B%202%20CDK-22c55e.svg)](#4-quick-start--local-verification)
+[![Tests: 158 Passing](https://img.shields.io/badge/Tests-158%20Unit%2FInt%20%2B%202%20CDK-22c55e.svg)](#4-quick-start--local-verification)
 [![Coverage Gate](https://img.shields.io/badge/Coverage-96.9%25%20L%20%7C%2088.6%25%20B%20%7C%2092.3%25%20F-10b981.svg)](#4-quick-start--local-verification)
 
 **Jump to:** &nbsp; [**🧰 Full Stack Onboarding ↗**](https://github.com/bbcawodu/engineering-rfcs/blob/main/docs/TECH_STACK_ONBOARDING.md) &nbsp;·&nbsp; [**🧭 Codebase Tour →**](./CODEBASE_TOUR.md) &nbsp;·&nbsp; [**🎬 Visual Demo →**](./DEMO.md) &nbsp;·&nbsp; [**📦 Packages →**](#2-packages--drop-in-guide) &nbsp;·&nbsp; [**🏗️ Architecture →**](#3-architecture-overview) &nbsp;·&nbsp; [**🔒 Security Policy →**](./SECURITY.md) &nbsp;·&nbsp; [**🤝 Contributing →**](./CONTRIBUTING.md)
@@ -160,13 +160,23 @@ Every package in this monorepo exists to eliminate a concrete, expensive operati
   - **Year 1:** **`~84 eng-hrs` (`~$8,400` value)**
   - **3-Year Cumulative:** **`~252 eng-hrs` (`~$25,200` value)**
 
-#### Cumulative Summary Across All 5 Problems (12-Engineer Team)
+#### Problem 6 — Coordinated Multi-Agent AI Drift, Stub Leakage & Merge Collisions (`@build-once-spa/governance` + `RFC-004`)
+- **Before (Unconstrained Parallel Coding Agents on Monolithic Files & Unsynced Trackers):**
+  - **Rework, Stub Cleanup & Triage Tax:** ~12–20 Senior/Staff eng-hrs/mo (5–12 engineer team) reverting placeholder `TODO` stubs, resolving merge collisions on 1,000+ LOC files, and reconciling drifted cross-repo issues → **`~$1,200–$2,000/mo`**.
+- **After (`build-once-gov rfc-score`, `pr-gate`, `ticket-sync`, `lint`, `<= 150 LOC` Boundaries & Isolated `/previews/pr-N/`):**
+  - **Deterministic Hard Gates Only (`FM-1`/`FM-2`):** **`$0.00/mo`** (MIT open source; zero flaky LLM judges in CI), blocking stubs/escapes/DAG cycles in `<5s` and auto-closing linked tickets on merge via a single multi-org GitHub App.
+- **Net Savings Over Time:**
+  - **Monthly:** `~12–20 eng-hrs` (`~$1,200–$2,000/mo` Senior/Staff rework reclaimed)
+  - **Year 1:** **`~144–240 eng-hrs` (`~$14,400–$24,000` value)**
+  - **3-Year Cumulative:** **`~432–720 eng-hrs` (`~$43,200–$72,000` value)**
+
+#### Cumulative Summary Across All 6 Problems (12-Engineer Team)
 - **Direct Hard Infrastructure / SaaS Cash Saved:**
   - **Year 1:** **`~$35,200 – $63,500/yr`** (vs. Enterprise PaaS + extra CI/staging)
   - **3-Year Total:** **`~$105,600 – $190,600`** hard cash retained
 - **Engineering & QA Time Reclaimed:**
-  - **Year 1:** **`~1,570+ hours/year`** (~0.8 FTE of Staff/Senior engineering capacity)
-  - **3-Year Total:** **`~4,720+ hours`** (~2.4 FTE-years redirected from CI/deploy friction into product features)
+  - **Year 1:** **`~1,715 – 1,810+ hours/year`** (~0.9 FTE of Staff/Senior engineering capacity)
+  - **3-Year Total:** **`~5,150 – 5,440+ hours`** (~2.6 FTE-years redirected from CI/deploy/agent-drift friction into product features)
 - **AWS-Native Monthly Operating Cost Floor:** **`$0.05 – $1.50/month`** under AWS free tiers (or **`$0.00/month`** in GitHub Pages static mode).
 
 <details>
@@ -197,6 +207,28 @@ Each package owns one focused responsibility and includes its own standalone **`
 | **`@build-once-spa/cdk-spa-preview`** | Problems 2 & 3 | **AWS S3 + CloudFront hosting** *(drop into `infra/` in a single frontend repo OR a shared IaC repo; deploy via any CI runner)* | [README](./packages/cdk-spa-preview/README.md) · [DEMO](./packages/cdk-spa-preview/DEMO.md) |
 | **`@build-once-spa/deploy-cli`** | Problems 3 & 4 | **CI/CD SPA stamping, deploy plans, live HTTP/Chromium verification & PR quality gates** *(any CI runner or `spa-preview-release.yml`)* | [README](./packages/deploy-cli/README.md) · [DEMO](./packages/deploy-cli/DEMO.md) |
 | **`@build-once-spa/npm-publisher`** | Problem 5 | **Multi-package npm publishing & consumer `.npmrc` sync** *(completely independent of SPA hosting/bundlers; or `npm-publish.yml`)* | [README](./packages/npm-publisher/README.md) · [DEMO](./packages/npm-publisher/DEMO.md) |
+| **`@build-once-spa/governance`** | Problems 4 & 6 | **Deterministic RFC-001..004 scoring (`rfc-score`), strict AST lint, PR template/ticket sync (`pr-gate`, `ticket-sync`), and multi-agent stub/DAG cycle gates** *(any GitHub Actions or local repo; zero LLM judges in CI)* | [README & Data Contract](./packages/governance/README.md) · [RFC-004 ↗](https://github.com/bbcawodu/engineering-rfcs/blob/main/rfcs/rfc-004/README.md) |
+
+<details>
+<summary><b>Drop-In Guide for Problem 6 — 3-Step Multi-Agent & Org Governance Setup (`@build-once-spa/governance`)</b></summary>
+
+```bash
+# 1. Install the deterministic governance CLI in any repository
+npm install -D @build-once-spa/governance
+
+# 2. Add a typed build-once-spa.config.ts (or "buildOnceSpa" key in package.json)
+#    selecting a preset ("strict-ts" | "frontend-spa" | "monorepo" | "openclient")
+npx build-once-gov lint --root .
+npx build-once-gov rfc-score --root . --ref v2.9 --base origin/main --format markdown
+
+# 3. Wire PR merge & cross-repo ticket sync in GitHub Actions (zero flaky LLM gates)
+npx build-once-gov pr-gate --pr "$PR_NUMBER"
+npx build-once-gov ticket-sync --pr "$PR_NUMBER" --event merged
+```
+
+See the full schema, preset expansion matrix, CLI flags, exit codes, and `IssueTrackerAdapter` contract in [`packages/governance/README.md`](./packages/governance/README.md).
+
+</details>
 
 ---
 
@@ -207,6 +239,7 @@ How the packages connect when combined end-to-end (any vertical slice can be ado
 ```mermaid
 flowchart TD
     PUB["Problem 5: @build-once-spa/npm-publisher (Topological Publish -> Injected npm Registry -> Consumer .npmrc Sync)"]
+    GOV["Problem 6: @build-once-spa/governance (RFC-001..004 Hard Gates, AI Stub/DAG Lint, PR & Cross-Repo Ticket Sync)"]
     CI["Problems 3 & 4: @build-once-spa/deploy-cli (check-quality, build once, stamp version.json, split-cache S3 deploy)"]
 
     subgraph AWS["Problems 2 & 3: @build-once-spa/cdk-spa-preview (Private Versioned S3 OAC + CloudFront JS 2.0)"]
@@ -225,6 +258,7 @@ flowchart TD
     end
 
     PUB -. optional library deps .-> CI
+    GOV -. deterministic PR & agent gates .-> CI
     CI --> S3
     EDGE --> VERIFY
     EDGE --> BOOT
@@ -269,7 +303,7 @@ npm run dev --workspace=@build-once-spa/example-vue-webpack                     
 npm run test:cdk
 npm run synth --workspace=@build-once-spa/example-cdk-app -- -c appName=my-portal -c env=dev
 
-# Plan topological npm publishing across all 7 packages (Changesets + npm-publisher)
+# Plan topological npm publishing across all 8 packages (Changesets + npm-publisher)
 npx build-once-spa-publish plan --packages-dir packages --scope @build-once-spa --skip-registry-check
 npm run changeset
 ```
@@ -288,8 +322,11 @@ packages/
 ├── vue-adapter/          # Problem 1 — Optional Vue 3 plugin, composable, $assetUrl & Vue Router base
 ├── cdk-spa-preview/      # Problems 2 & 3 — AWS CDK v2 construct & CloudFront JS 2.0 subpath/gate/canary router
 ├── deploy-cli/           # Problems 3 & 4 — CI-agnostic stamp, split-cache deploy plan, live verify & PR quality gate
-└── npm-publisher/        # Problem 5 — Injectable-registry topological npm publisher & consumer .npmrc sync CLI
+├── npm-publisher/        # Problem 5 — Injectable-registry topological npm publisher & consumer .npmrc sync CLI
+└── governance/           # Problems 4 & 6 — Deterministic RFC-001..004 scoring, AST lint, PR gate & multi-agent ticket sync
 examples/
+├── clinical-portal/      # Live Healthcare / HIPAA ABAC & PM-clear 7-probe boundary audit demo
+├── mission-console/      # Live Defense FMV 4-enclave air-gap & PM-clear boundary audit demo
 ├── react-webpack/        # React + Webpack 5 starter (async bootstrap pattern)
 ├── vue-webpack/          # Vue 3 + Webpack 5 starter (async bootstrap pattern)
 └── cdk-app/              # Deploy-ready AWS CDK v2 stack + aws-cdk-lib/assertions template tests
