@@ -1,0 +1,135 @@
+import { resolveBasePath, resolveStaticAssetUrl } from '@build-once-spa/runtime-base-path';
+import {
+  bindContainerDisplayMatrix,
+  bindLayoutDogfoodDrawer,
+  bindRolePerspectiveTabs,
+  createInitialDogfoodState,
+  detectDisplayDeviceContext,
+  type RolePerspectiveId,
+} from '../../shared/index.ts';
+import { bindPnlControls } from './pnlBindings.ts';
+import { drawCalibrationChart } from './pnlCalibrationChart.ts';
+import { drawIntradayPnlChart } from './pnlCharts.ts';
+import { DEFAULT_TICK_COUNT, generatePnlDatasets } from './pnlDataset.ts';
+import { aggregateColumnarStore, runLivePnlBenchmark } from './pnlEngine.ts';
+import { bindPnlMobileDrawer, bindPnlRovingTablists } from './pnlInteractions.ts';
+import { runPnlNetworkProbe, type PnlNetworkProof } from './pnlNetworkProof.ts';
+import { buildFilteredSortedIndices, buildHierarchyPivot } from './pnlPivot.ts';
+import { renderPnlExplorerHtml } from './pnlRender.ts';
+import type { ChartViewMode, PnlFilterState } from './pnlTypes.ts';
+import { bindVirtualGridScroll } from './pnlVirtualGrid.ts';
+
+/** Boots the clean-room 50K-row Financial PnL & Forecast Time-Series Explorer at /finance/. */
+export function mountPnlExplorer(rootEl: HTMLElement | null): void {
+  if (!rootEl) return;
+
+  const displayCtrl = bindContainerDisplayMatrix(rootEl, detectDisplayDeviceContext());
+  const dogfood = createInitialDogfoodState();
+  const dataset = generatePnlDatasets(DEFAULT_TICK_COUNT);
+  const deskPivot = buildHierarchyPivot(dataset.columnar);
+  const realBasePath = resolveBasePath();
+
+  const filter: PnlFilterState = {
+    region: 'ALL',
+    assetClass: 'ALL',
+    desk: 'ALL',
+    searchQuery: '',
+    sortKey: 'tickId',
+    sortDir: 'asc',
+  };
+
+  let chartMode: ChartViewMode = 'split';
+  let activeRole: RolePerspectiveId = 'staff';
+  let benchmark = runLivePnlBenchmark(dataset.rows, dataset.columnar, 4);
+  let versionSha = 'loading version.json...';
+
+  let pendingFocusSelector = '';
+  let cleanupDrawer: () => void = () => {};
+  let cleanupDogfood: () => void = () => {};
+  let disposeVirtual: () => void = () => {};
+
+  let networkProof: PnlNetworkProof = {
+    brokenUrl: '/assets/pnl-explorer.js',
+    brokenHttpStatus: 'probing...',
+    liveUrl: resolveStaticAssetUrl('assets/pnl-explorer.js', { basePath: realBasePath }),
+    liveHttpStatus: 'probing...',
+    liveBytes: 0,
+    liveSha256: 'computing...',
+  };
+
+  const render = (): void => {
+    cleanupDrawer();
+    cleanupDogfood();
+    disposeVirtual();
+
+    const browserPathname = typeof location !== 'undefined' ? location.pathname : realBasePath;
+    const aggregation = aggregateColumnarStore(dataset.columnar, filter);
+    const filteredIndices = buildFilteredSortedIndices(dataset.columnar, filter);
+
+    rootEl.innerHTML = renderPnlExplorerHtml({
+      totalRows: dataset.columnar.length,
+      filter,
+      chartMode,
+      aggregation,
+      deskPivot,
+      benchmark,
+      networkProof,
+      browserPathname,
+      versionSha,
+      activeRole,
+      layout: displayCtrl.getLayout(),
+      dogfood,
+    });
+
+    const vgrid = bindVirtualGridScroll(
+      rootEl.querySelector<HTMLElement>('#vgrid-viewport'),
+      rootEl.querySelector<HTMLElement>('#vgrid-spacer'),
+      rootEl.querySelector<HTMLElement>('#vgrid-rows'),
+      rootEl.querySelector<HTMLElement>('#vgrid-status'),
+      dataset.columnar,
+      () => filteredIndices,
+    );
+    disposeVirtual = vgrid.dispose;
+
+    drawIntradayPnlChart(rootEl.querySelector<HTMLCanvasElement>('#canvas-intraday-pnl'), aggregation.intradaySeries);
+    drawCalibrationChart(rootEl.querySelector<HTMLCanvasElement>('#canvas-calibration'), aggregation.calibrationBins);
+
+    bindPnlControls(rootEl, filter, {
+      onFilterChange: render,
+      onChartModeChange: (next) => { chartMode = next; render(); },
+      onRerunBenchmark: (scrollIntoView) => {
+        benchmark = runLivePnlBenchmark(dataset.rows, dataset.columnar, 8);
+        render();
+        if (scrollIntoView) rootEl.querySelector('#columnar-benchmark')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      },
+      onFocusRestore: (sel) => { pendingFocusSelector = sel; },
+    });
+
+    bindRolePerspectiveTabs(rootEl, (nextRole) => { activeRole = nextRole; render(); }, (sel) => { pendingFocusSelector = sel; });
+    bindPnlRovingTablists(rootEl, (sel) => { pendingFocusSelector = sel; });
+    cleanupDrawer = bindPnlMobileDrawer(rootEl);
+    cleanupDogfood = bindLayoutDogfoodDrawer(rootEl, displayCtrl, dogfood, render);
+
+    if (pendingFocusSelector) {
+      const el = rootEl.querySelector<HTMLElement>(pendingFocusSelector);
+      pendingFocusSelector = '';
+      el?.focus();
+    }
+  };
+
+  render();
+  void runPnlNetworkProbe(realBasePath).then((p) => { networkProof = p; render(); });
+
+  void globalThis
+    .fetch?.(resolveStaticAssetUrl('version.json', { basePath: realBasePath }))
+    .then((r) => (r.ok ? r.json() : null))
+    .then((d: { commitSha?: string; releaseId?: string } | null) => {
+      versionSha = d ? `${(d.commitSha || '').slice(0, 8)} (${d.releaseId || 'stamped'})` : 'local-finance-sha';
+      render();
+    })
+    .catch(() => { versionSha = 'offline-bundle'; render(); });
+}
+
+if (typeof document !== 'undefined') {
+  mountPnlExplorer(document.getElementById('pnl-root'));
+}

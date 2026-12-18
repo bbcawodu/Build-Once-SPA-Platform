@@ -7,7 +7,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](../../LICENSE)
 [![Node >= 22.18](https://img.shields.io/badge/Node-%3E%3D22.18-brightgreen.svg)](../../.nvmrc)
 
-**Jump to:** [**Quickstart →**](#quickstart) · [**Config Discovery & Precedence →**](#configuration-discovery--precedence) · [**Full Schema Reference →**](#governanceconfig-data-contract) · [**RFC-005 Opt-In Product Spec →**](#opt-in-rfc-005-product-spec-contract-specproduct-specjson) · [**5-State Delivery FSM →**](#deterministic-5-state-ticket-delivery-lifecycle-fsm-ticket-delivery) · [**Presets Matrix →**](#built-in-preset-expansions) · [**CLI Reference →**](#cli-commands-flags--env-vars) · [**Adapter Contract →**](#issuetrackeradapter-contract)
+**Jump to:** [**Quickstart →**](#quickstart) · [**Bring Your Own RFCs →**](#bring-your-own-rfcs-swapping-out-rfc-docs) · [**Config Discovery & Precedence →**](#configuration-discovery--precedence) · [**Full Schema Reference →**](#governanceconfig-data-contract) · [**RFC-005 Opt-In Product Spec →**](#opt-in-rfc-005-product-spec-contract-specproduct-specjson) · [**5-State Delivery FSM →**](#deterministic-5-state-ticket-delivery-lifecycle-fsm-ticket-delivery) · [**Presets Matrix →**](#built-in-preset-expansions) · [**CLI Reference →**](#cli-commands-flags--env-vars) · [**Adapter Contract →**](#issuetrackeradapter-contract)
 
 </div>
 
@@ -46,7 +46,7 @@ export default defineGovernanceConfig({
 
 `loadGovernanceConfig(rootDir, explicitPath?)` loads configuration deterministically. Higher layers override lower layers:
 
-1. **CLI flags** (e.g., `--min-lines 90`, `--ref v2.8`, `--no-ticket-required`)
+1. **CLI flags** (e.g., `--min-lines 90`, `--ref v2.16`, `--no-ticket-required`)
 2. **Environment variables** (`GOV_APP_ID`, `GOV_APP_PRIVATE_KEY`, `SYNC_TOKEN`, `GITHUB_TOKEN`, `PR_TITLE`, `PR_BODY`, `PR_AUTHOR`, `PR_HEAD_BRANCH`)
 3. **Explicit `--config <path>`** (if passed on the CLI)
 4. **Auto-discovered root config file** (first match wins):
@@ -75,7 +75,7 @@ All TypeScript interfaces are exported directly from `@build-once-spa/governance
 | `presets` | `readonly GovernancePresetName[]` | `['rfc-001']` | Union (dedupe) | Ordered preset IDs: `'rfc-001' \| 'zero-framework' \| 'spa-app' \| 'backend-service' \| 'docs-only'`. |
 | `lint` | `LintConfig` | `DEFAULT_LINT_CONFIG` | Deep merge | RFC-001/004 AST linter, boundary folders, forbidden imports, and §7.5 readability rules. |
 | `coverage` | `CoverageConfig` | `80 / 75 / 80` | Deep merge | Native Node test-runner coverage floors and test/file globs. |
-| `rfcScore` | `RfcScoreConfig` | `bbcawodu/engineering-rfcs@v2.7` | Deep merge | Executable RFC manifest coordinates, thresholds, and optional non-blocking AI advisory. |
+| `rfcScore` | `RfcScoreConfig` | `bbcawodu/engineering-rfcs@v2.16` | Deep merge | Executable RFC manifest coordinates, thresholds, and optional non-blocking AI advisory. |
 | `prPolicy` | `PrPolicyConfig` | `DEFAULT_PR_POLICY` | Deep merge | PR template, body sections, Conventional Commit titles, diff budgets, publish safety, and ticket linkage. |
 | `ticketSync` | `TicketSyncConfig` | `DEFAULT_TICKET_SYNC_POLICY` | Deep merge | Issue tracker API coordinates, parent Epic rollup, Projects v2 sync, and weekly drift audit. |
 
@@ -110,7 +110,7 @@ All TypeScript interfaces are exported directly from `@build-once-spa/governance
 | Field | Type | Default | Merge | Description |
 | :--- | :--- | :--- | :--- | :--- |
 | `rfcScore.rfcRepo` | `string` | `'bbcawodu/engineering-rfcs'` | Replace | GitHub `owner/repo` hosting the compiled `rfc-manifest.json`. |
-| `rfcScore.rfcRef` | `string` | `'v2.7'` | Replace | Pinned Git tag or commit SHA (floating branches like `main` are rejected in hard-gate mode unless `--allow-floating-ref` is passed). |
+| `rfcScore.rfcRef` | `string` | `'v2.16'` | Replace | Pinned Git tag or commit SHA (floating branches like `main` are rejected in hard-gate mode unless `--allow-floating-ref` is passed). |
 | `rfcScore.rawBaseUrl` | `string` | `'https://raw.githubusercontent.com'` | Replace | Base URL for raw manifest fetches (override for GitHub Enterprise / internal mirrors). |
 | `rfcScore.manifestPath` | `string` | `'rules/rfc-manifest.json'` | Replace | Path inside `rfcRepo` to the compiled JSON rule manifest. |
 | `rfcScore.baseRef` | `string` | `'origin/main'` | Replace | Git diff base ref used to scope evaluation to changed files (unless `--all` is set). |
@@ -179,6 +179,158 @@ All TypeScript interfaces are exported directly from `@build-once-spa/governance
 | `ticketSync.driftAudit.maxOpenHoursAfterMerge` | `number` | `24` | Replace | Grace window (hours) before an open issue with a merged linked PR flags `OPEN_ISSUE_WITH_MERGED_PR`. |
 | `ticketSync.driftAudit.ignoreRepos` | `readonly string[]` | `[]` | Union (dedupe) | `owner/repo` slugs skipped during org-wide drift audits. |
 | `ticketSync.driftAudit.ignoreLabels` | `readonly string[]` | `['chore:no-ticket', 'hotfix', 'dependencies']` | Union (dedupe) | PR/issue labels excluded from drift anomaly reporting. |
+
+---
+
+## Bring Your Own RFCs (Swapping Out RFC Docs)
+
+`@build-once-spa/governance` never hardcodes you to `bbcawodu/engineering-rfcs`. `loadRfcManifest` (`src/rfc/rfcManifestLoader.ts`) resolves your executable rule manifest in deterministic precedence order (`--rfc-source` / `RFC_SOURCE` > `--rfc-repo` / `RFC_REPO` + `--ref` / `RFC_REF` > `build-once-spa.config.ts` > `DEFAULT_RFC_SOURCE_CONFIG`) with built-in offline fallback (`FM-4`) and immutable-ref enforcement (`FM-1`).
+
+### 4 Supported RFC Injection Modes
+
+#### Mode 1 — Custom Public or Org GitHub Repository (`build-once-spa.config.ts`)
+
+Point `rfcScore.rfcRepo` and a pinned immutable tag/SHA (`rfcRef`) to your own company's RFC repository:
+
+```ts
+import { defineGovernanceConfig } from '@build-once-spa/governance';
+
+export default defineGovernanceConfig({
+  presets: ['rfc-001', 'spa-app'],
+  rfcScore: {
+    rfcRepo: 'acme-corp/engineering-rfcs',
+    rfcRef: 'v1.4.0',
+    manifestPath: 'rules/rfc-manifest.json',
+    failUnder: 90,
+    warnUnder: 95,
+  },
+});
+```
+
+#### Mode 2 — Private GitHub Enterprise / Internal Artifact Mirror (`rawBaseUrl` + `manifestPath`)
+
+Override `rawBaseUrl` (or pass `--raw-base-url` + `--manifest-path`) to fetch manifests from GitHub Enterprise Server, GitLab Raw, Artifactory, or an internal S3/CDN mirror:
+
+```bash
+npx build-once-gov rfc-score \
+  --root . \
+  --rfc-repo platform-eng/architecture-rfcs \
+  --ref v3.2.0 \
+  --raw-base-url https://git.corp.internal/raw \
+  --manifest-path standards/rfc-manifest.json \
+  --strict-remote
+```
+
+#### Mode 3 — Local Repo File or Air-Gapped CI (`--rfc-source` / `RFC_SOURCE`)
+
+For air-gapped networks, monorepo-embedded standards, or iterating on new rules before tagging a release, pass a local relative/absolute path (or direct `https://` URL) via `--rfc-source` or the `RFC_SOURCE` environment variable (zero network calls made when pointing to a local file):
+
+```bash
+# CLI flag (repo-relative path)
+npx build-once-gov rfc-score --root . --rfc-source ./org-rfcs/rfc-manifest.json --base origin/main
+
+# Or via environment variable (works identically in air-gapped CI runners)
+RFC_SOURCE=./org-rfcs/rfc-manifest.json npx build-once-gov rfc-score --root . --base origin/main
+```
+
+#### Mode 4 — Reusable GitHub Actions Workflow (`reusable-rfc-compliance.yml`)
+
+Inject your organization's RFC repository and pinned tag once in your caller workflow:
+
+```yaml
+jobs:
+  rfc-compliance:
+    uses: build-once-spa/Build-Once-SPA-Platform/.github/workflows/reusable-rfc-compliance.yml@main
+    with:
+      rfc-repo: acme-corp/engineering-rfcs
+      rfc-ref: v1.4.0
+      fail-under: 85
+      warn-under: 95
+```
+
+### `rfc-manifest.json` Schema Data Contract
+
+Source-verified against `RfcManifest`, `RfcManifestThresholds`, and `RfcRuleSpec` (`src/rfc/rfcScoreTypes.ts`), `loadRfcManifest` (`src/rfc/rfcManifestLoader.ts`), and `runRfcScore` (`src/rfc/rfcScoreEngine.ts`):
+
+#### Top-Level Manifest Fields (`RfcManifest`)
+
+| Field | Type | Required | Default *(when omitted)* | Semantics |
+| :--- | :--- | :---: | :--- | :--- |
+| `schemaVersion` | `string` | No | `'1.0'` | Schema contract version string. |
+| `version` | `string` | No | `'unknown'` | Human-readable manifest release tag (e.g. `'v2.16'`), stamped into PR scorecards and SARIF reports. |
+| `name` | `string` | No | `'Custom RFC Manifest'` | Display name of your organization's RFC suite. |
+| `description` | `string` | No | `undefined` | Optional summary of included RFC documents. |
+| `homepage` | `string` | No | `undefined` | Optional link to your internal RFC portal or repository. |
+| `defaultThresholds.failUnder` | `number` | No | `85` | Default score (`0–100`) below which `rfc-score` fails (`exit 422`); overridable via CLI/config. |
+| `defaultThresholds.warnUnder` | `number` | No | `95` | Default score below which `rfc-score` reports `warn` status while still passing `>= failUnder`. |
+| `defaultThresholds.failOnMust` | `boolean` | No | `true` | When `true`, any deterministic `tier: 'MUST'` violation fails the gate regardless of score. |
+| `rules` | `readonly RfcRuleSpec[]` | **Yes** | — | Required non-empty array of executable rules (loader throws if missing or not an array). |
+
+#### Per-Rule Fields (`rules[]` — `RfcRuleSpec`)
+
+| Field | Type | Required | Description & Exact Allowed Values |
+| :--- | :--- | :---: | :--- |
+| `id` | `string` | **Yes** | Unique rule identifier reported in SARIF & scorecards (e.g. `ACME-001-NO-ANY`). |
+| `rfc` | `string` | **Yes** | Parent RFC grouping key used for the scorecard breakdown (e.g. `RFC-001`, `ACME-SEC-01`). |
+| `section` | `string` | **Yes** | Clause/section label displayed alongside findings (e.g. `§10.4`, `Section 3.2`). |
+| `title` | `string` | **Yes** | Concise rule title printed in pattern findings and SARIF rule metadata. |
+| `docUrl` | `string` | **Yes** | Direct link to the governing RFC clause rendered in PR scorecard comments. |
+| `tier` | `'MUST' \| 'SHOULD' \| 'MAY'` | **Yes** | RFC 2119 severity. Deterministic `MUST` rules set `blocking: true` unless `--warn-only` is passed. |
+| `weight` | `number` | **Yes** | Score penalty points subtracted per triggered rule (bounded per-rule in `computeDeterministicPenalty`). |
+| `appliesTo` | `readonly string[]` | **Yes** | Glob patterns (`**`, `*`, `?`) scoping which changed files the rule evaluates (e.g. `['src/**/*.ts']`). |
+| `exclude` | `readonly string[]` | No | Optional glob patterns excluded from `appliesTo` (e.g. `['**/*.d.ts', '**/__tests__/**']`). |
+| `engine` | `'ast' \| 'file-metric' \| 'pattern' \| 'graph' \| 'semantic'` | **Yes** | Evaluation engine: deterministic (`ast`, `file-metric`, `pattern`, `graph`) or strictly non-blocking advisory (`semantic`, runs only with `--ai-advisory`, `FM-2`). |
+| `astRule` | `string` | When `engine: 'ast'` | Exact built-in AST rule key mapped by `classifyAstViolation`: `'no-any'`, `'no-ts-suppression'`, `'no-double-cast'`, `'no-platform-leak'`, `'selector-only-state'`, `'no-empty-catch'`, `'no-controller-env'`, `'semantic-readability'`. |
+| `metric` | `'max-loc'` | When `engine: 'file-metric'` | File metric evaluated against `threshold` (line count). |
+| `threshold` | `number` | When `engine: 'file-metric'` | Maximum allowed lines of code before emitting a finding (e.g. `250` for `MUST`, `150` for `SHOULD`). |
+| `pattern` | `string` | When `engine: 'pattern'` | JavaScript RegExp source compiled with `'gm'` flags and tested line-by-line (e.g. banning `TODO: implement` or wildcard IAM). |
+| `graphRule` | `'no-cycles'` | When `engine: 'graph'` | Enforces strictly acyclic module and workspace package dependency graphs (DAG). |
+| `rubric` | `string` | When `engine: 'semantic'` | Advisory review prompt evaluated only when `--ai-advisory` is enabled (never blocks merge, `0` score penalty). |
+| `why` | `string` | **Yes** | Plain-language rationale explaining the failure mode prevented by this rule. |
+| `fixSuggestion` | `string` | **Yes** | Concrete actionable remediation printed in PR comments and SARIF annotations. |
+
+#### Minimal Custom `org-rfcs/rfc-manifest.json` Example
+
+```json
+{
+  "schemaVersion": "1.0",
+  "version": "v1.0.0",
+  "name": "Acme Engineering Standards",
+  "defaultThresholds": { "failUnder": 85, "warnUnder": 95, "failOnMust": true },
+  "rules": [
+    {
+      "id": "ACME-001-NO-ANY",
+      "rfc": "ACME-001",
+      "section": "Section 2.1",
+      "title": "Forbid explicit TypeScript any",
+      "docUrl": "https://git.corp.internal/acme/rfcs/blob/v1.0.0/acme-001.md#21",
+      "tier": "MUST",
+      "weight": 15,
+      "appliesTo": ["src/**/*.ts"],
+      "exclude": ["**/*.d.ts", "**/__tests__/**"],
+      "engine": "ast",
+      "astRule": "no-any",
+      "why": "Explicit any disables compile-time contract validation.",
+      "fixSuggestion": "Use unknown plus a runtime type guard or an explicit interface."
+    },
+    {
+      "id": "ACME-002-NO-CONSOLE-LOG",
+      "rfc": "ACME-002",
+      "section": "Section 4.3",
+      "title": "Forbid raw console.log in production services",
+      "docUrl": "https://git.corp.internal/acme/rfcs/blob/v1.0.0/acme-002.md#43",
+      "tier": "SHOULD",
+      "weight": 5,
+      "appliesTo": ["src/**/*.ts"],
+      "exclude": ["**/__tests__/**"],
+      "engine": "pattern",
+      "pattern": "\\bconsole\\.log\\s*\\(",
+      "why": "Unstructured console.log bypasses JSON correlation IDs and log severity filtering.",
+      "fixSuggestion": "Route logs through the injected structured logger."
+    }
+  ]
+}
+```
 
 ---
 

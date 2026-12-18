@@ -1,4 +1,4 @@
-import { DISPLAY_MATRIX_STYLES } from '../../shared/index.ts';
+import { DISPLAY_MATRIX_STYLES, LAYOUT_DOGFOOD_STYLES } from '../../shared/index.ts';
 import { MISSION_BASE_STYLES } from './missionBaseStyles.ts';
 
 /** Linear/Stripe-grade obsidian enterprise stylesheet for the GovCloud & Flight-Test FMV console. */
@@ -116,4 +116,5 @@ export const MISSION_CONSOLE_STYLES = `${MISSION_BASE_STYLES}
     button:focus-visible, select:focus-visible, a:focus-visible, input:focus-visible, summary:focus-visible { outline: 2px solid Highlight; outline-offset: 2px; box-shadow: none; }
   }
 ${DISPLAY_MATRIX_STYLES}
+${LAYOUT_DOGFOOD_STYLES}
 `;

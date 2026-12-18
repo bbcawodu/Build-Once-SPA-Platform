@@ -1,6 +1,6 @@
 {
   "schemaVersion": "1.0",
-  "product": "Build-Once-SPA-Platform Interactive Demos (Clinical Portal & Defense FMV Console)",
+  "product": "Build-Once-SPA-Platform Interactive Demos (Clinical Portal, Defense FMV Console & Financial PnL Explorer)",
   "surfaces": ["desktop-web", "mobile-web", "demo"],
   "invariants": [
     {
@@ -45,6 +45,17 @@
       "verification": {
         "testFile": "tests/integration/missionConsole.test.ts",
         "testTag": "SPEC-BIZ-002"
+      }
+    },
+    {
+      "id": "SPEC-BIZ-003",
+      "category": "business",
+      "title": "Financial PnL Explorer 50K deterministic columnar parity, calibration curve & virtualized grid",
+      "contract": "Financial PnL Explorer generates 50,000 deterministic clean-room synthetic ticks, proves naive row-loop vs. columnar TypedArray numerical equivalence (< 1e-6 USD), computes valid 10-decile calibration / Brier / Log-Loss metrics, and renders a virtualized grid with ~26 mounted DOM rows.",
+      "blocking": true,
+      "verification": {
+        "testFile": "tests/integration/pnlExplorer.test.ts",
+        "testTag": "SPEC-BIZ-003"
       }
     },
     {

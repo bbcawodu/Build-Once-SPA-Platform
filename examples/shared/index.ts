@@ -33,3 +33,23 @@ export {
   type ResolveDisplayLayoutOptions,
   type ResolvedDisplayLayout,
 } from './displayMatrixTypes.ts';
+export { bindLayoutDogfoodDrawer, bindRolePerspectiveTabs } from './layoutDogfoodBind.ts';
+export { runLiveContainmentSweep } from './layoutDogfoodSweep.ts';
+export {
+  renderDogfoodTriggerButton,
+  renderLayoutDogfoodDrawer,
+  renderRolePerspectiveSection,
+} from './layoutDogfoodRender.ts';
+export { LAYOUT_DOGFOOD_STYLES } from './layoutDogfoodStyles.ts';
+export {
+  DOGFOOD_DEVICE_PRESETS,
+  createInitialDogfoodState,
+  type ContainmentSweepResult,
+  type DevicePresetSpec,
+  type DogfoodDrawerState,
+  type RolePerspectiveId,
+  type RolePerspectiveMetric,
+  type RolePerspectiveTab,
+} from './layoutDogfoodTypes.ts';
+export { CLINICAL_PERSPECTIVES, DEFENSE_PERSPECTIVES } from './perspectivePresets.ts';
+export { FINANCE_PERSPECTIVES } from './perspectivePresetsFinance.ts';

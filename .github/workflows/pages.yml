@@ -26,8 +26,10 @@ jobs:
       - run: npm ci
       - run: npm run build
       - run: mkdir -p examples/clinical-portal/dist/defense && cp -R examples/mission-console/dist/. examples/clinical-portal/dist/defense/
+      - run: mkdir -p examples/clinical-portal/dist/finance && cp -R examples/pnl-explorer/dist/. examples/clinical-portal/dist/finance/
       - run: node packages/deploy-cli/bin/cli.mjs stamp-static --dist examples/clinical-portal/dist --platform github-pages --base-path /Build-Once-SPA-Platform/
       - run: node packages/deploy-cli/bin/cli.mjs stamp-static --dist examples/clinical-portal/dist/defense --platform github-pages --base-path /Build-Once-SPA-Platform/defense/
+      - run: node packages/deploy-cli/bin/cli.mjs stamp-static --dist examples/clinical-portal/dist/finance --platform github-pages --base-path /Build-Once-SPA-Platform/finance/
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
@@ -45,7 +47,7 @@ jobs:
         uses: actions/deploy-pages@v4
 
   post-deploy-regression:
-    name: Post-Deploy Live Regression (Clinical Portal & Defense FMV)
+    name: Post-Deploy Live Regression (Clinical, Defense FMV & Finance PnL)
     needs: deploy
     runs-on: ubuntu-latest
     steps:
@@ -78,3 +80,14 @@ jobs:
             --browser \
             --expect-selector '[role="tablist"]' \
             --ignore-url-pattern /assets/mission-console.js
+      - name: Verify live Financial PnL & Forecast Explorer deployment
+        run: |
+          node packages/deploy-cli/bin/cli.mjs verify \
+            --url "https://build-once-spa.github.io/Build-Once-SPA-Platform/finance/" \
+            --platform github-pages \
+            --expected-sha "$GITHUB_SHA" \
+            --retry-attempts 12 \
+            --retry-delay-ms 5000 \
+            --browser \
+            --expect-selector '[role="tablist"]' \
+            --ignore-url-pattern /assets/pnl-explorer.js

@@ -31,7 +31,7 @@ export function bindRovingTablists(
 ): void {
   rootEl.querySelectorAll<HTMLElement>('[role="tablist"]').forEach((tablist) => {
     const tabs = Array.from(tablist.querySelectorAll<HTMLButtonElement>('[role="tab"]'));
-    if (tabs.length < 2) return;
+    if (tabs.length < 2 || tabs[0]?.dataset['roleTab']) return;
 
     tablist.addEventListener('keydown', (e: KeyboardEvent) => {
       const idx = tabs.indexOf(e.target as HTMLButtonElement);

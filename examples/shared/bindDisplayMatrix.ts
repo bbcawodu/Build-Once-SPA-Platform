@@ -38,12 +38,15 @@ export interface DisplayMatrixBindOptions {
   ) => DisplayMatrixResizeObserverLike;
 }
 
-/** Live controller returned by bindContainerDisplayMatrix for toggling strictBinding and explicit/continuous overrides. */
+/** Live controller returned by bindContainerDisplayMatrix for toggling strictBinding, DeviceContext, and overrides. */
 export interface DisplayMatrixController {
   getLayout(): ResolvedDisplayLayout;
+  getDeviceContext(): DisplayDeviceContext;
   setStrictBinding(enabled: boolean): ResolvedDisplayLayout;
   setOverrideMode(mode: DisplayLayoutMode | null): ResolvedDisplayLayout;
   setOverrideScale(scale01: number | null): ResolvedDisplayLayout;
+  setDeviceContext(next: DisplayDeviceContext | null): ResolvedDisplayLayout;
+  setSimulatedViewport(dims: ContainerDimensions | null): ResolvedDisplayLayout;
   sync(): ResolvedDisplayLayout;
   disconnect(): void;
 }
@@ -92,11 +95,13 @@ export function bindContainerDisplayMatrix(
   const querySearch = options.querySearch ?? (typeof location !== 'undefined' ? location.search : '');
   const query = parseLayoutQueryParams(querySearch);
 
+  let activeDeviceContext: DisplayDeviceContext = deviceContext;
+  let simulatedViewport: ContainerDimensions | null = null;
   let overrideMode: DisplayLayoutMode | null = options.overrideMode ?? null;
   let overrideScale: number | null = options.overrideScale ?? null;
   let strictBinding = resolveInitialStrictFlag(options, query);
 
-  let currentLayout: ResolvedDisplayLayout = resolveDisplayLayout(deviceContext, measureContainer(containerEl), {
+  let currentLayout: ResolvedDisplayLayout = resolveDisplayLayout(activeDeviceContext, measureContainer(containerEl), {
     strictBinding,
     overrideMode,
     overrideScale,
@@ -104,22 +109,29 @@ export function bindContainerDisplayMatrix(
   });
 
   const apply = (dims?: ContainerDimensions): ResolvedDisplayLayout => {
-    const resolved = resolveDisplayLayout(deviceContext, dims ?? measureContainer(containerEl), {
+    const effectiveDims = !strictBinding && simulatedViewport ? simulatedViewport : (dims ?? measureContainer(containerEl));
+    const effectiveDevice = strictBinding ? deviceContext : activeDeviceContext;
+    const resolved = resolveDisplayLayout(effectiveDevice, effectiveDims, {
       strictBinding,
       overrideMode,
       overrideScale,
       querySearch,
     });
 
-    currentLayout = resolved;
-    stampElementAttributes(containerEl, resolved);
+    const isSimOverride = !strictBinding && (simulatedViewport !== null || effectiveDevice !== deviceContext);
+    const finalLayout: ResolvedDisplayLayout = isSimOverride && !resolved.isOverridden
+      ? { ...resolved, isOverridden: true, overrideSource: 'api' }
+      : resolved;
+
+    currentLayout = finalLayout;
+    stampElementAttributes(containerEl, finalLayout);
 
     if (typeof document !== 'undefined' && document.documentElement && document.documentElement !== containerEl) {
-      stampElementAttributes(document.documentElement, resolved);
+      stampElementAttributes(document.documentElement, finalLayout);
     }
 
-    options.onChange?.(resolved);
-    return resolved;
+    options.onChange?.(finalLayout);
+    return finalLayout;
   };
 
   let disconnectObserver: (() => void) | null = null;
@@ -151,8 +163,13 @@ export function bindContainerDisplayMatrix(
 
   return {
     getLayout: () => currentLayout,
+    getDeviceContext: () => (strictBinding ? deviceContext : activeDeviceContext),
     setStrictBinding: (enabled: boolean) => {
       strictBinding = enabled;
+      if (enabled) {
+        activeDeviceContext = deviceContext;
+        simulatedViewport = null;
+      }
       return apply();
     },
     setOverrideMode: (mode: DisplayLayoutMode | null) => {
@@ -161,6 +178,19 @@ export function bindContainerDisplayMatrix(
     },
     setOverrideScale: (scale01: number | null) => {
       overrideScale = scale01;
+      if (scale01 !== null) simulatedViewport = null;
+      return apply();
+    },
+    setDeviceContext: (next: DisplayDeviceContext | null) => {
+      activeDeviceContext = next ?? deviceContext;
+      return apply();
+    },
+    setSimulatedViewport: (dims: ContainerDimensions | null) => {
+      simulatedViewport = dims;
+      if (dims !== null) {
+        overrideMode = null;
+        overrideScale = null;
+      }
       return apply();
     },
     sync: () => apply(),

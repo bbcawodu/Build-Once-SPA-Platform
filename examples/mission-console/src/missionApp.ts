@@ -1,5 +1,12 @@
 import { resolveBasePath, resolveStaticAssetUrl } from '@build-once-spa/runtime-base-path';
-import { bindContainerDisplayMatrix, detectDisplayDeviceContext } from '../../shared/index.ts';
+import {
+  bindContainerDisplayMatrix,
+  bindLayoutDogfoodDrawer,
+  bindRolePerspectiveTabs,
+  createInitialDogfoodState,
+  detectDisplayDeviceContext,
+  type RolePerspectiveId,
+} from '../../shared/index.ts';
 import { drawFmvSensorFrame } from './fmvCanvasRenderer.ts';
 import { runMissionNetworkProbe, type MissionNetworkProof } from './liveNetworkProof.ts';
 import { bindMissionEnclaveActions, bindRoiCalculator, buildEnclaveBrowserPath } from './missionActionBindings.ts';
@@ -29,7 +36,9 @@ function createInitialState(): MissionConsoleState {
 export function mountMissionConsole(rootEl: HTMLElement | null): void {
   if (!rootEl) return;
 
-  bindContainerDisplayMatrix(rootEl, detectDisplayDeviceContext());
+  const displayCtrl = bindContainerDisplayMatrix(rootEl, detectDisplayDeviceContext());
+  const dogfood = createInitialDogfoodState();
+  let activeRole: RolePerspectiveId = 'staff';
 
   const state = createInitialState();
   const realBasePath = resolveBasePath();
@@ -38,6 +47,7 @@ export function mountMissionConsole(rootEl: HTMLElement | null): void {
 
   let pendingFocusSelector = '';
   let cleanupDrawer: () => void = () => {};
+  let cleanupDogfood: () => void = () => {};
   let networkProof: MissionNetworkProof = {
     brokenUrl: '/assets/mission-console.js', brokenHttpStatus: 'probing...',
     liveHttpStatus: 'probing...', liveBytes: 0, liveSha256: 'computing...',
@@ -51,6 +61,7 @@ export function mountMissionConsole(rootEl: HTMLElement | null): void {
   const render = (): void => {
     stopLoop();
     cleanupDrawer();
+    cleanupDogfood();
 
     const browserPathname = typeof location !== 'undefined'
       ? `${location.pathname}${location.hash}`
@@ -69,6 +80,7 @@ export function mountMissionConsole(rootEl: HTMLElement | null): void {
       resolvedBasePath: simulatedBase, browserPathname, assetUrl, versionSha: state.versionSha, networkProof,
       previewUnlocked: state.previewUnlocked, activeSourceId: state.activeSourceId, activeClipLabel: state.activeClipLabel,
       isPlaying: state.isPlaying, markers: state.markers, calcEnclaves: state.calcEnclaves, calcReleasesPerMonth: state.calcReleasesPerMonth,
+      activeRole, layout: displayCtrl.getLayout(), dogfood,
     });
 
     const canvas = rootEl.querySelector('#fmv-canvas') as HTMLCanvasElement | null;
@@ -111,8 +123,12 @@ export function mountMissionConsole(rootEl: HTMLElement | null): void {
     bindMissionEnclaveActions(rootEl, state, realBasePath, render);
     bindFmvTransport(rootEl, state, video, seekTo, render);
     bindRoiCalculator(rootEl, state);
+
+    bindRolePerspectiveTabs(rootEl, (nextRole) => { activeRole = nextRole; render(); }, (sel) => { pendingFocusSelector = sel; });
     bindMissionRovingTablists(rootEl, (sel) => { pendingFocusSelector = sel; });
+
     cleanupDrawer = bindMissionDrawerAndEscape(rootEl);
+    cleanupDogfood = bindLayoutDogfoodDrawer(rootEl, displayCtrl, dogfood, render);
     paintFrame();
 
     if (pendingFocusSelector) {

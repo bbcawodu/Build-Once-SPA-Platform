@@ -247,6 +247,17 @@ describe('Deterministic Container-Aware Display Matrix (DeviceContext x Containe
     assert.equal(fake.attrs.get('data-layout-strict'), 'true');
     assert.equal(fake.attrs.get('data-layout-override'), 'false');
 
+    ctrl.setStrictBinding(false);
+    ctrl.setDeviceContext(TV);
+    ctrl.setSimulatedViewport({ width: 1920, height: 1080 });
+    assert.equal(fake.attrs.get('data-layout-mode'), 'tv-10ft');
+    assert.equal(fake.attrs.get('data-layout-override'), 'true');
+    assert.equal(ctrl.getDeviceContext().clientClass, 'tv');
+
+    ctrl.setStrictBinding(true);
+    assert.equal(fake.attrs.get('data-layout-mode'), 'desktop-standard');
+    assert.equal(ctrl.getDeviceContext().clientClass, 'desktop');
+
     ctrl.disconnect();
     assert.equal(disconnected, true);
   });
