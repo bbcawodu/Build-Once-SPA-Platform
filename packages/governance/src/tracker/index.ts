@@ -31,6 +31,14 @@ export type {
   ApplyDeliveryTransitionReport,
   DeliveryIssueActionResult,
 } from './deliveryGithub.ts';
+export {
+  DELIVERY_STATE_TO_PROJECT_STATUS,
+  syncIssueProjectV2Status,
+} from './deliveryProjectSync.ts';
+export type {
+  SyncIssueProjectV2StatusOptions,
+  SyncIssueProjectV2StatusResult,
+} from './deliveryProjectSync.ts';
 export { auditTicketDrift, formatDriftAuditMarkdown } from './auditTicketDrift.ts';
 export {
   createGitHubAppJwt,

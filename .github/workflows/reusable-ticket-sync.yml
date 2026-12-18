@@ -31,6 +31,10 @@ on:
         description: Comma-separated issue numbers for ticket-delivery mode
         type: string
         default: ""
+      source-text:
+        description: Optional PR title/body or commit text used to extract linked issue numbers when delivery-issues is empty
+        type: string
+        default: ""
       commit-sha:
         description: Optional commit SHA for ticket-delivery audit comments
         type: string
@@ -120,9 +124,15 @@ jobs:
           SYNC_TOKEN: ${{ secrets.SYNC_TOKEN || github.token }}
           TARGET_REPO: ${{ inputs.repo || github.repository }}
           COMMIT_SHA: ${{ inputs.commit-sha || github.sha }}
+          SOURCE_TEXT: ${{ inputs.source-text }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
-          ARGS=(ticket-delivery --event "${{ inputs.delivery-event }}" --repo "$TARGET_REPO" --issues "${{ inputs.delivery-issues }}" --sha "$COMMIT_SHA" --run-url "$RUN_URL")
+          ARGS=(ticket-delivery --event "${{ inputs.delivery-event }}" --repo "$TARGET_REPO" --sha "$COMMIT_SHA" --run-url "$RUN_URL")
+          if [ -n "${{ inputs.delivery-issues }}" ]; then
+            ARGS+=(--issues "${{ inputs.delivery-issues }}")
+          elif [ -n "$SOURCE_TEXT" ]; then
+            ARGS+=(--text "$SOURCE_TEXT")
+          fi
           if [ -n "${{ inputs.live-url }}" ]; then ARGS+=(--live-url "${{ inputs.live-url }}"); fi
           if [ -n "${{ inputs.package-spec }}" ]; then ARGS+=(--package "${{ inputs.package-spec }}"); fi
           if [ -n "${{ inputs.failure-reason }}" ]; then ARGS+=(--reason "${{ inputs.failure-reason }}"); fi

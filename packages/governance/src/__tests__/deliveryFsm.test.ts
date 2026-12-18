@@ -5,11 +5,13 @@ import {
   DELIVERY_EVENTS,
   DELIVERY_LABEL_SPECS,
   DELIVERY_STATES,
+  DELIVERY_STATE_TO_PROJECT_STATUS,
   applyDeliveryTransitionToGithub,
   computeDeliveryTransition,
   dispatchGovernanceCli,
   extractDeliveryIssueNumbers,
   resolveCurrentDeliveryState,
+  syncIssueProjectV2Status,
 } from '../index.ts';
 import type { ApplyDeliveryTransitionOptions, TrackerFetchLike } from '../index.ts';
 
@@ -330,6 +332,194 @@ describe('deterministic 5-state ticket delivery lifecycle FSM', () => {
         'org/repo',
       ]);
       assert.equal(missingIssues.statusCode, 400);
+    });
+  });
+
+  describe('syncIssueProjectV2Status (6-Column GitHub Projects v2 FSM Sync)', () => {
+    it('should map all 5 delivery states to canonical GitHub Projects v2 Status column names', () => {
+      assert.deepEqual(DELIVERY_STATE_TO_PROJECT_STATUS, {
+        'delivery:in-progress': 'In Progress',
+        'delivery:merged-pending-prod': 'Merged (Pending Prod)',
+        'delivery:verification-failed': 'Verification Failed',
+        'delivery:remediating': 'Remediating',
+        'delivery:live-verified': 'Live Verified',
+      });
+    });
+
+    it('should sync multiple linked Project v2 boards while skipping boards without matching Status options', async () => {
+      const mutations: Array<Record<string, unknown>> = [];
+      const mockFetch: TrackerFetchLike = async (_url, init) => {
+        const parsed = JSON.parse(init?.body ?? '{}') as { query: string; variables: Record<string, unknown> };
+        if (parsed.query.includes('projectItems')) {
+          return {
+            ok: true,
+            status: 200,
+            async text() {
+              return JSON.stringify({
+                data: {
+                  repository: {
+                    issue: {
+                      projectItems: {
+                        nodes: [
+                          {
+                            id: 'PVTI_1',
+                            project: {
+                              id: 'PVT_ORG',
+                              field: {
+                                id: 'PVTSSF_1',
+                                options: [
+                                  { id: 'opt_in_prog', name: 'In Progress' },
+                                  { id: 'opt_live', name: 'Live Verified' },
+                                ],
+                              },
+                            },
+                          },
+                          {
+                            id: 'PVTI_2',
+                            project: {
+                              id: 'PVT_PERSONAL',
+                              field: {
+                                id: 'PVTSSF_2',
+                                options: [{ id: 'opt_live_2', name: 'Live Verified' }],
+                              },
+                            },
+                          },
+                          {
+                            id: 'PVTI_LEGACY',
+                            project: {
+                              id: 'PVT_OLD',
+                              field: {
+                                id: 'PVTSSF_OLD',
+                                options: [{ id: 'opt_done', name: 'Done' }],
+                              },
+                            },
+                          },
+                        ],
+                      },
+                    },
+                  },
+                },
+              });
+            },
+          };
+        }
+
+        mutations.push(parsed.variables);
+        return { ok: true, status: 200, async text() { return JSON.stringify({ data: { updateProjectV2ItemFieldValue: { projectV2Item: { id: parsed.variables['itemId'] } } } }); } };
+      };
+
+      const res = await syncIssueProjectV2Status({
+        owner: 'build-once-spa',
+        repo: 'Build-Once-SPA-Platform',
+        issueNumber: 2,
+        nextState: 'delivery:live-verified',
+        token: 'app-tok',
+        fetchImpl: mockFetch,
+      });
+
+      assert.equal(res.syncedProjects, 2);
+      assert.equal(res.skippedReason, undefined);
+      assert.deepEqual(mutations, [
+        { projectId: 'PVT_ORG', itemId: 'PVTI_1', fieldId: 'PVTSSF_1', optionId: 'opt_live' },
+        { projectId: 'PVT_PERSONAL', itemId: 'PVTI_2', fieldId: 'PVTSSF_2', optionId: 'opt_live_2' },
+      ]);
+    });
+
+    it('should fail safe without throwing when token lacks project scope (HTTP 403 or GraphQL FORBIDDEN)', async () => {
+      const http403 = await syncIssueProjectV2Status({
+        owner: 'org',
+        repo: 'repo',
+        issueNumber: 5,
+        nextState: 'delivery:in-progress',
+        fetchImpl: async () => ({ ok: false, status: 403, async text() { return '{}'; } }),
+      });
+      assert.equal(http403.syncedProjects, 0);
+      assert.match(http403.skippedReason ?? '', /HTTP 403/);
+
+      const gqlForbidden = await syncIssueProjectV2Status({
+        owner: 'org',
+        repo: 'repo',
+        issueNumber: 5,
+        nextState: 'delivery:merged-pending-prod',
+        fetchImpl: async () => ({
+          ok: true,
+          status: 200,
+          async text() {
+            return JSON.stringify({
+              errors: [{ type: 'INSUFFICIENT_SCOPES', message: 'Your token has not been granted the required scopes: project.' }],
+            });
+          },
+        }),
+      });
+      assert.equal(gqlForbidden.syncedProjects, 0);
+      assert.match(gqlForbidden.skippedReason ?? '', /project/i);
+    });
+
+    it('should record syncedProjects in applyDeliveryTransitionToGithub and allow opting out via syncProjects: false', async () => {
+      let graphqlCalls = 0;
+      const mockFetch: TrackerFetchLike = async (url, init) => {
+        if (url.endsWith('/graphql')) {
+          graphqlCalls += 1;
+          const body = JSON.parse(init?.body ?? '{}') as { query: string };
+          if (body.query.includes('projectItems')) {
+            return {
+              ok: true,
+              status: 200,
+              async text() {
+                return JSON.stringify({
+                  data: {
+                    repository: {
+                      issue: {
+                        projectItems: {
+                          nodes: [
+                            {
+                              id: 'PVTI_9',
+                              project: {
+                                id: 'PVT_9',
+                                field: { id: 'F_9', options: [{ id: 'OPT_MP', name: 'Merged (Pending Prod)' }] },
+                              },
+                            },
+                          ],
+                        },
+                      },
+                    },
+                  },
+                });
+              },
+            };
+          }
+          return { ok: true, status: 200, async text() { return '{}'; } };
+        }
+
+        if ((init?.method ?? 'GET') === 'GET') {
+          return { ok: true, status: 200, async text() { return JSON.stringify({ state: 'open', labels: ['delivery:in-progress'] }); } };
+        }
+        return { ok: true, status: 201, async text() { return '{}'; } };
+      };
+
+      const synced = await applyDeliveryTransitionToGithub({
+        owner: 'build-once-spa',
+        repo: 'Build-Once-SPA-Platform',
+        event: 'pr-merged',
+        issues: [2],
+        token: 'tok',
+        fetchImpl: mockFetch,
+      });
+      assert.equal(synced.results[0]?.syncedProjects, 1);
+      assert.equal(graphqlCalls, 2);
+
+      graphqlCalls = 0;
+      const skipped = await applyDeliveryTransitionToGithub({
+        owner: 'build-once-spa',
+        repo: 'Build-Once-SPA-Platform',
+        event: 'pr-merged',
+        issues: [2],
+        syncProjects: false,
+        token: 'tok',
+        fetchImpl: mockFetch,
+      });
+      assert.equal(skipped.results[0]?.syncedProjects, undefined);
+      assert.equal(graphqlCalls, 0);
     });
   });
 });
