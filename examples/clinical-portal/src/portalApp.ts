@@ -1,4 +1,5 @@
 import { resolveBasePath, resolveStaticAssetUrl } from '@build-once-spa/runtime-base-path';
+import { bindContainerDisplayMatrix, detectDisplayDeviceContext } from '../../shared/index.ts';
 import { ABAC_PRINCIPALS } from './abacSimulator.ts';
 import { runLiveBuildOnceProbe, type LiveNetworkProof } from './liveNetworkProof.ts';
 import { bindPortalActionControls, buildLiveBrowserPath, type PortalControllerState } from './portalActionBindings.ts';
@@ -15,6 +16,8 @@ function detectInitialMount(pathname: string): InstitutionMountProfile {
 /** Boots the regulated clinical portal with real history.pushState URLs, live SHA-256 probes, and Sky-High -> Isolated ABAC testing. */
 export function mountClinicalPortal(rootEl: HTMLElement | null): void {
   if (!rootEl) return;
+
+  bindContainerDisplayMatrix(rootEl, detectDisplayDeviceContext());
 
   const realBasePath = resolveBasePath();
   const calcState = { calcTenants: 4, calcSeats: 10 };

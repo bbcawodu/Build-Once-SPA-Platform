@@ -1,0 +1,76 @@
+/** Shared container-query and Display Matrix responsive layout + box-containment CSS rules for both demos. */
+export const DISPLAY_MATRIX_STYLES = `
+  main.wrap {
+    container-type: inline-size;
+    container-name: app-shell;
+  }
+  [data-layout-mode="mobile-compact"] .topnav,
+  [data-layout-mode="tablet-split"] .topnav { display: none; }
+  [data-layout-mode="mobile-compact"] .nav-toggle,
+  [data-layout-mode="tablet-split"] .nav-toggle { display: inline-flex; }
+  [data-layout-mode="desktop-standard"] .topnav,
+  [data-layout-mode="desktop-wide"] .topnav { display: flex; }
+  [data-layout-mode="desktop-standard"] .nav-toggle,
+  [data-layout-mode="desktop-wide"] .nav-toggle { display: none; }
+  [data-layout-mode="mobile-compact"] .diff-grid,
+  [data-layout-mode="mobile-compact"] .split-tables,
+  [data-layout-mode="mobile-compact"] .fmv-grid,
+  [data-layout-mode="mobile-compact"] .cost-row,
+  [data-layout-mode="mobile-compact"] .kv-grid,
+  [data-layout-mode="mobile-compact"] .matrix-grid,
+  [data-layout-mode="mobile-compact"] .cold-steps,
+  [data-layout-mode="mobile-compact"] .glossary-grid { grid-template-columns: minmax(0, 1fr); }
+  [data-layout-mode="mobile-compact"] .panel { padding: 0.9rem; }
+  [data-layout-mode="mobile-compact"] .wrap { width: min(1140px, 100% - 20px); padding: 1.1rem 0 3rem; gap: 0.95rem; }
+  [data-layout-mode="mobile-compact"] .topbar-inner { width: min(1140px, 100% - 20px); gap: 0.5rem; }
+  [data-layout-mode="mobile-compact"] .pill { max-width: 130px; overflow: hidden; text-overflow: ellipsis; }
+  [data-layout-mode="mobile-compact"] .topbar .status-pill { display: none; }
+  [data-layout-mode="tablet-split"] .diff-grid,
+  [data-layout-mode="tablet-split"] .split-tables,
+  [data-layout-mode="tablet-split"] .fmv-grid,
+  [data-layout-mode="tablet-split"] .cost-row { grid-template-columns: minmax(0, 1fr); }
+  [data-layout-mode="tablet-split"] .kv-grid,
+  [data-layout-mode="tablet-split"] .matrix-grid,
+  [data-layout-mode="tablet-split"] .cold-steps { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  [data-layout-mode="tablet-split"] .pill,
+  [data-layout-mode="tablet-split"] .topbar .status-pill { max-width: 185px; overflow: hidden; text-overflow: ellipsis; }
+  [data-layout-mode="desktop-wide"] .wrap,
+  [data-layout-mode="desktop-wide"] .topbar-inner { width: min(1280px, 100% - 40px); }
+  [data-hero-density="compact"] .banner,
+  [data-hero-density="compact"] .hero { padding-bottom: 0.75rem; gap: 0.65rem; }
+  [data-hero-density="compact"] h1 { font-size: clamp(1.3rem, 2.4vw, 1.8rem); margin-bottom: 0.3rem; }
+  [data-layout-mode] button,
+  [data-layout-mode] select,
+  [data-layout-mode] a { max-width: 100%; }
+  [data-layout-mode] button { white-space: normal; text-align: start; overflow-wrap: anywhere; }
+  [data-layout-mode] .badge,
+  [data-layout-mode] .badge-chip,
+  [data-layout-mode] .http-pill,
+  [data-layout-mode] .pk-tag,
+  [data-layout-mode] .audit-pass-badge,
+  [data-layout-mode] .audit-protected-badge,
+  [data-layout-mode] .brand,
+  [data-layout-mode] code { max-width: 100%; overflow-wrap: anywhere; word-break: break-word; }
+  [data-layout-mode] .pill,
+  [data-layout-mode] .status-pill { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+  [data-layout-mode] .panel > *,
+  [data-layout-mode] .case-row > *,
+  [data-layout-mode] .matrix-card > *,
+  [data-layout-mode] .diff-card > *,
+  [data-layout-mode] .policy-box > *,
+  [data-layout-mode] .gate-box > *,
+  [data-layout-mode] .gate-banner > *,
+  [data-layout-mode] .audit-panel > *,
+  [data-layout-mode] .audit-row > *,
+  [data-layout-mode] .audit-item > *,
+  [data-layout-mode] .banner > *,
+  [data-layout-mode] .hero > * { min-width: 0; max-width: 100%; }
+  @container app-shell (max-width: 619px) {
+    .diff-grid, .split-tables, .fmv-grid, .cost-row, .kv-grid, .matrix-grid, .cold-steps, .glossary-grid { grid-template-columns: minmax(0, 1fr); }
+    .panel { padding: 0.9rem; }
+  }
+  @container app-shell (min-width: 620px) and (max-width: 1000px) {
+    .diff-grid, .split-tables, .fmv-grid, .cost-row { grid-template-columns: minmax(0, 1fr); }
+    .kv-grid, .matrix-grid, .cold-steps { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+`;

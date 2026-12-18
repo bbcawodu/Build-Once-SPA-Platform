@@ -8,6 +8,8 @@ import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 
+import { scaleToContainerWidth } from '../../examples/shared/index.ts';
+
 const execFileAsync = promisify(execFile);
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(__dirname, '../..');
@@ -215,6 +217,203 @@ async function runCdpCraftProbe(chrome: string, url: string, width: number, heig
   }
 }
 
+interface BoxContainmentSnapshot {
+  readonly width: number;
+  readonly height: number;
+  readonly layoutMode: string | null;
+  readonly layoutStrict: string | null;
+  readonly layoutOverride: string | null;
+  readonly navToggleDisplay: string;
+  readonly topnavDisplay: string;
+  readonly docOverflowPx: number;
+  readonly scrollOverflows: readonly string[];
+  readonly parentEscapes: readonly string[];
+  readonly svgTextOverflows: readonly string[];
+}
+
+const BOX_CONTAINMENT_EXPR = `(() => {
+  const root = document.querySelector('#portal-root, #mission-root') || document.documentElement;
+  const navBtn = document.querySelector('#btn-mobile-nav');
+  const topnav = document.querySelector('.topnav');
+  const docOverflowPx = Math.max(0, document.documentElement.scrollWidth - window.innerWidth);
+  const describeEl = (el) => {
+    const cls = typeof el.className === 'string' ? el.className.trim().split(/\\s+/).filter(Boolean).slice(0, 2).join('.') : '';
+    return el.tagName.toLowerCase() + (el.id ? '#' + el.id : '') + (cls ? '.' + cls : '');
+  };
+  const isVisible = (el) => {
+    if (el.hidden || el.closest('[hidden]') || el.classList.contains('skip-link')) return false;
+    const style = getComputedStyle(el);
+    if (style.display === 'none' || style.visibility === 'hidden') return false;
+    const r = el.getBoundingClientRect();
+    return r.width > 0.5 && r.height > 0.5;
+  };
+
+  const scrollOverflows = [];
+  for (const el of root.querySelectorAll('*')) {
+    if (el instanceof SVGElement || !isVisible(el)) continue;
+    const style = getComputedStyle(el);
+    if (style.overflowX === 'auto' || style.overflowX === 'scroll' || style.textOverflow === 'ellipsis') continue;
+    if (el.clientWidth > 0 && el.scrollWidth > el.clientWidth + 2) {
+      scrollOverflows.push(describeEl(el) + ' (scrollWidth=' + el.scrollWidth + ' > clientWidth=' + el.clientWidth + ')');
+    }
+  }
+
+  const parentEscapes = [];
+  const boxSelector = 'button, .panel, .kv-box, .matrix-card, .diff-card, .case-row, .badge, .badge-chip, .pill, .status-pill, .http-pill, .pk-tag, .audit-row, .audit-item, .telem-card, .cold-step, .glossary-card';
+  for (const el of root.querySelectorAll(boxSelector)) {
+    if (!isVisible(el)) continue;
+    const parent = el.parentElement;
+    if (!parent || !isVisible(parent)) continue;
+    const cr = el.getBoundingClientRect();
+    const pr = parent.getBoundingClientRect();
+    if (cr.right > pr.right + 2 || cr.left < pr.left - 2 || cr.right > window.innerWidth + 2) {
+      parentEscapes.push(
+        describeEl(el) + ' [' + Math.round(cr.left) + '..' + Math.round(cr.right) + '] escapes ' + describeEl(parent) + ' [' + Math.round(pr.left) + '..' + Math.round(pr.right) + ']'
+      );
+    }
+  }
+
+  const svgTextOverflows = [];
+  for (const textEl of root.querySelectorAll('svg text')) {
+    if (!isVisible(textEl)) continue;
+    const parentGroup = textEl.parentElement;
+    const rectEl = parentGroup ? parentGroup.querySelector('rect') : null;
+    if (!rectEl) continue;
+    const tb = textEl.getBoundingClientRect();
+    const rb = rectEl.getBoundingClientRect();
+    if (tb.right > rb.right + 2 || tb.left < rb.left - 2) {
+      svgTextOverflows.push((textEl.textContent || '').trim() + ' overflows svg rect');
+    }
+  }
+
+  return {
+    width: window.innerWidth,
+    height: window.innerHeight,
+    layoutMode: root.getAttribute('data-layout-mode'),
+    layoutStrict: root.getAttribute('data-layout-strict'),
+    layoutOverride: root.getAttribute('data-layout-override'),
+    navToggleDisplay: navBtn ? getComputedStyle(navBtn).display : 'missing',
+    topnavDisplay: topnav ? getComputedStyle(topnav).display : 'missing',
+    docOverflowPx,
+    scrollOverflows: scrollOverflows.slice(0, 10),
+    parentEscapes: parentEscapes.slice(0, 10),
+    svgTextOverflows: svgTextOverflows.slice(0, 10),
+  };
+})()`;
+
+async function runCdpResizeAndContainmentSuite(
+  chrome: string,
+  url: string,
+  steps: ReadonlyArray<{ width: number; height: number }>,
+): Promise<BoxContainmentSnapshot[]> {
+  const initial = steps[0]!;
+  const proc = spawn(
+    chrome,
+    ['--headless=new', '--disable-gpu', '--no-sandbox', '--disable-dev-shm-usage', '--remote-debugging-port=0', `--window-size=${initial.width},${initial.height}`, 'about:blank'],
+    { stdio: ['ignore', 'ignore', 'pipe'] },
+  );
+
+  try {
+    const wsUrl = await new Promise<string>((resolve, reject) => {
+      let stderrBuf = '';
+      const timer = setTimeout(() => reject(new Error(`Chrome CDP startup timed out: ${stderrBuf}`)), 15_000);
+      proc.stderr.on('data', (chunk: Buffer) => {
+        stderrBuf += chunk.toString('utf8');
+        const match = /DevTools listening on (ws:\/\/[^\s]+)/.exec(stderrBuf);
+        if (match?.[1]) {
+          clearTimeout(timer);
+          resolve(match[1]);
+        }
+      });
+      proc.once('exit', (code) => {
+        clearTimeout(timer);
+        reject(new Error(`Chrome exited early (${code}): ${stderrBuf}`));
+      });
+    });
+
+    const parsed = new URL(wsUrl);
+    const listRes = await fetch(`http://127.0.0.1:${parsed.port}/json/list`);
+    const targets = (await listRes.json()) as Array<{ type: string; webSocketDebuggerUrl?: string }>;
+    const pageWsUrl = targets.find((t) => t.type === 'page' && t.webSocketDebuggerUrl)?.webSocketDebuggerUrl;
+    assert.ok(pageWsUrl, 'Expected DevTools page target WebSocket URL');
+
+    const ws = new WebSocket(pageWsUrl);
+    await new Promise<void>((resolve, reject) => {
+      ws.addEventListener('open', () => resolve(), { once: true });
+      ws.addEventListener('error', (e) => reject(e), { once: true });
+    });
+
+    let seq = 0;
+    const pending = new Map<number, { resolve: (v: Record<string, unknown>) => void; reject: (e: Error) => void }>();
+    ws.addEventListener('message', (ev) => {
+      const msg = JSON.parse(String(ev.data)) as { id?: number; result?: Record<string, unknown>; error?: { message: string } };
+      if (typeof msg.id === 'number' && pending.has(msg.id)) {
+        const p = pending.get(msg.id)!;
+        pending.delete(msg.id);
+        if (msg.error) p.reject(new Error(msg.error.message));
+        else p.resolve(msg.result ?? {});
+      }
+    });
+
+    const send = (method: string, params: Record<string, unknown> = {}): Promise<Record<string, unknown>> =>
+      new Promise((resolve, reject) => {
+        const id = ++seq;
+        pending.set(id, { resolve, reject });
+        ws.send(JSON.stringify({ id, method, params }));
+      });
+
+    await send('Page.enable');
+    await send('Emulation.setDeviceMetricsOverride', {
+      width: initial.width,
+      height: initial.height,
+      deviceScaleFactor: 1,
+      mobile: initial.width < 640,
+    });
+    await send('Page.navigate', { url });
+
+    for (let attempt = 0; attempt < 40; attempt += 1) {
+      const readyRes = await send('Runtime.evaluate', {
+        expression: `Boolean(document.querySelector('[role="tablist"]') && document.querySelector('#portal-root[data-layout-mode], #mission-root[data-layout-mode]'))`,
+        returnByValue: true,
+      });
+      if ((readyRes['result'] as { value?: boolean } | undefined)?.value === true) break;
+      await new Promise((r) => setTimeout(r, 150));
+    }
+
+    await send('Runtime.evaluate', {
+      expression: `(() => {
+        const proofBtn = document.querySelector('#btn-cold-start-proof, #btn-cold-start-audit');
+        if (proofBtn instanceof HTMLElement) proofBtn.click();
+        const glossary = document.querySelector('details.glossary-panel');
+        if (glossary instanceof HTMLDetailsElement) glossary.open = true;
+      })()`,
+    });
+
+    const results: BoxContainmentSnapshot[] = [];
+    for (const step of steps) {
+      await send('Emulation.setDeviceMetricsOverride', {
+        width: step.width,
+        height: step.height,
+        deviceScaleFactor: 1,
+        mobile: step.width < 640,
+      });
+      await send('Runtime.evaluate', {
+        expression: `new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))`,
+        awaitPromise: true,
+      });
+      const res = await send('Runtime.evaluate', { expression: BOX_CONTAINMENT_EXPR, returnByValue: true });
+      const snap = (res['result'] as { value?: BoxContainmentSnapshot } | undefined)?.value;
+      assert.ok(snap, `Expected BoxContainmentSnapshot at ${step.width}x${step.height}`);
+      results.push(snap);
+    }
+
+    ws.close();
+    return results;
+  } finally {
+    proc.kill('SIGKILL');
+  }
+}
+
 describe('Live Headless Browser Subpath Routing & Hydration E2E (RFC-001 SHOULD Gate)', () => {
   it('should boot Clinical Portal and Defense Console behind subpath mounts, update real URL paths, verify live SHA-256, and survive deep-subpath reload with 0 asset 404s [SPEC-PERF-001]', async (t) => {
     const chrome = findChromeBinary();
@@ -303,6 +502,83 @@ describe('Live Headless Browser Subpath Routing & Hydration E2E (RFC-001 SHOULD 
           assert.equal(res.drawerClosedOnEscape, true, `${target.name}: Escape must close mobile drawer`);
           assert.equal(res.drawerFocusRestored, true, `${target.name}: Escape must restore focus to mobile menu trigger`);
         }
+      }
+    } finally {
+      await new Promise<void>((resolve) => {
+        server.close(() => resolve());
+      });
+    }
+  });
+
+  it('should switch Display Matrix deterministically across bidirectional resize and enforce 0 box-containment leaks across 390px/768px/1280px and continuous 0..1 scale [SPEC-VIS-002] [SPEC-VIS-003]', async (t) => {
+    const chrome = findChromeBinary();
+    if (!chrome) {
+      t.diagnostic('Headless Chrome unavailable on runner; skipping Display Matrix & box-containment CDP gate.');
+      return;
+    }
+
+    const { server, baseUrl } = await startSubpathServer();
+    try {
+      const continuousSteps = [0, 0.25, 0.5, 0.75, 1].map((s) => ({
+        width: scaleToContainerWidth(s),
+        height: 844,
+      }));
+      const resizeSteps = [
+        { width: 1280, height: 720 },
+        { width: 390, height: 844 },
+        { width: 1280, height: 720 },
+        { width: 768, height: 900 },
+        ...continuousSteps,
+      ];
+
+      const demos = [
+        { name: 'Clinical Portal', path: '/Build-Once-SPA-Platform/' },
+        { name: 'Defense Console', path: '/Build-Once-SPA-Platform/defense/' },
+      ];
+
+      for (const demo of demos) {
+        const snaps = await runCdpResizeAndContainmentSuite(chrome, `${baseUrl}${demo.path}`, resizeSteps);
+        assert.equal(snaps[0]?.layoutMode, 'desktop-standard', `${demo.name}: 1280px must start in desktop-standard`);
+        assert.equal(snaps[0]?.layoutStrict, 'true', `${demo.name}: strictBinding flag must default to true`);
+        assert.equal(snaps[0]?.layoutOverride, 'false', `${demo.name}: default automatic layout must not be overridden`);
+        assert.equal(snaps[0]?.navToggleDisplay, 'none', `${demo.name}: mobile nav toggle hidden at 1280px`);
+
+        assert.equal(snaps[1]?.layoutMode, 'mobile-compact', `${demo.name}: shrinking to 390px must switch to mobile-compact`);
+        assert.notEqual(snaps[1]?.navToggleDisplay, 'none', `${demo.name}: mobile drawer trigger must be visible at 390px`);
+        assert.equal(snaps[1]?.topnavDisplay, 'none', `${demo.name}: desktop topnav must collapse at 390px`);
+
+        assert.equal(snaps[2]?.layoutMode, 'desktop-standard', `${demo.name}: widening back to 1280px must restore desktop-standard`);
+        assert.equal(snaps[2]?.navToggleDisplay, 'none', `${demo.name}: mobile drawer trigger must hide again at 1280px`);
+
+        assert.equal(snaps[3]?.layoutMode, 'tablet-split', `${demo.name}: 768px must resolve tablet-split`);
+
+        for (const snap of snaps) {
+          assert.equal(snap.docOverflowPx, 0, `${demo.name} @ ${snap.width}px: expected 0px horizontal doc overflow`);
+          assert.deepEqual(
+            snap.scrollOverflows,
+            [],
+            `${demo.name} @ ${snap.width}px: unexpected element horizontal scroll overflow: ${snap.scrollOverflows.join('; ')}`,
+          );
+          assert.deepEqual(
+            snap.parentEscapes,
+            [],
+            `${demo.name} @ ${snap.width}px: child elements escaped parent box: ${snap.parentEscapes.join('; ')}`,
+          );
+          assert.deepEqual(
+            snap.svgTextOverflows,
+            [],
+            `${demo.name} @ ${snap.width}px: SVG text overflowed rect: ${snap.svgTextOverflows.join('; ')}`,
+          );
+        }
+
+        const overrideSnaps = await runCdpResizeAndContainmentSuite(
+          chrome,
+          `${baseUrl}${demo.path}?layout=mobile-compact`,
+          [{ width: 1280, height: 720 }],
+        );
+        assert.equal(overrideSnaps[0]?.layoutMode, 'mobile-compact', `${demo.name}: ?layout=mobile-compact must override 1280px viewport`);
+        assert.equal(overrideSnaps[0]?.layoutStrict, 'false', `${demo.name}: ?layout=mobile-compact must unlock strictBinding`);
+        assert.equal(overrideSnaps[0]?.layoutOverride, 'true', `${demo.name}: ?layout=mobile-compact must mark data-layout-override=true`);
       }
     } finally {
       await new Promise<void>((resolve) => {

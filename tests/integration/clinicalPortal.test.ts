@@ -12,7 +12,7 @@ import {
   evaluateAbacAccess,
   renderClinicalPortalHtml,
   runFullBoundaryVerificationSuite,
-} from '../../examples/clinical-portal/dist-lib/index.js';
+} from '../../examples/clinical-portal/src/index.ts';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PORTAL_DIST = path.resolve(__dirname, '../../examples/clinical-portal/dist');

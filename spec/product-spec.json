@@ -57,6 +57,28 @@
         "testFile": "tests/integration/liveBrowserE2E.test.ts",
         "testTag": "SPEC-PERF-001"
       }
+    },
+    {
+      "id": "SPEC-VIS-002",
+      "category": "visual",
+      "title": "Deterministic container-aware Display Matrix bidirectional resize & strictBinding override",
+      "contract": "Both Clinical Portal and Defense FMV Console stamp live data-layout-mode, data-layout-strict, and data-layout-override attributes that transition deterministically across bidirectional container resizes (1280px -> 390px -> 1280px) and honor toggleable strictBinding/query overrides.",
+      "blocking": true,
+      "verification": {
+        "testFile": "tests/integration/liveBrowserE2E.test.ts",
+        "testTag": "SPEC-VIS-002"
+      }
+    },
+    {
+      "id": "SPEC-VIS-003",
+      "category": "visual",
+      "title": "Element-level box-containment gate across 390px, 768px, 1280px & continuous 0..1 scale",
+      "contract": "Zero non-scrollable elements overflow horizontally (scrollWidth <= clientWidth + 2), zero buttons/cards/badges escape their parent container box (childRect.right <= parentRect.right + 2), and zero SVG text nodes overflow their parent rect across 390px, 768px, 1280px, and continuous 0..1 scale samples.",
+      "blocking": true,
+      "verification": {
+        "testFile": "tests/integration/liveBrowserE2E.test.ts",
+        "testTag": "SPEC-VIS-003"
+      }
     }
   ]
 }
