@@ -17,10 +17,6 @@ export const DEMO_LIGHT_THEME_STYLES = `
     --ok: #059669; --ok-soft: rgba(5, 150, 105, 0.11); --good: #059669;
     --warn: #b45309; --warn-soft: rgba(180, 83, 9, 0.11);
     --danger: #e11d48; --danger-soft: rgba(225, 29, 72, 0.09); --bad: #e11d48;
-    --demo-w-030: rgba(15, 23, 42, 0.03); --demo-w-035: rgba(15, 23, 42, 0.035); --demo-w-040: rgba(15, 23, 42, 0.04);
-    --demo-w-050: rgba(15, 23, 42, 0.05); --demo-w-060: rgba(15, 23, 42, 0.06); --demo-w-070: rgba(15, 23, 42, 0.07);
-    --demo-w-120: rgba(15, 23, 42, 0.12); --demo-w-140: rgba(15, 23, 42, 0.14); --demo-w-160: rgba(15, 23, 42, 0.16);
-    --demo-w-220: rgba(15, 23, 42, 0.22); --demo-w-240: rgba(15, 23, 42, 0.24); --demo-w-550: rgba(255, 255, 255, 0.55);
   }
   :root[data-theme="light"] body { background: var(--bg); background-image: none; color: var(--text); }
   :root[data-theme="light"] a { color: #0369a1; text-decoration-color: rgba(3, 105, 161, 0.35); }
