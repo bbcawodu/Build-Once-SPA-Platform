@@ -43,8 +43,9 @@ npx build-once-spa stamp-static --dist dist --platform github-pages --base-path 
 # 3. Preview or execute split-cache S3 + CloudFront deploy plan
 npx build-once-spa plan --mode preview --dist dist --bucket my-spa-bucket --distribution-id E1234567890ABC --pr 142 --site-url https://portal.example.com
 
-# 4. Verify live HTTP + headless Chromium boot
+# 4. Verify live HTTP + headless Chromium boot (CloudFront or GitHub Pages with propagation retries)
 npx build-once-spa verify --url https://portal.example.com/previews/pr-142/ --expected-sha 1111aaaa --deep-link items/99 --browser
+npx build-once-spa verify --url https://org.github.io/my-repo/ --platform github-pages --expected-sha 1111aaaa --retry-attempts 12 --retry-delay-ms 5000 --browser --expect-selector '[role="tablist"]'
 ```
 
 ---
@@ -59,7 +60,7 @@ Binary: `build-once-spa <command> [flags]`. Flags follow `--key value` (string) 
 | `stamp-static` | `--dist <dir>` | `--platform <github-pages\|cloudflare-pages\|netlify\|s3-cloudfront>` *(default `s3-cloudfront`)*, `--base-path <path>` *(default `/`)*, `--index-file <file>` *(default `index.html`)* | `200` / `400` |
 | `plan` | `--mode <preview\|release>`, `--dist <dir>`, `--bucket <name>` | `--pr <int>` *(required when `mode=preview`)*, `--release-id <id>` *(required when `mode=release`)*, `--distribution-id <id>`, `--site-url <url>`, `--preview-prefix <seg>` *(default `previews`)*, `--release-prefix <seg>` *(default `releases`)* | `200` / `400` |
 | `deploy` | Same as `plan` | Same as `plan`, plus `--dry-run` *(skips AWS CLI execution)* | `200` / `400` *(throws on AWS CLI non-zero exit → exit `1`)* |
-| `verify` | `--url <url>` | `--expected-sha <sha>`, `--deep-link <path>` *(default `items/99`)*, `--preview-token <tok>`, `--browser` *(boolean)*, `--browser-engine <auto\|playwright\|chrome>` *(default `auto`)*, `--expect-selector <css>`, `--expect-text <str>` | `200` / `400` / `422` |
+| `verify` | `--url <url>` | `--platform <cloudfront\|github-pages\|cloudflare-pages\|netlify>` *(default `cloudfront`)*, `--expected-sha <sha>`, `--deep-link <path>` *(default `items/99`)*, `--preview-token <tok>`, `--retry-attempts <1-20>` *(default `1`)*, `--retry-delay-ms <ms>` *(default `5000`)*, `--browser` *(boolean)*, `--browser-engine <auto\|playwright\|chrome>` *(default `auto`)*, `--expect-selector <css>`, `--expect-text <str>`, `--ignore-url-pattern <csv>` | `200` / `400` / `422` |
 | `pr-comment` | `--preview-url <url>`, `--manifest-url <url>`, `--sha <sha>` | `--retention-days <n>` *(default `14`)*, `--verified` *(boolean)* | `200` (raw Markdown) / `400` |
 | `check-quality` | *(none)* | `--root <dir>` *(default `process.cwd()`)* | `200` / `422` |
 | `lint` | *(none)* | `--root <dir>`, `--no-frameworks` *(boolean)* | `200` / `422` |
@@ -109,11 +110,14 @@ All interfaces are exported from `@build-once-spa/deploy-cli` (`src/index.ts`).
 | Field | Type | Required | Default | Description |
 | :--- | :--- | :--- | :--- | :--- |
 | `url` | `string` | Yes | — | Deployed base URL (trailing `/` normalized). |
+| `platform` | `'cloudfront' \| 'github-pages' \| 'cloudflare-pages' \| 'netlify' \| undefined` | No | `'cloudfront'` | Hosting profile governing HTTP redirect, deep-link fallback, and browser-smoke URL semantics. On `'github-pages'`, accepts `301`/`302` full-URL bare-subpath redirects, accepts `200` or `404` `text/html` HTML-document deep-link fallbacks (`404.html`), and runs browser smoke against the `200` root `targetUrl`. |
 | `expectedSha` | `string \| undefined` | No | `undefined` | Asserted against `version.json` `commitSha` prefix/equality. |
-| `deepLinkPath` | `string \| undefined` | No | `'items/99'` | Deep-link route probed for `200 text/html` SPA rewrite. |
+| `deepLinkPath` | `string \| undefined` | No | `'items/99'` | Deep-link route probed for SPA HTML rewrite/fallback. |
 | `previewToken` | `string \| undefined` | No | `undefined` | Probes `?preview_token` `302` cookie bootstrap and forwards cookie/token to subsequent checks and browser smoke. |
-| `checkBareRedirect` | `boolean \| undefined` | No | `true` for subpath mounts, `false` for `/` | Asserts bare subpath (without trailing `/`) returns `302` redirect to trailing `/`. |
-| `browserSmoke` | `boolean \| Omit<BrowserSmokeOptions, 'url'> \| undefined` | No | `undefined` | Runs headless Chromium smoke against `deepUrl` when truthy. |
+| `checkBareRedirect` | `boolean \| undefined` | No | `true` for subpath mounts, `false` for `/` | Asserts bare subpath (without trailing `/`) redirects to trailing `/`. |
+| `retryAttempts` | `number \| undefined` | No | `1` *(clamped `1..20`)* | Maximum `version.json` manifest polling attempts to absorb post-deploy CDN edge propagation lag (GitHub Pages / CloudFront). |
+| `retryDelayMs` | `number \| undefined` | No | `5000` *(integer `>= 0`)* | Delay in milliseconds between `version.json` retry attempts when `retryAttempts > 1`. |
+| `browserSmoke` | `boolean \| Omit<BrowserSmokeOptions, 'url'> \| undefined` | No | `undefined` | Runs headless Chromium smoke against `targetUrl` (`platform === 'github-pages'`) or `deepUrl` (all other platforms) when truthy. |
 
 ### `BrowserSmokeOptions` (`src/browser/types.ts`)
 
@@ -127,6 +131,7 @@ All interfaces are exported from `@build-once-spa/deploy-cli` (`src/index.ts`).
 | `timeoutMs` | `number \| undefined` | No | `15000` | Max navigation + browser launch timeout in ms. |
 | `settleMs` | `number \| undefined` | No | `500` | Post-load settle delay in ms for async SPA chunks to render. |
 | `ignoreFavicon404` | `boolean \| undefined` | No | `true` | Ignores automatic browser `/favicon.ico` HTTP 404 responses. |
+| `ignoreUrlPatterns` | `ReadonlyArray<string> \| undefined` | No | `undefined` | Optional URL substrings excluded from HTTP `>= 400` network failure checks (CLI `--ignore-url-pattern <csv>`). Useful for intentional negative-contrast educational probes while keeping all other asset responses strictly `0` failures. |
 | `runner` | `BrowserSmokeRunner \| undefined` | No | Built-in engine | Injectable runner for deterministic unit tests. |
 
 Emits 4 named checks (`browser-console-errors`, `browser-page-errors`, `browser-network-errors`, `browser-dom-render`), or `browser-engine` (`ok: false`) if no Playwright or system Chrome binary is available.

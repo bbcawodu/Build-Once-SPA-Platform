@@ -2,19 +2,27 @@ import { verifyBrowserSmoke } from './browserSmoke.ts';
 import type { BrowserSmokeOptions } from './browserSmoke.ts';
 import type { VersionManifest } from './manifest.ts';
 import {
+  VERIFY_PLATFORMS,
   checkBareSubpathRedirect,
   checkDeepLinkHtmlRewrite,
   checkPreviewTokenBootstrap,
-  checkVersionManifest,
+  checkVersionManifestWithRetry,
 } from './verify/index.ts';
+import type { VerifyPlatform } from './verify/index.ts';
 
-/** Target URL and assertion toggles for post-deploy HTTP and optional browser smoke verification. */
+export { VERIFY_PLATFORMS };
+export type { VerifyPlatform };
+
+/** Target URL, hosting profile, retry policy, and assertion toggles for live deployment verification. */
 export interface VerifyDeploymentOptions {
   url: string;
+  platform?: VerifyPlatform;
   expectedSha?: string;
   deepLinkPath?: string;
   previewToken?: string;
   checkBareRedirect?: boolean;
+  retryAttempts?: number;
+  retryDelayMs?: number;
   browserSmoke?: boolean | Omit<BrowserSmokeOptions, 'url'>;
 }
 
@@ -41,6 +49,7 @@ export async function verifyLiveDeployment(
     ? parsed.pathname
     : `${parsed.pathname}/`;
   const targetUrl = `${parsed.origin}${normalizedPath}`;
+  const platform: VerifyPlatform = options.platform ?? 'cloudfront';
 
   const isSubpathMount = normalizedPath !== '/';
   const shouldCheckBareRedirect = options.checkBareRedirect ?? isSubpathMount;
@@ -69,25 +78,29 @@ export async function verifyLiveDeployment(
         origin: parsed.origin,
         normalizedPath,
         requestHeaders,
+        platform,
       }),
     );
   }
 
-  const manifestOutcome = await checkVersionManifest({
+  const manifestOutcome = await checkVersionManifestWithRetry({
     targetUrl,
     expectedSha: options.expectedSha,
     requestHeaders,
+    retryAttempts: options.retryAttempts,
+    retryDelayMs: options.retryDelayMs,
   });
   checks.push(manifestOutcome.check);
 
-  checks.push(await checkDeepLinkHtmlRewrite({ deepUrl, requestHeaders }));
+  checks.push(await checkDeepLinkHtmlRewrite({ deepUrl, requestHeaders, platform }));
 
   if (options.browserSmoke) {
     const smokeOpts =
       typeof options.browserSmoke === 'object' ? options.browserSmoke : {};
+    const smokeUrl = platform === 'github-pages' ? targetUrl : deepUrl;
     const browserReport = await verifyBrowserSmoke({
       ...smokeOpts,
-      url: deepUrl,
+      url: smokeUrl,
       previewToken: smokeOpts.previewToken ?? options.previewToken,
     });
     checks.push(...browserReport.checks);

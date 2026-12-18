@@ -30,7 +30,23 @@ on:
       deploy-cli:
         description: Command prefix invoking @build-once-spa/deploy-cli
         type: string
-        default: npx --yes @build-once-spa/deploy-cli@0.1.4
+        default: npx --yes @build-once-spa/deploy-cli@0.1.5
+      verify-live-url:
+        description: Optional live URL for post-deploy HTTP + headless browser regression (defaults to GitHub Pages page_url when platform is github-pages)
+        type: string
+        default: ""
+      verify-expect-selector:
+        description: Optional CSS selector asserted in headless Chromium post-deploy regression
+        type: string
+        default: ""
+      verify-deep-link:
+        description: Optional SPA deep-link path probed for HTML fallback during post-deploy regression
+        type: string
+        default: ""
+      verify-ignore-url-pattern:
+        description: Optional comma-separated URL substrings ignored by browser network >=400 regression checks
+        type: string
+        default: ""
 
 permissions:
   contents: read
@@ -68,3 +84,18 @@ jobs:
       - if: inputs.platform == 'github-pages'
         id: deployment
         uses: actions/deploy-pages@v4
+      - name: Post-deploy live HTTP + headless Chromium regression
+        if: inputs.verify-live-url != '' || (inputs.platform == 'github-pages' && steps.deployment.outputs.page_url != '')
+        env:
+          LIVE_URL: ${{ inputs.verify-live-url || steps.deployment.outputs.page_url }}
+          EXPECTED_SHA: ${{ inputs.commit-sha || github.sha }}
+          VERIFY_PLATFORM: ${{ inputs.platform == 's3-cloudfront' && 'cloudfront' || inputs.platform }}
+          EXPECT_SELECTOR: ${{ inputs.verify-expect-selector }}
+          DEEP_LINK: ${{ inputs.verify-deep-link }}
+          IGNORE_URL_PATTERN: ${{ inputs.verify-ignore-url-pattern }}
+        run: |
+          ARGS=(verify --url "$LIVE_URL" --platform "$VERIFY_PLATFORM" --expected-sha "$EXPECTED_SHA" --retry-attempts 12 --retry-delay-ms 5000 --browser)
+          if [ -n "$EXPECT_SELECTOR" ]; then ARGS+=(--expect-selector "$EXPECT_SELECTOR"); fi
+          if [ -n "$DEEP_LINK" ]; then ARGS+=(--deep-link "$DEEP_LINK"); fi
+          if [ -n "$IGNORE_URL_PATTERN" ]; then ARGS+=(--ignore-url-pattern "$IGNORE_URL_PATTERN"); fi
+          ${{ inputs.deploy-cli }} "${ARGS[@]}"
