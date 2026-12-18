@@ -19,26 +19,39 @@ export function bindBioControls(
   const wlSlider = rootEl.querySelector<HTMLInputElement>('#slider-wl');
   const zSlider = rootEl.querySelector<HTMLInputElement>('#slider-z');
 
-  wwSlider?.addEventListener('input', () => {
-    settings.windowWidth = Number(wwSlider.value) || 40000;
+  const onWw = (): void => {
+    if (!wwSlider) return;
+    const next = Number(wwSlider.value);
+    settings.windowWidth = Number.isFinite(next) ? Math.max(1000, next) : 42000;
     const out = rootEl.querySelector('#val-ww');
     if (out) out.textContent = String(settings.windowWidth);
     cb.onSliceLiveUpdate(false);
-  });
+  };
 
-  wlSlider?.addEventListener('input', () => {
-    settings.windowLevel = Number(wlSlider.value) || 26000;
+  const onWl = (): void => {
+    if (!wlSlider) return;
+    const next = Number(wlSlider.value);
+    settings.windowLevel = Number.isFinite(next) ? Math.max(0, next) : 26000;
     const out = rootEl.querySelector('#val-wl');
     if (out) out.textContent = String(settings.windowLevel);
     cb.onSliceLiveUpdate(false);
-  });
+  };
 
-  zSlider?.addEventListener('input', () => {
-    settings.sliceZ = Number(zSlider.value);
+  const onZ = (): void => {
+    if (!zSlider) return;
+    const next = Number(zSlider.value);
+    settings.sliceZ = Number.isFinite(next) ? Math.min(1, Math.max(0, next)) : 0.5;
     const out = rootEl.querySelector('#val-z');
     if (out) out.textContent = settings.sliceZ.toFixed(2);
     cb.onSliceLiveUpdate(true);
-  });
+  };
+
+  wwSlider?.addEventListener('input', onWw);
+  wwSlider?.addEventListener('change', onWw);
+  wlSlider?.addEventListener('input', onWl);
+  wlSlider?.addEventListener('change', onWl);
+  zSlider?.addEventListener('input', onZ);
+  zSlider?.addEventListener('change', onZ);
 
   rootEl.querySelectorAll<HTMLButtonElement>('[data-lut-mode]').forEach((btn) => {
     btn.addEventListener('click', () => {
