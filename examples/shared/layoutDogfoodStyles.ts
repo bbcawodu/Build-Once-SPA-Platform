@@ -72,6 +72,31 @@ export const LAYOUT_DOGFOOD_STYLES = `${GUIDED_TOUR_STYLES}
   .role-metric-label { font: 600 0.66rem ui-monospace, SFMono-Regular, Menlo, monospace; text-transform: uppercase; letter-spacing: 0.08em; color: var(--text-dim); overflow-wrap: anywhere; }
   .role-metric-val { font: 600 0.96rem ui-monospace, SFMono-Regular, Menlo, monospace; font-variant-numeric: tabular-nums; color: #6ee7b7; overflow-wrap: anywhere; }
   .role-metric-delta { font-size: 0.75rem; color: var(--text-muted); line-height: 1.38; overflow-wrap: anywhere; }
+  .hero-lens-strip {
+    background: var(--surface); border: 1px solid var(--rim); border-radius: 12px;
+    padding: 0.62rem 0.85rem; display: grid; gap: 0.45rem; min-width: 0; max-width: 100%;
+  }
+  .hero-lens-row { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; min-width: 0; }
+  .hero-lens-label {
+    font: 600 0.7rem ui-monospace, SFMono-Regular, Menlo, monospace; text-transform: uppercase;
+    letter-spacing: 0.08em; color: var(--text-dim); white-space: nowrap; flex-shrink: 0;
+  }
+  .hero-lens-pills { display: flex; align-items: center; gap: 0.34rem; flex-wrap: wrap; min-width: 0; }
+  .hero-lens-btn {
+    min-height: 32px; padding: 0.24rem 0.62rem; border-radius: 999px; font-size: 0.75rem; font-weight: 500;
+    border: 1px solid var(--rim); background: rgba(255, 255, 255, 0.03); color: var(--text-muted);
+    box-shadow: none; white-space: nowrap;
+  }
+  .hero-lens-btn:hover { color: var(--text); border-color: var(--rim-strong); background: rgba(255, 255, 255, 0.07); }
+  .hero-lens-btn.active {
+    background: var(--accent-soft); border-color: var(--accent); color: var(--text); font-weight: 650; box-shadow: none;
+  }
+  .hero-lens-callout {
+    margin: 0; font-size: 0.81rem; color: var(--text-muted); line-height: 1.44;
+    border-top: 1px solid var(--rim); padding-top: 0.42rem; text-wrap: pretty; overflow-wrap: anywhere;
+  }
+  .hero-lens-callout strong { color: var(--text); font-weight: 600; }
+  [data-layout-mode="mobile-compact"] .hero-lens-btn { white-space: normal; }
   [data-layout-mode="mobile-compact"] .dogfood-trigger { display: none; }
   [data-layout-mode="mobile-compact"] .role-card { padding: 0.78rem; }
   @media (max-width: 720px) {

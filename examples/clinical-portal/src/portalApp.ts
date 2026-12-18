@@ -1,13 +1,19 @@
 import { resolveBasePath, resolveStaticAssetUrl } from '@build-once-spa/runtime-base-path';
 import {
+  applyDemoTheme,
   bindContainerDisplayMatrix,
+  bindDemoThemeToggle,
   bindGuidedTourBar,
+  bindHeroLensStrip,
   bindLayoutDogfoodDrawer,
   bindRolePerspectiveTabs,
   createGuidedTourState,
   createInitialDogfoodState,
   detectDisplayDeviceContext,
+  ensureHeadStylesheet,
   markTourStepComplete,
+  resolveInitialDemoLens,
+  resolveInitialDemoTheme,
   type RolePerspectiveId,
 } from '../../shared/index.ts';
 import { ABAC_PRINCIPALS } from './abacSimulator.ts';
@@ -16,6 +22,7 @@ import { bindPortalActionControls, buildLiveBrowserPath, type PortalControllerSt
 import { INSTITUTION_MOUNTS, SYNTHETIC_INTAKE_CASES, type InstitutionMountProfile } from './portalData.ts';
 import { bindMobileDrawer, bindPortalCalculator, bindRovingTablists } from './portalInteractions.ts';
 import { renderClinicalPortalHtml } from './portalRender.ts';
+import { CLINICAL_PORTAL_STYLES } from './portalStyles.ts';
 
 export { renderClinicalPortalHtml, type PortalViewModel } from './portalRender.ts';
 
@@ -27,10 +34,13 @@ function detectInitialMount(pathname: string): InstitutionMountProfile {
 export function mountClinicalPortal(rootEl: HTMLElement | null): void {
   if (!rootEl) return;
 
+  ensureHeadStylesheet('clinical-portal-styles', CLINICAL_PORTAL_STYLES);
+  applyDemoTheme(resolveInitialDemoTheme());
+
   const displayCtrl = bindContainerDisplayMatrix(rootEl, detectDisplayDeviceContext());
   const dogfood = createInitialDogfoodState();
   const tour = createGuidedTourState();
-  let activeRole: RolePerspectiveId = 'staff';
+  let activeRole: RolePerspectiveId = resolveInitialDemoLens();
 
   const realBasePath = resolveBasePath();
   const calcState = { calcTenants: 4, calcSeats: 10 };
@@ -48,6 +58,7 @@ export function mountClinicalPortal(rootEl: HTMLElement | null): void {
   let pendingFocusSelector = '';
   let cleanupDrawer: () => void = () => {};
   let cleanupDogfood: () => void = () => {};
+  let cleanupTheme: () => void = () => {};
   let networkProof: LiveNetworkProof = {
     status: 'running', brokenUrl: '/assets/clinical-portal.js', brokenHttpStatus: 'probing...',
     liveUrl: resolveStaticAssetUrl('assets/clinical-portal.js', { basePath: realBasePath }),
@@ -57,6 +68,7 @@ export function mountClinicalPortal(rootEl: HTMLElement | null): void {
   const render = (): void => {
     cleanupDrawer();
     cleanupDogfood();
+    cleanupTheme();
 
     const browserPathname = typeof location !== 'undefined' ? location.pathname : buildLiveBrowserPath(realBasePath, state.activeMount.mountPrefix);
     const simulatedBase = resolveBasePath({
@@ -81,15 +93,18 @@ export function mountClinicalPortal(rootEl: HTMLElement | null): void {
     bindPortalCalculator(rootEl, calcState);
     bindGuidedTourBar(rootEl, tour, render);
 
-    bindRolePerspectiveTabs(rootEl, (nextRole) => {
+    const onRoleChange = (nextRole: RolePerspectiveId): void => {
       activeRole = nextRole;
       markTourStepComplete(tour, 'switch-role');
       render();
-    }, (sel) => { pendingFocusSelector = sel; });
+    };
+    bindHeroLensStrip(rootEl, onRoleChange, (sel) => { pendingFocusSelector = sel; });
+    bindRolePerspectiveTabs(rootEl, onRoleChange, (sel) => { pendingFocusSelector = sel; });
 
     bindRovingTablists(rootEl, (sel) => { pendingFocusSelector = sel; });
     cleanupDrawer = bindMobileDrawer(rootEl);
     cleanupDogfood = bindLayoutDogfoodDrawer(rootEl, displayCtrl, dogfood, render);
+    cleanupTheme = bindDemoThemeToggle(rootEl);
 
     if (pendingFocusSelector) {
       const el = rootEl.querySelector<HTMLElement>(pendingFocusSelector);

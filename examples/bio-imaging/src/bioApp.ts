@@ -1,19 +1,26 @@
 import { resolveBasePath, resolveStaticAssetUrl } from '@build-once-spa/runtime-base-path';
 import {
+  applyDemoTheme,
   bindContainerDisplayMatrix,
+  bindDemoThemeToggle,
   bindGuidedTourBar,
+  bindHeroLensStrip,
   bindLayoutDogfoodDrawer,
   bindRolePerspectiveTabs,
   createGuidedTourState,
   createInitialDogfoodState,
   detectDisplayDeviceContext,
+  ensureHeadStylesheet,
   markTourStepComplete,
+  resolveInitialDemoLens,
+  resolveInitialDemoTheme,
   type RolePerspectiveId,
 } from '../../shared/index.ts';
 import { bindBioControls } from './bioBindings.ts';
 import { bindBioMobileDrawer, bindBioRovingTablists } from './bioInteractions.ts';
 import { runBioNetworkProbe } from './bioNetworkProof.ts';
 import { renderBioWorkbenchHtml } from './bioRender.ts';
+import { BIO_IMAGING_STYLES } from './bioStyles.ts';
 import type { BioNetworkProof, SliceViewerSettings } from './bioTypes.ts';
 import { DEFAULT_BENCHMARK_BASES, runDna2BitBenchmark } from './dnaBenchmark.ts';
 import { DEFAULT_REFERENCE_DNA, MUTATION_PRESETS, applyPointMutation } from './dnaCodec.ts';
@@ -24,6 +31,9 @@ import { mountMedicalSliceViewer, type SliceViewerHandle } from './webglSliceVie
 /** Boots the clean-room WebGL Bio-Imaging & 2-Bit Genetic Codec Workbench at `/bio/`. */
 export function mountBioWorkbench(rootEl: HTMLElement | null): void {
   if (!rootEl) return;
+
+  ensureHeadStylesheet('bio-imaging-styles', BIO_IMAGING_STYLES);
+  applyDemoTheme(resolveInitialDemoTheme());
 
   const displayCtrl = bindContainerDisplayMatrix(rootEl, detectDisplayDeviceContext());
   const dogfood = createInitialDogfoodState();
@@ -42,7 +52,7 @@ export function mountBioWorkbench(rootEl: HTMLElement | null): void {
   let mutation = applyPointMutation(DEFAULT_REFERENCE_DNA, 8, 'C');
   let benchmark = runDna2BitBenchmark(DEFAULT_BENCHMARK_BASES, 'GATTACA', 4);
 
-  let activeRole: RolePerspectiveId = 'staff';
+  let activeRole: RolePerspectiveId = resolveInitialDemoLens();
   let versionSha = 'loading version.json...';
   let sliceBackend: 'webgl' | 'canvas-2d' = 'webgl';
   let helixBackend: 'webgl' | 'canvas-2d' = 'webgl';
@@ -50,6 +60,7 @@ export function mountBioWorkbench(rootEl: HTMLElement | null): void {
   let pendingFocusSelector = '';
   let cleanupDrawer: () => void = () => {};
   let cleanupDogfood: () => void = () => {};
+  let cleanupTheme: () => void = () => {};
   let sliceHandle: SliceViewerHandle | null = null;
   let helixHandle: HelixViewerHandle | null = null;
 
@@ -65,6 +76,7 @@ export function mountBioWorkbench(rootEl: HTMLElement | null): void {
   const render = (): void => {
     cleanupDrawer();
     cleanupDogfood();
+    cleanupTheme();
     sliceHandle?.dispose();
     helixHandle?.dispose();
 
@@ -124,14 +136,18 @@ export function mountBioWorkbench(rootEl: HTMLElement | null): void {
     });
 
     bindGuidedTourBar(rootEl, tour, render);
-    bindRolePerspectiveTabs(rootEl, (nextRole) => {
+    const onRoleChange = (nextRole: RolePerspectiveId): void => {
       activeRole = nextRole;
       markTourStepComplete(tour, 'switch-role');
       render();
-    }, (sel) => { pendingFocusSelector = sel; });
+    };
+    bindHeroLensStrip(rootEl, onRoleChange, (sel) => { pendingFocusSelector = sel; });
+    bindRolePerspectiveTabs(rootEl, onRoleChange, (sel) => { pendingFocusSelector = sel; });
+
     bindBioRovingTablists(rootEl, (sel) => { pendingFocusSelector = sel; });
     cleanupDrawer = bindBioMobileDrawer(rootEl);
     cleanupDogfood = bindLayoutDogfoodDrawer(rootEl, displayCtrl, dogfood, render);
+    cleanupTheme = bindDemoThemeToggle(rootEl);
 
     if (pendingFocusSelector) {
       const el = rootEl.querySelector<HTMLElement>(pendingFocusSelector);

@@ -1,4 +1,4 @@
-import { DISPLAY_MATRIX_STYLES, LAYOUT_DOGFOOD_STYLES } from '../../shared/index.ts';
+import { DEMO_LIGHT_THEME_STYLES, DISPLAY_MATRIX_STYLES, LAYOUT_DOGFOOD_STYLES } from '../../shared/index.ts';
 import { PNL_BASE_STYLES } from './pnlBaseStyles.ts';
 
 /** Component styles for the 50K virtualized PnL pivot grid, dual charts, and measured benchmark cards. */
@@ -75,12 +75,16 @@ export const PNL_EXPLORER_STYLES = `${PNL_BASE_STYLES}
   .diff-fail .diff-title { color: #fda4af; }
   .diff-pass .diff-title { color: #6ee7b7; }
   .diff-code { font: 500 0.76rem ui-monospace, SFMono-Regular, Menlo, monospace; font-variant-numeric: tabular-nums; background: rgba(9, 10, 15, 0.86); border: 1px solid var(--rim); color: var(--text); padding: 0.48rem 0.68rem; border-radius: 8px; word-break: break-word; overflow-wrap: anywhere; }
-  @media (max-width: 860px) {
-    .diff-grid, .pnl-chart-grid { grid-template-columns: minmax(0, 1fr); }
+  @media (max-width: 1023px) {
     .topnav { display: none; }
     .nav-toggle { display: inline-flex; }
+  }
+  @media (max-width: 860px) {
+    .diff-grid, .pnl-chart-grid { grid-template-columns: minmax(0, 1fr); }
     .panel { padding: 1rem; }
   }
+  [data-layout-mode="mobile-compact"] .brand { font-size: 0.76rem; gap: 0.36rem; }
+  [data-layout-mode="mobile-compact"] .brand-mark { width: 24px; height: 24px; }
   @media (prefers-reduced-motion: reduce) {
     html { scroll-behavior: auto; }
     *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
@@ -90,4 +94,5 @@ export const PNL_EXPLORER_STYLES = `${PNL_BASE_STYLES}
   }
 ${DISPLAY_MATRIX_STYLES}
 ${LAYOUT_DOGFOOD_STYLES}
+${DEMO_LIGHT_THEME_STYLES}
 `;

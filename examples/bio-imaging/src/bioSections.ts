@@ -37,10 +37,11 @@ export function renderSliceViewerSection(
           <div class="canvas-frame">
             <canvas id="canvas-medical-slice" class="bio-canvas" aria-label="16-bit Shepp-Logan CT/MRI phantom slice"></canvas>
           </div>
+          <div class="control-group-label">${BIO_ICONS['sliders']}<span>GPU Shader Colormap</span></div>
           <div class="btn-row" role="tablist" aria-label="Medical Colormap Lookup Table">
             ${LUT_OPTIONS.map((opt) => {
               const on = settings.lut === opt.id;
-              return `<button type="button" role="tab" tabindex="${on ? '0' : '-1'}" aria-selected="${on}" class="${on ? 'active' : ''}" data-lut-mode="${opt.id}">${opt.label}</button>`;
+              return `<button type="button" role="tab" tabindex="${on ? '0' : '-1'}" aria-selected="${on}" class="btn colormap-btn${on ? ' active' : ''}" data-lut-mode="${opt.id}">${opt.label}</button>`;
             }).join('')}
           </div>
         </div>
@@ -60,9 +61,9 @@ export function renderSliceViewerSection(
             </div>
           </div>
           <div class="kv-grid">
-            <div class="kv-box"><span class="kv-label">Raw Buffer</span><span class="kv-val">Uint16Array (128 KB)</span></div>
-            <div class="kv-box"><span class="kv-label">GLSL Packing</span><span class="kv-val">Hi/Lo 16-Bit RG Texture</span></div>
-            <div class="kv-box"><span class="kv-label">Active Colormap</span><span class="kv-val">${escapeBioHtml(settings.lut)}</span></div>
+            <div class="kv-box metric-card readout"><span class="kv-label"><span>Raw Buffer</span><span class="readout-tag">READOUT</span></span><span class="kv-val">Uint16Array (128 KB)</span></div>
+            <div class="kv-box metric-card readout"><span class="kv-label"><span>GLSL Packing</span><span class="readout-tag">READOUT</span></span><span class="kv-val">Hi/Lo 16-Bit RG Texture</span></div>
+            <div class="kv-box metric-card readout"><span class="kv-label"><span>Active Colormap</span><span class="readout-tag">READOUT</span></span><span class="kv-val">${escapeBioHtml(settings.lut)}</span></div>
           </div>
         </div>
       </div>
@@ -100,10 +101,11 @@ export function renderHelixAndMutationSection(
           </div>
         </div>
         <div class="bio-card">
+          <div class="control-group-label">${BIO_ICONS['dna']}<span>Mutate 1 DNA Letter</span></div>
           <div class="btn-row" role="tablist" aria-label="Mutate 1 DNA Letter Presets">
             ${MUTATION_PRESETS.map((preset) => {
               const on = activePresetId === preset.id;
-              return `<button type="button" role="tab" tabindex="${on ? '0' : '-1'}" aria-selected="${on}" class="${on ? 'active' : ''}" data-mutation-preset="${preset.id}">${escapeBioHtml(preset.label)}</button>`;
+              return `<button type="button" role="tab" tabindex="${on ? '0' : '-1'}" aria-selected="${on}" class="btn mutation-btn${on ? ' active' : ''}" data-mutation-preset="${preset.id}">${escapeBioHtml(preset.label)}</button>`;
             }).join('')}
           </div>
           <div id="mutation-verdict" class="mutation-banner ${mutation.kind}" role="status" aria-live="polite">
@@ -120,9 +122,9 @@ export function renderHelixAndMutationSection(
             }).join('')}
           </div>
           <div class="kv-grid">
-            <div class="kv-box"><span class="kv-label">24-Base ASCII Size</span><span class="kv-val">${mutation.mutatedDna.length} bytes</span></div>
-            <div class="kv-box"><span class="kv-label">2-Bit Packed Size</span><span class="kv-val bio-good">${mutation.packedBytes.byteLength} bytes (4.00×)</span></div>
-            <div class="kv-box"><span class="kv-label">IEEE CRC-32 Checksum</span><span class="kv-val">0x${mutation.crc32Hex}</span></div>
+            <div class="kv-box metric-card readout"><span class="kv-label"><span>24-Base ASCII Size</span><span class="readout-tag">READOUT</span></span><span class="kv-val">${mutation.mutatedDna.length} bytes</span></div>
+            <div class="kv-box metric-card readout"><span class="kv-label"><span>2-Bit Packed Size</span><span class="readout-tag">READOUT</span></span><span class="kv-val bio-good">${mutation.packedBytes.byteLength} bytes (4.00×)</span></div>
+            <div class="kv-box metric-card readout"><span class="kv-label"><span>IEEE CRC-32 Checksum</span><span class="readout-tag">READOUT</span></span><span class="kv-val">0x${mutation.crc32Hex}</span></div>
           </div>
         </div>
       </div>
@@ -140,14 +142,14 @@ export function renderBenchmarkAndProofSection(
     <section class="panel" id="dna-benchmark" aria-label="100,000-Base 2-Bit Genetic Codec Speed and Memory Race">
       <div class="subhead-row">
         <h2>3. Live 100,000-Base Speed &amp; Memory Race + Build-Once Subpath Proof</h2>
-        <button type="button" class="primary" id="btn-run-dna-race">${BIO_ICONS['zap']}<span>Run 100,000-Base Speed &amp; Memory Race</span></button>
+        <button type="button" class="btn primary race-btn" id="btn-run-dna-race">${BIO_ICONS['play']}<span>Run 100,000-Base Speed &amp; Memory Race</span></button>
       </div>
       <p class="problem-note"><strong>Why 2-Bit Packing Works:</strong> DNA only has 4 letters (<code>A, C, G, T</code>). Plain text wastes 8 bits per letter, whereas 2 bits (<code>00, 01, 10, 11</code>) pack <strong>4 letters into every single byte</strong>—shrinking 100,000 bases from <strong>100 KB → 25 KB</strong> losslessly with exact CRC-32 verification.</p>
       <div class="kv-grid" id="dna-benchmark-metrics" aria-live="polite">
-        <div class="kv-box"><span class="kv-label">Exact Memory Reduction</span><span class="kv-val bio-good">${(bench.asciiBytes / 1000).toFixed(0)} KB → ${(bench.packedBytes / 1000).toFixed(0)} KB (${bench.compressionRatio.toFixed(2)}×)</span></div>
-        <div class="kv-box"><span class="kv-label">Naive ASCII Scan (${bench.motif})</span><span class="kv-val">${bench.asciiMs.toFixed(2)} ms (${bench.asciiMatches} hits)</span></div>
-        <div class="kv-box"><span class="kv-label">2-Bit Packed Bitwise Scan</span><span class="kv-val bio-good">${bench.packedMs.toFixed(2)} ms (${bench.speedupFactor.toFixed(2)}×)</span></div>
-        <div class="kv-box"><span class="kv-label">Roundtrip &amp; Match Parity</span><span class="kv-val bio-good">${bench.roundtripExact && bench.matchesExact ? 'EXACT 100%' : 'MISMATCH'} · CRC ${bench.crc32Hex}</span></div>
+        <div class="kv-box metric-card readout"><span class="kv-label"><span>Exact Memory Reduction</span><span class="readout-tag">READOUT</span></span><span class="kv-val bio-good">${(bench.asciiBytes / 1000).toFixed(0)} KB → ${(bench.packedBytes / 1000).toFixed(0)} KB (${bench.compressionRatio.toFixed(2)}×)</span></div>
+        <div class="kv-box metric-card readout"><span class="kv-label"><span>Naive ASCII Scan (${bench.motif})</span><span class="readout-tag">READOUT</span></span><span class="kv-val">${bench.asciiMs.toFixed(2)} ms (${bench.asciiMatches} hits)</span></div>
+        <div class="kv-box metric-card readout"><span class="kv-label"><span>2-Bit Packed Bitwise Scan</span><span class="readout-tag">READOUT</span></span><span class="kv-val bio-good">${bench.packedMs.toFixed(2)} ms (${bench.speedupFactor.toFixed(2)}×)</span></div>
+        <div class="kv-box metric-card readout"><span class="kv-label"><span>Roundtrip &amp; Match Parity</span><span class="readout-tag">READOUT</span></span><span class="kv-val bio-good">${bench.roundtripExact && bench.matchesExact ? 'EXACT 100%' : 'MISMATCH'} · CRC ${bench.crc32Hex}</span></div>
       </div>
       <div class="diff-grid">
         <div class="diff-card diff-fail">

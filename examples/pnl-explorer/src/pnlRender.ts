@@ -1,8 +1,10 @@
 import {
   FINANCE_PERSPECTIVES,
   createGuidedTourState,
+  renderDemoThemeToggleButton,
   renderDogfoodTriggerButton,
   renderGuidedTourBar,
+  renderHeroLensStrip,
   renderLayoutDogfoodDrawer,
   renderRolePerspectiveSection,
   type DogfoodDrawerState,
@@ -20,7 +22,6 @@ import {
   renderDeskPivotCards,
   renderVirtualGridShell,
 } from './pnlSections.ts';
-import { PNL_EXPLORER_STYLES } from './pnlStyles.ts';
 import {
   ASSET_CLASS_LIST,
   REGION_LIST,
@@ -64,16 +65,17 @@ function renderTopbar(dogfoodOpen: boolean): string {
           <span>Global PnL &amp; Forecast Explorer</span>
         </a>
         <div class="topnav">
-          <a href="#pnl-grid">50K Pivot Grid</a>
-          <a href="#pnl-charts">PnL &amp; Calibration</a>
+          <a href="#pnl-grid">50K Grid</a>
+          <a href="#pnl-charts">Charts</a>
           <a href="#columnar-benchmark">Benchmark</a>
-          <a href="#role-perspectives">Perspectives</a>
+          <a href="#role-perspectives">Roles</a>
           <a href="https://build-once-spa.github.io/Build-Once-SPA-Platform/">Clinical ↗</a>
-          <a href="https://build-once-spa.github.io/Build-Once-SPA-Platform/defense/">Defense FMV ↗</a>
-          <a href="https://build-once-spa.github.io/Build-Once-SPA-Platform/bio/">Bio-Imaging ↗</a>
+          <a href="https://build-once-spa.github.io/Build-Once-SPA-Platform/defense/">Defense ↗</a>
+          <a href="https://build-once-spa.github.io/Build-Once-SPA-Platform/bio/">Bio ↗</a>
         </div>
         <div class="topbar-actions">
           <span class="pill">50K Ticks · Synthetic</span>
+          ${renderDemoThemeToggleButton()}
           ${renderDogfoodTriggerButton(dogfoodOpen)}
           <button type="button" class="nav-toggle" id="btn-mobile-nav" aria-expanded="false" aria-controls="mobile-nav-drawer" aria-label="Open navigation menu">${PNL_ICONS['menu']}</button>
         </div>
@@ -104,7 +106,6 @@ export function renderPnlExplorerHtml(vm: PnlExplorerViewModel): string {
   const tour = vm.tour ?? createGuidedTourState();
 
   return `
-    <style>${PNL_EXPLORER_STYLES}</style>
     ${renderTopbar(vm.dogfood.isOpen)}
     <main class="wrap" id="top">
       <header class="banner">
@@ -115,6 +116,7 @@ export function renderPnlExplorerHtml(vm: PnlExplorerViewModel): string {
         </div>
         <button type="button" class="primary" id="btn-hero-benchmark">${PNL_ICONS['zap']}<span>Run Live 50K Benchmark</span></button>
       </header>
+      ${renderHeroLensStrip(FINANCE_PERSPECTIVES, vm.activeRole)}
       ${renderGuidedTourBar('Explore 50,000 Ticks & TypedArray Speed in 3 Clicks', PNL_TOUR_STEPS, tour)}
       <section class="cold-start-strip" aria-label="30-Second Guided Walk-In Proof">
         <div class="subhead-row">

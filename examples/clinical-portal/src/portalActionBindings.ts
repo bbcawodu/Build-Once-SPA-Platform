@@ -97,7 +97,7 @@ export function bindPortalActionControls(
   });
 
   rootEl.querySelector('#btn-add-case')?.addEventListener('click', () => {
-    const targetSite = state.activePrincipal.siteId === '*' ? state.activeMount.id : state.activePrincipal.siteId;
+    const targetSite = state.activeMount.id;
     const candidate: SyntheticIntakeCase = {
       caseId: `CASE-${3000 + state.cases.length}`, institutionId: targetSite, group: state.activePrincipal.group,
       program: `New Tenant-Scoped Intake (${state.activePrincipal.label})`, coordinator: state.activePrincipal.label,
@@ -124,4 +124,5 @@ export function bindPortalActionControls(
   rootEl.querySelector('#btn-cold-start-proof')?.addEventListener('click', () => runBoundarySuite('#abac-audit-panel'));
   rootEl.querySelector('#btn-run-probe')?.addEventListener('click', () => { void refreshProbe(); });
   rootEl.querySelector('#btn-unlock-preview')?.addEventListener('click', () => { state.previewUnlocked = true; render(); });
+  rootEl.querySelector('#btn-lock-preview')?.addEventListener('click', () => { state.previewUnlocked = false; render(); });
 }

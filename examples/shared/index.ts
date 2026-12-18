@@ -60,6 +60,26 @@ export {
   type GuidedTourStep,
 } from './guidedTour.ts';
 export { GUIDED_TOUR_STYLES } from './guidedTourStyles.ts';
+export {
+  DEMO_LIGHT_THEME_STYLES,
+  DEMO_THEME_STORAGE_KEY,
+  applyDemoTheme,
+  bindDemoThemeToggle,
+  ensureHeadStylesheet,
+  getDemoThemeIcon,
+  renderDemoThemeToggleButton,
+  resolveInitialDemoTheme,
+  toggleDemoTheme,
+  type DemoTheme,
+} from './demoTheme.ts';
+export {
+  DEMO_LENS_STORAGE_KEY,
+  bindHeroLensStrip,
+  parseLensParam,
+  persistDemoLens,
+  renderHeroLensStrip,
+  resolveInitialDemoLens,
+} from './heroLens.ts';
 export { CLINICAL_PERSPECTIVES, DEFENSE_PERSPECTIVES } from './perspectivePresets.ts';
 export { BIO_PERSPECTIVES } from './perspectivePresetsBio.ts';
 export { FINANCE_PERSPECTIVES } from './perspectivePresetsFinance.ts';

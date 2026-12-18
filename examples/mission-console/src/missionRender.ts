@@ -2,8 +2,10 @@ import {
   DEFENSE_PERSPECTIVES,
   createGuidedTourState,
   createInitialDogfoodState,
+  renderDemoThemeToggleButton,
   renderDogfoodTriggerButton,
   renderGuidedTourBar,
+  renderHeroLensStrip,
   renderLayoutDogfoodDrawer,
   renderRolePerspectiveSection,
   resolveDisplayLayout,
@@ -25,7 +27,6 @@ import {
   renderRoiSection,
   renderSkyHighEnclaveMatrix,
 } from './missionSections.ts';
-import { MISSION_CONSOLE_STYLES } from './missionStyles.ts';
 
 /** Snapshot of active enclave, Sky-High/Single view, SHA provenance, FMV tab, live fetch proof, and ROI state. */
 export interface MissionConsoleModel {
@@ -68,15 +69,16 @@ function renderMissionTopbar(dogfoodOpen: boolean): string {
         </a>
         <div class="topnav">
           <a href="#enclave-promotion">Enclaves</a>
-          <a href="#fmv-console">Flight-Test FMV</a>
-          <a href="#enclave-roi">ROI Model</a>
-          <a href="#role-perspectives">Perspectives</a>
+          <a href="#fmv-console">FMV</a>
+          <a href="#enclave-roi">ROI</a>
+          <a href="#role-perspectives">Roles</a>
           <a href="https://build-once-spa.github.io/Build-Once-SPA-Platform/">Clinical ↗</a>
-          <a href="https://build-once-spa.github.io/Build-Once-SPA-Platform/finance/">Finance PnL ↗</a>
-          <a href="https://build-once-spa.github.io/Build-Once-SPA-Platform/bio/">Bio-Imaging ↗</a>
+          <a href="https://build-once-spa.github.io/Build-Once-SPA-Platform/finance/">Finance ↗</a>
+          <a href="https://build-once-spa.github.io/Build-Once-SPA-Platform/bio/">Bio ↗</a>
         </div>
         <div class="topbar-actions">
-          <span class="status-pill">0 External PaaS · 0 <abbr title="Fixed-cost VPC network routers (~$32+/mo each) avoided by serverless S3/CloudFront">NAT Gateways</abbr></span>
+          <span class="status-pill">0 PaaS · 0 <abbr title="Fixed-cost VPC network routers (~$32+/mo each) avoided by serverless S3/CloudFront">NAT Gateways</abbr></span>
+          ${renderDemoThemeToggleButton()}
           ${renderDogfoodTriggerButton(dogfoodOpen)}
           <button type="button" class="nav-toggle" id="btn-mobile-nav" aria-expanded="false" aria-controls="mobile-nav-drawer" aria-label="Open navigation menu">${MISSION_ICONS['menu']}</button>
         </div>
@@ -109,7 +111,6 @@ export function renderMissionConsoleHtml(vm: MissionConsoleModel): string {
   const layout = vm.layout ?? resolveDisplayLayout({ clientClass: 'desktop', inputMode: 'pointer' }, { width: 1280, height: 800 });
 
   return `
-    <style>${MISSION_CONSOLE_STYLES}</style>
     ${renderMissionTopbar(dogfood.isOpen)}
     <main class="wrap" id="top">
       <header class="hero">
@@ -120,6 +121,7 @@ export function renderMissionConsoleHtml(vm: MissionConsoleModel): string {
         </div>
         <button type="button" class="primary" id="btn-cold-start-audit">${vm.boundaryVerdicts.length > 0 ? `Re-Run 4-Enclave Audit (${vm.boundaryVerdicts.length} Logged)` : 'Run 4-Enclave Audit Now'}</button>
       </header>
+      ${renderHeroLensStrip(DEFENSE_PERSPECTIVES, vm.activeRole ?? 'staff')}
       ${renderGuidedTourBar('Verify Zero-Rebuild Enclave Parity in 3 Clicks', MISSION_TOUR_STEPS, tour)}
       <section class="cold-start-strip" aria-label="30-Second Guided Walk-In Proof">
         <div class="panel-head">

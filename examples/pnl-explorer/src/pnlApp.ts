@@ -1,13 +1,19 @@
 import { resolveBasePath, resolveStaticAssetUrl } from '@build-once-spa/runtime-base-path';
 import {
+  applyDemoTheme,
   bindContainerDisplayMatrix,
+  bindDemoThemeToggle,
   bindGuidedTourBar,
+  bindHeroLensStrip,
   bindLayoutDogfoodDrawer,
   bindRolePerspectiveTabs,
   createGuidedTourState,
   createInitialDogfoodState,
   detectDisplayDeviceContext,
+  ensureHeadStylesheet,
   markTourStepComplete,
+  resolveInitialDemoLens,
+  resolveInitialDemoTheme,
   type RolePerspectiveId,
 } from '../../shared/index.ts';
 import { bindPnlControls } from './pnlBindings.ts';
@@ -19,12 +25,16 @@ import { bindPnlMobileDrawer, bindPnlRovingTablists } from './pnlInteractions.ts
 import { runPnlNetworkProbe, type PnlNetworkProof } from './pnlNetworkProof.ts';
 import { buildFilteredSortedIndices, buildHierarchyPivot } from './pnlPivot.ts';
 import { renderPnlExplorerHtml } from './pnlRender.ts';
+import { PNL_EXPLORER_STYLES } from './pnlStyles.ts';
 import type { ChartViewMode, PnlFilterState } from './pnlTypes.ts';
 import { bindVirtualGridScroll } from './pnlVirtualGrid.ts';
 
 /** Boots the clean-room 50K-row Financial PnL & Forecast Time-Series Explorer at /finance/. */
 export function mountPnlExplorer(rootEl: HTMLElement | null): void {
   if (!rootEl) return;
+
+  ensureHeadStylesheet('pnl-explorer-styles', PNL_EXPLORER_STYLES);
+  applyDemoTheme(resolveInitialDemoTheme());
 
   const displayCtrl = bindContainerDisplayMatrix(rootEl, detectDisplayDeviceContext());
   const dogfood = createInitialDogfoodState();
@@ -43,13 +53,14 @@ export function mountPnlExplorer(rootEl: HTMLElement | null): void {
   };
 
   let chartMode: ChartViewMode = 'split';
-  let activeRole: RolePerspectiveId = 'staff';
+  let activeRole: RolePerspectiveId = resolveInitialDemoLens();
   let benchmark = runLivePnlBenchmark(dataset.rows, dataset.columnar, 4);
   let versionSha = 'loading version.json...';
 
   let pendingFocusSelector = '';
   let cleanupDrawer: () => void = () => {};
   let cleanupDogfood: () => void = () => {};
+  let cleanupTheme: () => void = () => {};
   let disposeVirtual: () => void = () => {};
 
   let networkProof: PnlNetworkProof = {
@@ -64,6 +75,7 @@ export function mountPnlExplorer(rootEl: HTMLElement | null): void {
   const render = (): void => {
     cleanupDrawer();
     cleanupDogfood();
+    cleanupTheme();
     disposeVirtual();
 
     const browserPathname = typeof location !== 'undefined' ? location.pathname : realBasePath;
@@ -121,10 +133,14 @@ export function mountPnlExplorer(rootEl: HTMLElement | null): void {
     });
 
     bindGuidedTourBar(rootEl, tour, render);
-    bindRolePerspectiveTabs(rootEl, (nextRole) => { activeRole = nextRole; render(); }, (sel) => { pendingFocusSelector = sel; });
+    const onRoleChange = (nextRole: RolePerspectiveId): void => { activeRole = nextRole; render(); };
+    bindHeroLensStrip(rootEl, onRoleChange, (sel) => { pendingFocusSelector = sel; });
+    bindRolePerspectiveTabs(rootEl, onRoleChange, (sel) => { pendingFocusSelector = sel; });
+
     bindPnlRovingTablists(rootEl, (sel) => { pendingFocusSelector = sel; });
     cleanupDrawer = bindPnlMobileDrawer(rootEl);
     cleanupDogfood = bindLayoutDogfoodDrawer(rootEl, displayCtrl, dogfood, render);
+    cleanupTheme = bindDemoThemeToggle(rootEl);
 
     if (pendingFocusSelector) {
       const el = rootEl.querySelector<HTMLElement>(pendingFocusSelector);

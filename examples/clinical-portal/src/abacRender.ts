@@ -7,6 +7,7 @@ import { PORTAL_ICONS } from './portalInteractions.ts';
 export interface AbacSectionViewModel {
   viewMode: 'sky-high-admin' | 'isolated-role';
   activePrincipal: AbacPrincipalProfile;
+  activeMountId?: string;
   cases: ReadonlyArray<SyntheticIntakeCase>;
   auditLog: ReadonlyArray<AbacPolicyDecision>;
   suiteSummary: string;
@@ -49,8 +50,28 @@ function renderSkyHighView(vm: AbacSectionViewModel): string {
   `;
 }
 
+function renderInlineVerdictBanner(latest: AbacPolicyDecision | undefined): string {
+  if (!latest) return '';
+
+  const cls = latest.allowed ? 'verdict-allow' : 'verdict-deny';
+  const statusLabel = latest.allowed ? 'ALLOW' : 'DENY';
+
+  return `
+    <div id="abac-last-verdict" class="abac-verdict-banner ${cls}" role="status" aria-live="polite">
+      <div class="audit-head">
+        <span class="badge ${latest.allowed ? 'completed' : 'denied'}">HTTP ${latest.httpStatus} ${statusLabel}</span>
+        <span class="http-pill">${escapeAbacHtml(latest.code)}</span>
+        <strong>${escapeAbacHtml(latest.action)}</strong>
+        <span>on <code>${escapeAbacHtml(latest.targetCaseId)}</code> (<code>PK=${escapeAbacHtml(latest.targetPk)}</code>)</span>
+      </div>
+      <div class="audit-impact">${escapeAbacHtml(latest.plainExplanation)}</div>
+      <div class="audit-tech">Condition: <code>${escapeAbacHtml(latest.evaluatedCondition)}</code></div>
+    </div>`;
+}
+
 function renderIsolatedRoleView(vm: AbacSectionViewModel): string {
   const p = vm.activePrincipal;
+  const targetSiteId = vm.activeMountId ?? (p.siteId === '*' ? 'hospital-north' : p.siteId);
   const allowedRows = vm.cases.filter((c) => evaluateAbacAccess(p, c, 'GetItem').allowed);
   const blockedRows = vm.cases.filter((c) => !evaluateAbacAccess(p, c, 'GetItem').allowed);
 
@@ -66,9 +87,10 @@ function renderIsolatedRoleView(vm: AbacSectionViewModel): string {
       <div><strong>Active Caller:</strong> ${escapeAbacHtml(p.label)} · Group: <code>${escapeAbacHtml(p.group)}</code> · Role: <code>${escapeAbacHtml(p.role)}</code></div>
       <div class="diff-code">${escapeAbacHtml(formatIamLeadingKeysPolicy(p))}</div>
       <div class="btn-row">
-        <button type="button" class="primary" id="btn-add-case">${PORTAL_ICONS['plus']}<span>Test PutItem (Create Case in Active Site)</span></button>
+        <button type="button" class="primary" id="btn-add-case">${PORTAL_ICONS['plus']}<span>Test PutItem (Write into ${escapeAbacHtml(targetSiteId)})</span></button>
         <button type="button" id="btn-run-boundary-suite">${PORTAL_ICONS['play']}<span>Run Full 7-Probe Boundary Suite</span></button>
       </div>
+      ${renderInlineVerdictBanner(vm.auditLog[0])}
     </div>
     <div class="split-tables">
       <div class="partition-col allow-col">

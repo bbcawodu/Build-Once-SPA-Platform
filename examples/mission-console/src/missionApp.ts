@@ -1,13 +1,19 @@
 import { resolveBasePath, resolveStaticAssetUrl } from '@build-once-spa/runtime-base-path';
 import {
+  applyDemoTheme,
   bindContainerDisplayMatrix,
+  bindDemoThemeToggle,
   bindGuidedTourBar,
+  bindHeroLensStrip,
   bindLayoutDogfoodDrawer,
   bindRolePerspectiveTabs,
   createGuidedTourState,
   createInitialDogfoodState,
   detectDisplayDeviceContext,
+  ensureHeadStylesheet,
   markTourStepComplete,
+  resolveInitialDemoLens,
+  resolveInitialDemoTheme,
   type RolePerspectiveId,
 } from '../../shared/index.ts';
 import { drawFmvSensorFrame } from './fmvCanvasRenderer.ts';
@@ -17,6 +23,7 @@ import { bindFmvTransport, updateTelemetryDom, type MissionConsoleState } from '
 import { ENCLAVE_PROFILES, FMV_SOURCE_TABS } from './missionData.ts';
 import { bindMissionDrawerAndEscape, bindMissionRovingTablists } from './missionInteractions.ts';
 import { renderMissionConsoleHtml } from './missionRender.ts';
+import { MISSION_CONSOLE_STYLES } from './missionStyles.ts';
 
 function createInitialState(): MissionConsoleState {
   const currentUrl = typeof location !== 'undefined' ? `${location.pathname}${location.hash}` : '';
@@ -39,10 +46,13 @@ function createInitialState(): MissionConsoleState {
 export function mountMissionConsole(rootEl: HTMLElement | null): void {
   if (!rootEl) return;
 
+  ensureHeadStylesheet('mission-console-styles', MISSION_CONSOLE_STYLES);
+  applyDemoTheme(resolveInitialDemoTheme());
+
   const displayCtrl = bindContainerDisplayMatrix(rootEl, detectDisplayDeviceContext());
   const dogfood = createInitialDogfoodState();
   const tour = createGuidedTourState();
-  let activeRole: RolePerspectiveId = 'staff';
+  let activeRole: RolePerspectiveId = resolveInitialDemoLens();
 
   const state = createInitialState();
   const realBasePath = resolveBasePath();
@@ -53,6 +63,7 @@ export function mountMissionConsole(rootEl: HTMLElement | null): void {
   let cleanupDrawer: () => void = () => {};
   let cleanupDogfood: () => void = () => {};
   let cleanupFmvHud: () => void = () => {};
+  let cleanupTheme: () => void = () => {};
   let networkProof: MissionNetworkProof = {
     brokenUrl: '/assets/mission-console.js', brokenHttpStatus: 'probing...',
     liveHttpStatus: 'probing...', liveBytes: 0, liveSha256: 'computing...',
@@ -68,6 +79,7 @@ export function mountMissionConsole(rootEl: HTMLElement | null): void {
     cleanupDrawer();
     cleanupDogfood();
     cleanupFmvHud();
+    cleanupTheme();
 
     const browserPathname = typeof location !== 'undefined'
       ? `${location.pathname}${location.hash}`
@@ -140,11 +152,14 @@ export function mountMissionConsole(rootEl: HTMLElement | null): void {
     bindRoiCalculator(rootEl, state);
     bindGuidedTourBar(rootEl, tour, render);
 
-    bindRolePerspectiveTabs(rootEl, (nextRole) => { activeRole = nextRole; render(); }, (sel) => { pendingFocusSelector = sel; });
+    const onRoleChange = (nextRole: RolePerspectiveId): void => { activeRole = nextRole; render(); };
+    bindHeroLensStrip(rootEl, onRoleChange, (sel) => { pendingFocusSelector = sel; });
+    bindRolePerspectiveTabs(rootEl, onRoleChange, (sel) => { pendingFocusSelector = sel; });
     bindMissionRovingTablists(rootEl, (sel) => { pendingFocusSelector = sel; });
 
     cleanupDrawer = bindMissionDrawerAndEscape(rootEl);
     cleanupDogfood = bindLayoutDogfoodDrawer(rootEl, displayCtrl, dogfood, render);
+    cleanupTheme = bindDemoThemeToggle(rootEl);
     paintFrame();
 
     if (pendingFocusSelector) {

@@ -101,6 +101,17 @@
         "testFile": "tests/integration/liveBrowserE2E.test.ts",
         "testTag": "SPEC-VIS-003"
       }
+    },
+    {
+      "id": "SPEC-VIS-004",
+      "category": "visual",
+      "title": "Single-row unobstructed desktop headers, Dark/Light #theme-toggle, Zero-FOUC critical CSS, hero persona lens sync, and non-destructive 0..1 slider drag",
+      "contract": "All 4 demos render single-row unobstructed headers with zero clipping or overlap across 1280x720, 1440x900, and 390x844, ship pre-JS #demo-critical-css in <head> with head-mounted app styles, flip Dark/Light themes immediately via #theme-toggle, keep hero Viewing-as lens pills synced with ?lens= and bottom Perspectives tabs, and preserve the #dogfood-scale DOM node across continuous input drags.",
+      "blocking": true,
+      "verification": {
+        "testFile": "tests/integration/liveBrowserE2E.test.ts",
+        "testTag": "SPEC-VIS-004"
+      }
     }
   ]
 }
