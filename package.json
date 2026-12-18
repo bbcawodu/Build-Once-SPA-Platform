@@ -15,7 +15,7 @@
     "quality:check": "node packages/governance/bin/cli.mjs check-quality --root .",
     "gov:setup-app": "node packages/governance/bin/cli.mjs setup-app-secrets --orgs build-once-spa,openwebclient --repos bbcawodu/portfolio,bbcawodu/engineering-rfcs --vault",
     "lint": "node packages/governance/bin/cli.mjs lint --root .",
-    "rfc:score": "node packages/governance/bin/cli.mjs rfc-score --root . --ref v2.8 --base origin/main --format markdown",
+    "rfc:score": "node packages/governance/bin/cli.mjs rfc-score --root . --ref v2.11 --base origin/main --format markdown",
     "docs:pdf": "node tools/render-docs-pdf.ts",
     "registry:local": "npx --yes verdaccio --config tools/verdaccio.config.yaml --listen 127.0.0.1:4873",
     "publish:packages": "npm run build && node packages/npm-publisher/bin/cli.mjs publish --packages-dir packages --scope @build-once-spa",
