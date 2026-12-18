@@ -1,4 +1,5 @@
 import { resolveBasePath, resolveStaticAssetUrl } from '@build-once-spa/runtime-base-path';
+import { bindContainerDisplayMatrix, detectDisplayDeviceContext } from '../../shared/index.ts';
 import { drawFmvSensorFrame } from './fmvCanvasRenderer.ts';
 import { runMissionNetworkProbe, type MissionNetworkProof } from './liveNetworkProof.ts';
 import { bindMissionEnclaveActions, bindRoiCalculator, buildEnclaveBrowserPath } from './missionActionBindings.ts';
@@ -27,6 +28,8 @@ function createInitialState(): MissionConsoleState {
 /** Mounts the interactive mission console with Sky-High 4-Enclave Overview, real URLs, live SHA-256 probe & EO/IR gimbal. */
 export function mountMissionConsole(rootEl: HTMLElement | null): void {
   if (!rootEl) return;
+
+  bindContainerDisplayMatrix(rootEl, detectDisplayDeviceContext());
 
   const state = createInitialState();
   const realBasePath = resolveBasePath();

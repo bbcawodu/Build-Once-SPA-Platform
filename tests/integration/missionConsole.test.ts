@@ -11,7 +11,7 @@ import {
   evaluateEnclaveBoundaryProbe,
   renderMissionConsoleHtml,
   runAllEnclaveBoundaryAudit,
-} from '../../examples/mission-console/dist-lib/index.js';
+} from '../../examples/mission-console/src/index.ts';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const MISSION_DIST = path.resolve(__dirname, '../../examples/mission-console/dist');

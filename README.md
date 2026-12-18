@@ -97,7 +97,7 @@ Every package in this monorepo exists to eliminate a concrete, expensive operati
 - **Real-World Case:**
   - *Parallel Agent Chaos:* Teams fanning out 3–10 concurrent coding agents across a multi-repo stack quickly hit four deterministic bottlenecks: (1) agents ship `TODO: implement` stubs, `: any` escapes, or hallucinated "all green" claims; (2) monolithic 1,500-LOC files cause constant merge collisions; (3) high PR velocity leaves sprint boards and cross-repo epics out of sync; and (4) unit-only verification misses broken subpath previews, memory leaks, or bundle regressions.
 - **How `Build-Once-SPA-Platform` Directly Solves It:**
-  - **Deterministic Hard Gates Only (`RFC-004` + `@build-once-spa/governance`):** Evaluates every PR against pinned `engineering-rfcs@v2.12` rules (`FM-1`/`FM-2`: zero flaky LLM judges in CI), blocking placeholder stubs (`RFC-004 §3.6`), strict-TS escapes, circular DAG imports, and oversized modules (`> 250 LOC`) in `< 5s`.
+  - **Deterministic Hard Gates Only (`RFC-004` + `@build-once-spa/governance`):** Evaluates every PR against pinned `engineering-rfcs@v2.15` rules (`FM-1`/`FM-2`: zero flaky LLM judges in CI), blocking placeholder stubs (`RFC-004 §3.6`), strict-TS escapes, circular DAG imports, and oversized modules (`> 250 LOC`) in `< 5s`.
   - **Parallel-Safe Modularity & Topological Publishing:** Strict `<= 150 LOC` soft boundaries + workspace package isolation prevent cross-agent merge collisions while `@build-once-spa/npm-publisher` orders multi-package releases deterministically.
   - **Closed-Loop AI Agent Supervision & 5-State Delivery FSM (`ticket-delivery` + `verify --browser`):** Eliminates AI coding agents' **"Hallucinated Done"** failure mode. *Tickets never turn 'Done' on merge alone—they stay in `Merged · Pending Live` (`delivery:merged-pending-prod`) until a headless browser confirms the real public site is serving the new SHA with zero errors (`delivery:live-verified`), or automatically re-open as `Verification Failed` (`delivery:verification-failed`) with the exact failure log and CI run URL.* Multi-org GitHub App `ticket-sync` rolls up verified progress across parent epics automatically with zero manual Kanban dragging.
 - **Conservative Measurable Delta (5–12 Engineer Team Running Parallel Coding Agents):** Reclaims **`~12–20 eng-hrs/mo`** (`$14.4K–$24K/yr` at `$100/hr`) in Senior/Staff PR rework, merge-conflict resolution, and manual sprint triage—while preventing unverified stubs and broken subpath rollouts from reaching production.
@@ -143,7 +143,7 @@ Every package in this monorepo exists to eliminate a concrete, expensive operati
 #### Problem 4 — Fragile Bash CI Scripts & Architecture/RFC Drift (`@build-once-spa/deploy-cli` + `rfc-score`)
 - **Before (Hand-Rolled CI YAML + Manual Staff PR Policing):**
   - **Manual Review & Drift Tax:** ~20–24 Senior/Staff hrs/mo catching circular dependencies, `any` leaks, stale `version.json` SHAs, and broken deep links manually → **`~$2,200/mo`**.
-- **After (`deploy-cli verify --browser`, `lint`, `coverage-gate`, and `rfc-score --ref v2.12` DAG Cycle & AI Stub Gate):**
+- **After (`deploy-cli verify --browser`, `lint`, `coverage-gate`, and `rfc-score --ref v2.15` DAG Cycle & AI Stub Gate):**
   - **Automated Deterministic Gates:** **`$0.00/mo`** (MIT open source), catches regressions before merge with `0–100` PR scorecards and SARIF inline annotations.
 - **Net Savings Over Time:**
   - **Monthly:** `~20–24 Staff eng-hrs` (`~$2,200/mo` review leverage reclaimed)
@@ -219,7 +219,7 @@ npm install -D @build-once-spa/governance
 # 2. Add a typed build-once-spa.config.ts (or "buildOnceSpa" key in package.json)
 #    selecting a preset ("rfc-001" | "zero-framework" | "spa-app" | "backend-service" | "docs-only")
 npx build-once-gov lint --root .
-npx build-once-gov rfc-score --root . --ref v2.12 --base origin/main --format markdown
+npx build-once-gov rfc-score --root . --ref v2.15 --base origin/main --format markdown
 
 # 3. Wire PR merge & cross-repo ticket sync in GitHub Actions (zero flaky LLM gates)
 npx build-once-gov check-pr --repo "$GITHUB_REPOSITORY" --pr "$PR_NUMBER"
