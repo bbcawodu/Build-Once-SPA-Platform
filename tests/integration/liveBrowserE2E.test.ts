@@ -527,6 +527,7 @@ interface HeaderThemeLensSnapshot {
   readonly clinicalPutItemAllowVerified: boolean;
   readonly clinicalPutItemDenyVerified: boolean;
   readonly clinicalPreviewToggleVerified: boolean;
+  readonly bioSlidersVerified: boolean;
 }
 
 const HEADER_THEME_LENS_EXPR = `(() => {
@@ -653,6 +654,43 @@ const HEADER_THEME_LENS_EXPR = `(() => {
     clinicalPreviewToggleVerified = unlockedVisible && lockedRestored;
   }
 
+  let bioSlidersVerified = true;
+  if (document.querySelector('#bio-root')) {
+    const canvas = document.querySelector('#canvas-medical-slice');
+    const ww = document.querySelector('#slider-ww');
+    const wl = document.querySelector('#slider-wl');
+    const z = document.querySelector('#slider-z');
+    if (!canvas || !ww || !wl || !z) {
+      bioSlidersVerified = false;
+    } else {
+      const hitOk = [ww, wl, z].every((el) => el.getBoundingClientRect().height >= 36);
+      const px0 = canvas.toDataURL();
+      ww.value = '8000';
+      ww.dispatchEvent(new Event('input', { bubbles: true }));
+      const px1 = canvas.toDataURL();
+      const wwValOk = document.querySelector('#val-ww')?.textContent === '8000';
+
+      wl.value = '0';
+      wl.dispatchEvent(new Event('input', { bubbles: true }));
+      const px2 = canvas.toDataURL();
+      const wlZeroOk = document.querySelector('#val-wl')?.textContent === '0';
+
+      wl.value = '26000';
+      wl.dispatchEvent(new Event('input', { bubbles: true }));
+      const pxMid = canvas.toDataURL();
+      z.value = '0.96';
+      z.dispatchEvent(new Event('input', { bubbles: true }));
+      const px3 = canvas.toDataURL();
+      const zValOk = document.querySelector('#val-z')?.textContent === '0.96';
+
+      const sameNodes =
+        document.querySelector('#slider-ww') === ww &&
+        document.querySelector('#slider-wl') === wl &&
+        document.querySelector('#slider-z') === z;
+      bioSlidersVerified = hitOk && sameNodes && wwValOk && wlZeroOk && zValOk && px0 !== px1 && px1 !== px2 && pxMid !== px3;
+    }
+  }
+
   return {
     width: window.innerWidth,
     docOverflowPx,
@@ -677,6 +715,7 @@ const HEADER_THEME_LENS_EXPR = `(() => {
     clinicalPutItemAllowVerified,
     clinicalPutItemDenyVerified,
     clinicalPreviewToggleVerified,
+    bioSlidersVerified,
   };
 })()`;
 
@@ -1039,6 +1078,7 @@ describe('Live Headless Browser Subpath Routing & Hydration E2E (RFC-001 SHOULD 
             assert.equal(snap.clinicalPutItemDenyVerified, true, `${demo.name} @ ${vp.width}px: Clinical PutItem as GovCloud Mission Auditor must render inline 403 RBAC_ROLE_DENY with unchanged rows`);
             assert.equal(snap.clinicalPreviewToggleVerified, true, `${demo.name} @ ${vp.width}px: Clinical PR preview gate must render #preview-unlocked-banner and restore #btn-unlock-preview on revoke`);
           }
+          assert.equal(snap.bioSlidersVerified, true, `${demo.name} @ ${vp.width}px: Bio-Imaging WW/WL(incl. 0)/Z sliders must have >=36px hit height, preserve DOM nodes, and mutate rendered canvas pixels`);
         }
       }
     } finally {

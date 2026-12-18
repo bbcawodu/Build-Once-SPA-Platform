@@ -12,7 +12,11 @@ void main() {
 `;
 
 const FRAG_SRC = `
+#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#else
 precision mediump float;
+#endif
 uniform sampler2D u_tex;
 uniform float u_low;
 uniform float u_invWidth;
@@ -22,8 +26,8 @@ varying vec2 v_uv;
 
 float sampleWin(vec2 uv) {
   vec4 c = texture2D(u_tex, clamp(uv, 0.0, 1.0));
-  float raw16 = (c.r * 255.0 * 256.0 + c.g * 255.0);
-  return clamp((raw16 - u_low) * u_invWidth, 0.0, 1.0);
+  float raw01 = (c.r * 256.0 + c.g) / 257.0;
+  return clamp((raw01 - u_low) * u_invWidth, 0.0, 1.0);
 }
 
 vec3 applyLut(float x, int mode) {
@@ -148,11 +152,12 @@ export function mountMedicalSliceViewer(
 
   const tex = gl.createTexture();
   gl.bindTexture(gl.TEXTURE_2D, tex);
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
 
+  const uTex = gl.getUniformLocation(prog, 'u_tex');
   const uLow = gl.getUniformLocation(prog, 'u_low');
   const uInvW = gl.getUniformLocation(prog, 'u_invWidth');
   const uLut = gl.getUniformLocation(prog, 'u_lut');
@@ -160,12 +165,18 @@ export function mountMedicalSliceViewer(
 
   const draw = (phantom: Uint16Array, settings: SliceViewerSettings): void => {
     const rgba = packUint16ToRgba(phantom);
+    gl.useProgram(prog);
     gl.viewport(0, 0, PHANTOM_SIZE, PHANTOM_SIZE);
+
+    gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, tex);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, PHANTOM_SIZE, PHANTOM_SIZE, 0, gl.RGBA, gl.UNSIGNED_BYTE, rgba);
+    gl.uniform1i(uTex, 0);
 
-    gl.uniform1f(uLow, settings.windowLevel - settings.windowWidth / 2);
-    gl.uniform1f(uInvW, 1 / Math.max(1, settings.windowWidth));
+    const lowNorm = (settings.windowLevel - settings.windowWidth / 2) / 65535;
+    const invWidthNorm = 65535 / Math.max(1, settings.windowWidth);
+    gl.uniform1f(uLow, lowNorm);
+    gl.uniform1f(uInvW, invWidthNorm);
     gl.uniform1i(uLut, lutToInt(settings.lut));
     gl.uniform2f(uTexel, 1 / PHANTOM_SIZE, 1 / PHANTOM_SIZE);
 
