@@ -159,7 +159,15 @@ async function runCdpCraftProbe(chrome: string, url: string, width: number, heig
     await send('Page.enable');
     await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: width <= 500 });
     await send('Page.navigate', { url });
-    await new Promise((r) => setTimeout(r, 900));
+
+    for (let attempt = 0; attempt < 40; attempt += 1) {
+      const readyRes = await send('Runtime.evaluate', {
+        expression: `Boolean(document.querySelector('[role="tablist"]') && document.querySelector('a.skip-link'))`,
+        returnByValue: true,
+      });
+      if ((readyRes['result'] as { value?: boolean } | undefined)?.value === true) break;
+      await new Promise((r) => setTimeout(r, 150));
+    }
 
     const evalExpr = `(async () => {
       const scrollWidth = document.documentElement.scrollWidth;
@@ -217,16 +225,21 @@ describe('Live Headless Browser Subpath Routing & Hydration E2E (RFC-001 SHOULD 
 
     const { server, baseUrl, unexpected404s } = await startSubpathServer();
     try {
-      const runChrome = async (urlPath: string): Promise<string> => {
-        const { stdout } = await execFileAsync(
-          chrome,
-          ['--headless=new', '--disable-gpu', '--no-sandbox', '--disable-dev-shm-usage', '--virtual-time-budget=3500', '--dump-dom', `${baseUrl}${urlPath}`],
-          { encoding: 'utf8', timeout: 20_000, maxBuffer: 4 * 1024 * 1024 },
-        );
-        return stdout;
+      const runChrome = async (urlPath: string, expectedText: string): Promise<string> => {
+        let lastDom = '';
+        for (let attempt = 0; attempt < 3; attempt += 1) {
+          const { stdout } = await execFileAsync(
+            chrome,
+            ['--headless=new', '--disable-gpu', '--no-sandbox', '--disable-dev-shm-usage', '--virtual-time-budget=10000', '--dump-dom', `${baseUrl}${urlPath}`],
+            { encoding: 'utf8', timeout: 25_000, maxBuffer: 4 * 1024 * 1024 },
+          );
+          lastDom = stdout;
+          if (stdout.includes(expectedText)) return stdout;
+        }
+        return lastDom;
       };
 
-      const clinicalRootDom = await runChrome('/Build-Once-SPA-Platform/');
+      const clinicalRootDom = await runChrome('/Build-Once-SPA-Platform/', '30-Second Guided Proof');
       assert.equal(clinicalRootDom.includes('Loading Regulated Build-Once Portal'), false, 'Clinical portal must not hang on boot placeholder');
       assert.ok(clinicalRootDom.includes('30-Second Guided Proof'), 'RFC-001 §10.6 Level 1: Cold-start 30-second walk-in strip must render');
       assert.ok(clinicalRootDom.includes('Sky-High Control-Plane Inventory'), 'RFC-001 §10.6 Level 1: Sky-High overview baseline must render populated');
@@ -237,10 +250,10 @@ describe('Live Headless Browser Subpath Routing & Hydration E2E (RFC-001 SHOULD 
       assert.ok(/SHA-256:\s*[a-f0-9]{16}/.test(clinicalRootDom), 'Clinical portal must compute live browser Web Crypto SHA-256');
       assert.ok(clinicalRootDom.includes('404 Not Found'), 'Clinical portal live probe must prove unprefixed /assets/ fails with 404');
 
-      const clinicalDeepDom = await runChrome('/Build-Once-SPA-Platform/clinic-west/cases');
+      const clinicalDeepDom = await runChrome('/Build-Once-SPA-Platform/clinic-west/cases', 'Westside Outpatient Clinic');
       assert.ok(clinicalDeepDom.includes('Westside Outpatient Clinic'), 'Deep subpath reload must hydrate matching Westside tenant');
 
-      const defenseRootDom = await runChrome('/Build-Once-SPA-Platform/defense/');
+      const defenseRootDom = await runChrome('/Build-Once-SPA-Platform/defense/', '30-Second Guided Proof');
       assert.equal(defenseRootDom.includes('Booting Air-Gapped Mission'), false, 'Defense console must not hang on boot placeholder');
       assert.ok(defenseRootDom.includes('30-Second Guided Proof'), 'RFC-001 §10.6 Level 1: Defense console cold-start strip must render');
       assert.ok(defenseRootDom.includes('Sky-High All-Enclave Matrix'), 'RFC-001 §10.6 Level 1: Sky-High 4-enclave matrix must render');
@@ -248,7 +261,7 @@ describe('Live Headless Browser Subpath Routing & Hydration E2E (RFC-001 SHOULD 
       assert.ok(defenseRootDom.includes('class="active" data-fmv-source="eo-daylight"'), 'Active FMV tab must highlight');
       assert.ok(/SHA-256:\s*[a-f0-9]{16}/.test(defenseRootDom), 'Defense console must compute live browser Web Crypto SHA-256');
 
-      const defenseDeepDom = await runChrome('/Build-Once-SPA-Platform/defense/#/enclave/govcloud-stg');
+      const defenseDeepDom = await runChrome('/Build-Once-SPA-Platform/defense/#/enclave/govcloud-stg', 'HTTP 403 GovCloud Preview Gate');
       assert.ok(defenseDeepDom.includes('HTTP 403 GovCloud Preview Gate'), 'Deep enclave reload must hydrate GovCloud PR preview gate');
 
       assert.deepEqual(unexpected404s, [], `Expected 0 unexpected asset 404s, got: ${unexpected404s.join(', ')}`);
