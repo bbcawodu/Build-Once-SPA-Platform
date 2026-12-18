@@ -1,22 +1,10 @@
-import {
-  computeDeliveryTransition,
-  extractDeliveryIssueNumbers,
-  resolveCurrentDeliveryState,
-} from './deliveryFsm.ts';
+import { computeDeliveryTransition, extractDeliveryIssueNumbers, resolveCurrentDeliveryState } from './deliveryFsm.ts';
+import { syncIssueProjectV2Status } from './deliveryProjectSync.ts';
 import { DELIVERY_LABEL_SPECS } from './deliveryTypes.ts';
-import type {
-  ApplyDeliveryTransitionOptions,
-  ApplyDeliveryTransitionReport,
-  DeliveryIssueActionResult,
-  DeliveryTransitionPlan,
-} from './deliveryTypes.ts';
+import type { ApplyDeliveryTransitionOptions, ApplyDeliveryTransitionReport, DeliveryIssueActionResult, DeliveryTransitionPlan } from './deliveryTypes.ts';
 import type { TrackerFetchLike } from './types.ts';
 
-export type {
-  ApplyDeliveryTransitionOptions,
-  ApplyDeliveryTransitionReport,
-  DeliveryIssueActionResult,
-};
+export type { ApplyDeliveryTransitionOptions, ApplyDeliveryTransitionReport, DeliveryIssueActionResult };
 
 interface GitHubIssuePayload {
   readonly state?: string;
@@ -82,9 +70,7 @@ export async function applyDeliveryTransitionToGithub(
   const repoBase = `${apiBase}/repos/${options.owner}/${options.repo}`;
   const timeoutMs = options.timeoutMs ?? 10000;
 
-  const token =
-    options.token ??
-    (options.getToken ? await options.getToken(options.owner) : undefined);
+  const token = options.token ?? (options.getToken ? await options.getToken(options.owner) : undefined);
   const results: DeliveryIssueActionResult[] = [];
   const ensuredLabels = new Set<string>();
 
@@ -109,6 +95,7 @@ export async function applyDeliveryTransitionToGithub(
       failureReason: options.failureReason,
     });
 
+    let syncedProjects: number | undefined;
     if (!dryRun) {
       if (!ensuredLabels.has(plan.labelToAdd)) {
         await ensureDeliveryLabel(fetchImpl, repoBase, token, timeoutMs, plan.labelToAdd);
@@ -134,9 +121,17 @@ export async function applyDeliveryTransitionToGithub(
       if (plan.commentBody) {
         await githubRequest(fetchImpl, `${repoBase}/issues/${issueNumber}/comments`, 'POST', token, timeoutMs, { body: plan.commentBody });
       }
+
+      if (options.syncProjects !== false) {
+        const proj = await syncIssueProjectV2Status({
+          owner: options.owner, repo: options.repo, issueNumber, nextState: plan.nextState,
+          token, apiBaseUrl: apiBase, graphqlUrl: options.graphqlUrl, timeoutMs, fetchImpl,
+        });
+        syncedProjects = proj.syncedProjects;
+      }
     }
 
-    results.push({ issueNumber, plan, mutated: !dryRun });
+    results.push({ issueNumber, plan, mutated: !dryRun, ...(syncedProjects !== undefined ? { syncedProjects } : {}) });
   }
 
   return { ok: true, repo: `${options.owner}/${options.repo}`, event: options.event, dryRun, results };

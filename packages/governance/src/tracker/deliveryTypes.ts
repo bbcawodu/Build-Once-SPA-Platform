@@ -97,9 +97,11 @@ export interface ApplyDeliveryTransitionOptions {
   readonly packageSpec?: string;
   readonly failureReason?: string;
   readonly dryRun?: boolean;
+  readonly syncProjects?: boolean;
   readonly token?: string;
   readonly getToken?: GitHubTokenProvider;
   readonly apiBaseUrl?: string;
+  readonly graphqlUrl?: string;
   readonly timeoutMs?: number;
   readonly fetchImpl?: TrackerFetchLike;
 }
@@ -109,6 +111,7 @@ export interface DeliveryIssueActionResult {
   readonly issueNumber: number;
   readonly plan: DeliveryTransitionPlan;
   readonly mutated: boolean;
+  readonly syncedProjects?: number;
 }
 
 /** Aggregated report returned by `applyDeliveryTransitionToGithub`. */

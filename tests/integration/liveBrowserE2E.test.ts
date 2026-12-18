@@ -16,6 +16,7 @@ const REPO_ROOT = path.resolve(__dirname, '../..');
 const CLINICAL_DIST = path.join(REPO_ROOT, 'examples/clinical-portal/dist');
 const DEFENSE_DIST = path.join(REPO_ROOT, 'examples/mission-console/dist');
 const FINANCE_DIST = path.join(REPO_ROOT, 'examples/pnl-explorer/dist');
+const BIO_DIST = path.join(REPO_ROOT, 'examples/bio-imaging/dist');
 
 const MIME_TYPES: Record<string, string> = {
   '.html': 'text/html; charset=utf-8',
@@ -47,12 +48,15 @@ async function startSubpathServer() {
     const pathname = (req.url || '/').split('?')[0] ?? '/';
     const isDefense = pathname.startsWith('/Build-Once-SPA-Platform/defense');
     const isFinance = pathname.startsWith('/Build-Once-SPA-Platform/finance');
+    const isBio = pathname.startsWith('/Build-Once-SPA-Platform/bio');
     const mountPrefix = isDefense
       ? '/Build-Once-SPA-Platform/defense'
       : isFinance
         ? '/Build-Once-SPA-Platform/finance'
-        : '/Build-Once-SPA-Platform';
-    const distRoot = isDefense ? DEFENSE_DIST : isFinance ? FINANCE_DIST : CLINICAL_DIST;
+        : isBio
+          ? '/Build-Once-SPA-Platform/bio'
+          : '/Build-Once-SPA-Platform';
+    const distRoot = isDefense ? DEFENSE_DIST : isFinance ? FINANCE_DIST : isBio ? BIO_DIST : CLINICAL_DIST;
 
     if (!pathname.startsWith(mountPrefix)) {
       res.writeHead(404);
@@ -107,6 +111,10 @@ interface CraftProbeResult {
   readonly drawerClosedOnEscape: boolean;
   readonly drawerFocusRestored: boolean;
   readonly roleTabSwitched: boolean;
+  readonly sixthRoleSwitched: boolean;
+  readonly guidedTourPresent: boolean;
+  readonly bioAllStepsVerified: boolean;
+  readonly fmvCinemaHudVerified: boolean;
   readonly dogfoodOpened: boolean;
   readonly dogfoodSweepPassed: boolean;
   readonly consoleErrors: readonly string[];
@@ -220,6 +228,47 @@ async function runCdpCraftProbe(chrome: string, url: string, width: number, heig
         roleTabSwitched = document.querySelector('button[data-role-tab="cto"]')?.getAttribute('aria-selected') === 'true';
       }
 
+      const roleAcadBtn = document.querySelector('button[data-role-tab="academic-researcher"]');
+      let sixthRoleSwitched = false;
+      if (roleAcadBtn instanceof HTMLElement) {
+        roleAcadBtn.click();
+        sixthRoleSwitched = document.querySelector('button[data-role-tab="academic-researcher"]')?.getAttribute('aria-selected') === 'true';
+      }
+
+      const guidedTourPresent = Boolean(document.querySelector('#guided-tour-bar'));
+      let bioAllStepsVerified = true;
+      if (document.querySelector('#btn-hero-race') instanceof HTMLElement) {
+        document.querySelector('#btn-hero-race').click();
+        document.querySelector('button[data-lut-mode="sobel"]')?.click();
+        document.querySelector('button[data-mutation-preset="nonsense"]')?.click();
+        const prog = document.querySelector('#tour-progress-pill')?.textContent || '';
+        const verdict = document.querySelector('#mutation-verdict')?.textContent || '';
+        bioAllStepsVerified = prog.includes('All Steps Verified') && verdict.includes('NONSENSE MUTATION');
+      }
+
+      let fmvCinemaHudVerified = true;
+      const vp = document.querySelector('#fmv-viewport');
+      if (vp instanceof HTMLElement) {
+        const hud = vp.querySelector('.fmv-hud');
+        const fsBtn = vp.querySelector('#btn-fs');
+        const scrub = vp.querySelector('#fmv-scrubber');
+        const vid = vp.querySelector('#fmv-video');
+        const noNativeControls = Boolean(vid && !vid.hasAttribute('controls'));
+        const vpRect = vp.getBoundingClientRect();
+        const hudBtns = hud ? Array.from(hud.querySelectorAll('button, select')).filter((el) => getComputedStyle(el).display !== 'none') : [];
+        let overlapOrEscape = false;
+        const rects = hudBtns.map((el) => el.getBoundingClientRect());
+        for (let i = 0; i < rects.length; i += 1) {
+          const r = rects[i];
+          if (r.left < vpRect.left - 1 || r.right > vpRect.right + 1 || r.top < vpRect.top - 1 || r.bottom > vpRect.bottom + 1) overlapOrEscape = true;
+          for (let j = i + 1; j < rects.length; j += 1) {
+            const b = rects[j];
+            if (r.left < b.right - 1 && r.right > b.left + 1 && r.top < b.bottom - 1 && r.bottom > b.top + 1) overlapOrEscape = true;
+          }
+        }
+        fmvCinemaHudVerified = Boolean(hud && fsBtn && scrub && noNativeControls && hudBtns.length >= 4 && !overlapOrEscape);
+      }
+
       window.dispatchEvent(new KeyboardEvent('keydown', { key: 'D', shiftKey: true, bubbles: true, cancelable: true }));
       const dogfoodDrawer = document.querySelector('#layout-dogfood-drawer');
       const dogfoodOpened = Boolean(dogfoodDrawer && !dogfoodDrawer.hidden);
@@ -232,7 +281,7 @@ async function runCdpCraftProbe(chrome: string, url: string, width: number, heig
       }
       window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
 
-      return { scrollWidth, innerWidth, hasSkipLink, emojiButtons, rovingNextActive, rovingFocusRetained, drawerOpened, drawerClosedOnEscape, drawerFocusRestored, roleTabSwitched, dogfoodOpened, dogfoodSweepPassed, consoleErrors: [] };
+      return { scrollWidth, innerWidth, hasSkipLink, emojiButtons, rovingNextActive, rovingFocusRetained, drawerOpened, drawerClosedOnEscape, drawerFocusRestored, roleTabSwitched, sixthRoleSwitched, guidedTourPresent, bioAllStepsVerified, fmvCinemaHudVerified, dogfoodOpened, dogfoodSweepPassed, consoleErrors: [] };
     })()`;
 
     const evalRes = await send('Runtime.evaluate', { expression: evalExpr, awaitPromise: true, returnByValue: true });
@@ -261,7 +310,7 @@ interface BoxContainmentSnapshot {
 }
 
 const BOX_CONTAINMENT_EXPR = `(() => {
-  const root = document.querySelector('#portal-root, #mission-root, #pnl-root') || document.documentElement;
+  const root = document.querySelector('#portal-root, #mission-root, #pnl-root, #bio-root') || document.documentElement;
   const navBtn = document.querySelector('#btn-mobile-nav');
   const topnav = document.querySelector('.topnav');
   const docOverflowPx = Math.max(0, document.documentElement.scrollWidth - window.innerWidth);
@@ -511,6 +560,15 @@ describe('Live Headless Browser Subpath Routing & Hydration E2E (RFC-001 SHOULD 
       assert.ok(/SHA-256:\s*[a-f0-9]{16}/.test(financeRootDom), 'Finance explorer must compute live browser Web Crypto SHA-256');
       assert.ok(financeRootDom.includes('404 Not Found'), 'Finance explorer live probe must prove unprefixed /assets/ fails with 404');
 
+      const bioRootDom = await runChrome('/Build-Once-SPA-Platform/bio/', 'WebGL Bio-Imaging');
+      assert.equal(bioRootDom.includes('Loading WebGL Bio-Imaging'), false, 'Bio-Imaging workbench must not hang on boot placeholder');
+      assert.ok(bioRootDom.includes('Interactive Guided Tour'), 'Bio-Imaging Guided Walkthrough bar must render');
+      assert.ok(bioRootDom.includes('id="canvas-medical-slice"') && bioRootDom.includes('id="canvas-dna-helix"'), 'Medical slice & 3D DNA helix canvases must render');
+      assert.ok(bioRootDom.includes('100 KB → 25 KB (4.00×)'), 'Bio-Imaging 100K-bp 4.00x compression readout must render');
+      assert.ok(bioRootDom.includes('Founder / CEO') && bioRootDom.includes('Academic / CS Researcher'), 'All 6 stakeholder role tabs must render');
+      assert.ok(/SHA-256:\s*[a-f0-9]{16}/.test(bioRootDom), 'Bio-Imaging workbench must compute live browser Web Crypto SHA-256');
+      assert.ok(bioRootDom.includes('404 Not Found'), 'Bio-Imaging live probe must prove unprefixed /assets/ fails with 404');
+
       assert.deepEqual(unexpected404s, [], `Expected 0 unexpected asset 404s, got: ${unexpected404s.join(', ')}`);
     } finally {
       await new Promise<void>((resolve) => {
@@ -535,6 +593,8 @@ describe('Live Headless Browser Subpath Routing & Hydration E2E (RFC-001 SHOULD 
         { name: 'Defense Console (1280px desktop)', path: '/Build-Once-SPA-Platform/defense/', width: 1280, height: 800 },
         { name: 'Financial PnL Explorer (390px mobile)', path: '/Build-Once-SPA-Platform/finance/', width: 390, height: 844 },
         { name: 'Financial PnL Explorer (1280px desktop)', path: '/Build-Once-SPA-Platform/finance/', width: 1280, height: 800 },
+        { name: 'Bio-Imaging Workbench (390px mobile)', path: '/Build-Once-SPA-Platform/bio/', width: 390, height: 844 },
+        { name: 'Bio-Imaging Workbench (1280px desktop)', path: '/Build-Once-SPA-Platform/bio/', width: 1280, height: 800 },
       ];
 
       for (const target of targets) {
@@ -548,6 +608,10 @@ describe('Live Headless Browser Subpath Routing & Hydration E2E (RFC-001 SHOULD 
         assert.equal(res.rovingNextActive, true, `${target.name}: ArrowRight must activate next tab with aria-selected=true`);
         assert.equal(res.rovingFocusRetained, true, `${target.name}: focus must stay on newly active tab after ArrowRight`);
         assert.equal(res.roleTabSwitched, true, `${target.name}: Role-Perspective CTO tab must switch cleanly`);
+        assert.equal(res.sixthRoleSwitched, true, `${target.name}: 6th Role-Perspective (Academic/CS Researcher) tab must switch cleanly`);
+        assert.equal(res.guidedTourPresent, true, `${target.name}: RFC-005 §2.5 Guided Walkthrough Quest Bar must render`);
+        assert.equal(res.bioAllStepsVerified, true, `${target.name}: Bio-Imaging interactive tour steps must auto-check to All Steps Verified`);
+        assert.equal(res.fmvCinemaHudVerified, true, `${target.name}: Defense FMV Cinema HUD (.viewport .fmv-hud, #btn-fs, #fmv-scrubber) must render inside .viewport with 0 overlaps or escapes`);
         assert.equal(res.dogfoodOpened, true, `${target.name}: Shift+D must open 4-Control Layout Dogfooding Drawer`);
         assert.equal(res.dogfoodSweepPassed, true, `${target.name}: 1-click Run 0->1 Sweep must report PASS with 0 leaks`);
         if (target.width <= 860) {
@@ -588,6 +652,7 @@ describe('Live Headless Browser Subpath Routing & Hydration E2E (RFC-001 SHOULD 
         { name: 'Clinical Portal', path: '/Build-Once-SPA-Platform/' },
         { name: 'Defense Console', path: '/Build-Once-SPA-Platform/defense/' },
         { name: 'Financial PnL Explorer', path: '/Build-Once-SPA-Platform/finance/' },
+        { name: 'Bio-Imaging Workbench', path: '/Build-Once-SPA-Platform/bio/' },
       ];
 
       for (const demo of demos) {

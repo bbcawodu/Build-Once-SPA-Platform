@@ -3,7 +3,7 @@ import type { ResolvedGovernanceConfig } from './types.ts';
 /** Default injectable RFC manifest coordinates and GitHub Models advisory endpoint. */
 export const DEFAULT_RFC_SOURCE_CONFIG = {
   repo: 'bbcawodu/engineering-rfcs',
-  ref: 'v2.16',
+  ref: 'v2.17',
   rawBaseUrl: 'https://raw.githubusercontent.com',
   manifestPath: 'rules/rfc-manifest.json',
   aiEndpoint: 'https://models.github.ai/inference/chat/completions',
@@ -107,6 +107,8 @@ export const DEFAULT_TICKET_SYNC_POLICY: ResolvedGovernanceConfig['ticketSync'] 
 /** Fully populated baseline governance configuration merged under user presets and overrides. */
 export const DEFAULT_GOVERNANCE_CONFIG: ResolvedGovernanceConfig = {
   presets: ['rfc-001'],
+  target: { language: 'typescript', runtime: 'browser-modern' },
+  typingStrictness: 1,
   lint: DEFAULT_LINT_CONFIG,
   coverage: {
     minLines: DEFAULT_COVERAGE_THRESHOLDS.minLines,

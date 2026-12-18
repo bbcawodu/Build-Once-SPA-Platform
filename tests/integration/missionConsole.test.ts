@@ -82,6 +82,8 @@ describe('Air-Gapped GovCloud Build-Once & Flight-Test FMV Console POC', () => {
     assert.ok(html.includes('HTTP 403 GovCloud Preview Gate'));
     assert.ok(html.includes('LIVE SYNCHRONIZED TELEMETRY'));
     assert.ok(html.includes('class="active" data-fmv-source="flir-thermal"'));
+    assert.ok(html.includes('class="fmv-hud"') && html.includes('id="btn-fs"') && html.includes('id="fmv-scrubber"'), 'Cinema HUD, fullscreen toggle, and scrubber must be integrated inside .viewport');
+    assert.equal(html.includes('<video id="fmv-video" playsinline controls'), false, 'Native <video controls> must not collide with Cinema overlay HUD');
     assert.ok(html.includes('cafebabe12345678'));
     assert.equal(html.includes('<iframe'), false);
     assert.equal(DEFENSE_COST_ROWS.length, 4);

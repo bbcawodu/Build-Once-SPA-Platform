@@ -2,10 +2,10 @@
 
 # Contributing to Build-Once SPA Platform
 
-**End-to-end onboarding for RFC-001 v2.6 development, strict TypeScript workspaces, multi-org GitHub App governance, `npmjs.org` Org publishing, and zero-wildcard AWS CDK deployments.**
+**End-to-end onboarding for RFC-001 through RFC-005 (`v2.17`, `42` rules), maximum-strict TypeScript packages governing polyglot `[0, 1]` repos, multi-org GitHub App governance, `npmjs.org` Org publishing, and zero-wildcard AWS CDK deployments.**
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
-[![RFC-001 v2.6](https://img.shields.io/badge/Standard-RFC--001%20v2.6-0ea5e9.svg)](https://github.com/bbcawodu/engineering-rfcs)
+[![RFC Manifest v2.17](https://img.shields.io/badge/Standard-RFCs%20v2.17%20(42%20Rules)-0ea5e9.svg)](https://github.com/bbcawodu/engineering-rfcs)
 [![Pure npmjs.org](https://img.shields.io/badge/Registry-npmjs.org%20Org%20Publish-cb3837.svg)](#4-npm-publishing-onboarding-build-once-spa-on-npmjsorg)
 [![AWS CDK](https://img.shields.io/badge/AWS%20CDK-Zero--Wildcard%20IAM-FF9900.svg)](#5-aws-onboarding--cdk-deployment)
 
@@ -25,6 +25,7 @@
 - **Granular Access Token (GAT):** A scoped `npmjs.org` token restricted to a single npm organization or package list, saved once as a GitHub Organization secret (`NPM_TOKEN`) for automated CI publishing.
 - **Sigstore Provenance (`--provenance`):** Cryptographic attestation signed by GitHub Actions proving a published npm tarball came directly from a specific commit and workflow run.
 - **GitHub OIDC Federation:** Short-lived, tokenless AWS authentication using OpenID Connect (`aws-actions/configure-aws-credentials`) instead of storing static `AWS_ACCESS_KEY_ID` secrets in GitHub.
+- **Continuous `[0, 1]` Typing Topology & SARIF 2.1.0:** A dimmer-switch strictness model letting legacy directories adopt gradual floors while changed PR files ratchet upward (`newCodeFloor`), combined with standard SARIF 2.1.0 ingestion from `mypy`, `pyright`, `ruff`, Roslyn, `clang-tidy`, and `eslint`.
 - **AWS CDK Bootstrap:** One-time provisioning of the `CDKToolkit` staging bucket and deployment roles required in an AWS account/region before `cdk deploy` can upload assets.
 
 ---
@@ -69,9 +70,9 @@ npm run quality:check
 
 ---
 
-## 3. Coding & Architecture Standards (`RFC-001 v2.6`)
+## 3. Coding & Architecture Standards (`engineering-rfcs@v2.17` · 42 Rules)
 
-- **Strict TypeScript (`0 any`):** Never use `: any`, `as any`, `@ts-ignore`, `@ts-expect-error`, or `@ts-nocheck`.
+- **Strict TypeScript Authoring, Polyglot Governance:** All `@build-once-spa/*` packages are authored in maximum-strict TypeScript (`0 any`, zero `@ts-ignore`/`@ts-expect-error`/`@ts-nocheck`, consumable by both plain JS and strict TS apps), while `@build-once-spa/governance@0.1.5` configurably governs external TS, JS, Python, C#/ASP.NET, and C++ repos across `[0, 1]`.
 - **Modularity & Filesystem-to-Package Bijection:** Keep every publishable `@build-once-spa/*` package directly under `packages/<pkg>/`, keep non-test source files `<= 150 LOC` soft target (`<= 250 LOC` hard ceiling), export at most one class per file, and include a barrel `index.ts` in every source subdirectory.
 - **RFC-001 §7.5 Readability & Hygiene:** Place fail-fast guards first, separate logical phases with single blank lines, document exported interfaces/object types with concise intent-level JSDoc, and forbid uncommented empty `catch {}` blocks.
 - **Zero-Wildcard CDK IAM:** Keep `BuildOnceSpaConstruct` and `CodeArtifactRegistryConstruct` free of wildcard IAM actions (`*` / `service:*`), wildcard resources (`*`), and unguarded public S3 buckets.
@@ -172,10 +173,10 @@ npx aws-cdk destroy
 
 ---
 
-- **Executable RFC Compliance Scoring (`rfc-score`, `RFC-001 §10.5`):** PRs are automatically scored `0–100` against an injectable `rules/rfc-manifest.json` (defaults to `bbcawodu/engineering-rfcs@v2.6`, overrideable via `--rfc-repo` / `--rfc-source` / `RFC_REPO`). Hard-fail gates enforce pinned tags (`FM-1`), deterministic-only Tier 1 `MUST` blocking (`FM-2` — `--ai-advisory` is strictly non-blocking), diff + glob scoping (`FM-3`), and offline fallback resilience (`FM-4`).
+- **Executable RFC Compliance Scoring (`rfc-score`, `RFC-001 Section 10.5`):** PRs are automatically scored `0–100` against an injectable `rules/rfc-manifest.json` (defaults to `bbcawodu/engineering-rfcs@v2.17`, `42` rules across `5` RFCs, overrideable via `--rfc-repo` / `--rfc-source` / `RFC_REPO`, with `--language`, `--runtime`, `--typing-strictness`, and `--sarif-in`). Hard-fail gates enforce pinned tags (`FM-1`), deterministic-only Tier 1 `MUST` blocking (`FM-2` — `--ai-advisory` is strictly non-blocking), diff + glob scoping (`FM-3`), and offline fallback resilience (`FM-4`).
 
 ```bash
-node packages/deploy-cli/bin/cli.mjs rfc-score --root . --ref v2.6 --base origin/main --format markdown
+node packages/governance/bin/cli.mjs rfc-score --root . --ref v2.17 --base origin/main --format markdown
 ```
 
 ## 6. Pull Request & Merge Gate Checklist
@@ -204,3 +205,9 @@ AI assistants are welcome under [**RFC-004 — AI Usage, Agentic Governance & Ve
 - **Zero Placeholder Stubs & Zero Fabrication (`MUST`):** `@build-once-spa/governance lint` mechanically blocks `TODO: implement` / `Not implemented` stubs in production code; verify every cited URL, benchmark, and console UI step against live sources.
 - **Data Privacy (`MUST`):** Never paste credentials, `.env` files, PII, or proprietary former-employer code into external prompts or commits.
 - **Single-Source Agent Contract (`SHOULD`):** Follow [`AGENTS.md`](./AGENTS.md) and keep blocking CI checks strictly deterministic (`FM-2`).
+
+---
+
+## Where to Go Next
+
+- [**Platform Hub (`README.md`) →**](./README.md) · [**Governance Package & Polyglot `[0, 1]` Docs →**](./packages/governance/README.md) · [**Visual Walkthrough (`DEMO.md`) →**](./DEMO.md)

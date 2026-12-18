@@ -1,6 +1,6 @@
 {
   "schemaVersion": "1.0",
-  "product": "Build-Once-SPA-Platform Interactive Demos (Clinical Portal, Defense FMV Console & Financial PnL Explorer)",
+  "product": "Build-Once-SPA-Platform Interactive Demos (Clinical Portal, Defense FMV Console, Financial PnL Explorer & Bio-Imaging Workbench)",
   "surfaces": ["desktop-web", "mobile-web", "demo"],
   "invariants": [
     {
@@ -39,8 +39,8 @@
     {
       "id": "SPEC-BIZ-002",
       "category": "business",
-      "title": "Defense Console 4-enclave boundary audit and zero-iframe offline FMV",
-      "contract": "Defense Console enforces 4-enclave boundary verdicts (HTTP 403 GovCloud gate, 0 Egress air-gap) and deterministic 24fps telemetry with zero iframe embeds.",
+      "title": "Defense Console 4-enclave boundary audit, zero-iframe offline FMV & integrated Cinema HUD",
+      "contract": "Defense Console enforces 4-enclave boundary verdicts (HTTP 403 GovCloud gate, 0 Egress air-gap), deterministic 24fps telemetry with zero iframe embeds, and an integrated floating Cinema HUD (.viewport .fmv-hud, #fmv-scrubber, #btn-fs fullscreen, zero native video controls) with zero button overlap or box escape across 390px..1920px.",
       "blocking": true,
       "verification": {
         "testFile": "tests/integration/missionConsole.test.ts",
@@ -56,6 +56,17 @@
       "verification": {
         "testFile": "tests/integration/pnlExplorer.test.ts",
         "testTag": "SPEC-BIZ-003"
+      }
+    },
+    {
+      "id": "SPEC-BIZ-004",
+      "category": "business",
+      "title": "Bio-Imaging Workbench 4.00x lossless 2-bit DNA codec, 64-codon mutations & 16-bit Shepp-Logan phantom",
+      "contract": "Bio-Imaging Workbench losslessly packs DNA at exact 4.00x (100 KB -> 25 KB) with IEEE CRC-32 parity, translates all 64 codons with Silent/Missense/Nonsense detection, renders a deterministic 256x256 16-bit Shepp-Logan phantom, and passes live Guided Tour and 6-role switcher checks.",
+      "blocking": true,
+      "verification": {
+        "testFile": "tests/integration/bioImaging.test.ts",
+        "testTag": "SPEC-BIZ-004"
       }
     },
     {

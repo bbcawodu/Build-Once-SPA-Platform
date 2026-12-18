@@ -1,10 +1,13 @@
 import { resolveBasePath, resolveStaticAssetUrl } from '@build-once-spa/runtime-base-path';
 import {
   bindContainerDisplayMatrix,
+  bindGuidedTourBar,
   bindLayoutDogfoodDrawer,
   bindRolePerspectiveTabs,
+  createGuidedTourState,
   createInitialDogfoodState,
   detectDisplayDeviceContext,
+  markTourStepComplete,
   type RolePerspectiveId,
 } from '../../shared/index.ts';
 import { bindPnlControls } from './pnlBindings.ts';
@@ -25,6 +28,7 @@ export function mountPnlExplorer(rootEl: HTMLElement | null): void {
 
   const displayCtrl = bindContainerDisplayMatrix(rootEl, detectDisplayDeviceContext());
   const dogfood = createInitialDogfoodState();
+  const tour = createGuidedTourState();
   const dataset = generatePnlDatasets(DEFAULT_TICK_COUNT);
   const deskPivot = buildHierarchyPivot(dataset.columnar);
   const realBasePath = resolveBasePath();
@@ -79,6 +83,7 @@ export function mountPnlExplorer(rootEl: HTMLElement | null): void {
       activeRole,
       layout: displayCtrl.getLayout(),
       dogfood,
+      tour,
     });
 
     const vgrid = bindVirtualGridScroll(
@@ -95,16 +100,27 @@ export function mountPnlExplorer(rootEl: HTMLElement | null): void {
     drawCalibrationChart(rootEl.querySelector<HTMLCanvasElement>('#canvas-calibration'), aggregation.calibrationBins);
 
     bindPnlControls(rootEl, filter, {
-      onFilterChange: render,
-      onChartModeChange: (next) => { chartMode = next; render(); },
+      onFilterChange: () => {
+        if (filter.region !== 'ALL' || filter.assetClass !== 'ALL' || filter.desk !== 'ALL') {
+          markTourStepComplete(tour, 'slice-region');
+        }
+        render();
+      },
+      onChartModeChange: (next) => {
+        chartMode = next;
+        markTourStepComplete(tour, 'switch-chart');
+        render();
+      },
       onRerunBenchmark: (scrollIntoView) => {
         benchmark = runLivePnlBenchmark(dataset.rows, dataset.columnar, 8);
+        markTourStepComplete(tour, 'run-benchmark');
         render();
         if (scrollIntoView) rootEl.querySelector('#columnar-benchmark')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
       },
       onFocusRestore: (sel) => { pendingFocusSelector = sel; },
     });
 
+    bindGuidedTourBar(rootEl, tour, render);
     bindRolePerspectiveTabs(rootEl, (nextRole) => { activeRole = nextRole; render(); }, (sel) => { pendingFocusSelector = sel; });
     bindPnlRovingTablists(rootEl, (sel) => { pendingFocusSelector = sel; });
     cleanupDrawer = bindPnlMobileDrawer(rootEl);

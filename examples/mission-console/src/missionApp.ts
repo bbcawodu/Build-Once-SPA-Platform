@@ -1,10 +1,13 @@
 import { resolveBasePath, resolveStaticAssetUrl } from '@build-once-spa/runtime-base-path';
 import {
   bindContainerDisplayMatrix,
+  bindGuidedTourBar,
   bindLayoutDogfoodDrawer,
   bindRolePerspectiveTabs,
+  createGuidedTourState,
   createInitialDogfoodState,
   detectDisplayDeviceContext,
+  markTourStepComplete,
   type RolePerspectiveId,
 } from '../../shared/index.ts';
 import { drawFmvSensorFrame } from './fmvCanvasRenderer.ts';
@@ -27,7 +30,7 @@ function createInitialState(): MissionConsoleState {
     enclave: initialEnclave, enclaveViewMode: currentUrl.includes('/enclave/') ? 'single-enclave' : 'sky-high-matrix',
     boundaryVerdicts: [], previewUnlocked: false, versionSha: 'loading version.json...',
     activeSourceId: 'eo-daylight', activeClipLabel: FMV_SOURCE_TABS[0]!.label, activeObjectUrl: null,
-    simTimeSec: 0, playbackRate: 1, isPlaying: !prefersReducedMotion,
+    simTimeSec: 0, playbackRate: 1, isPlaying: !prefersReducedMotion, isMuted: false,
     calcEnclaves: 4, calcReleasesPerMonth: 8, markers: [],
   };
 }
@@ -38,6 +41,7 @@ export function mountMissionConsole(rootEl: HTMLElement | null): void {
 
   const displayCtrl = bindContainerDisplayMatrix(rootEl, detectDisplayDeviceContext());
   const dogfood = createInitialDogfoodState();
+  const tour = createGuidedTourState();
   let activeRole: RolePerspectiveId = 'staff';
 
   const state = createInitialState();
@@ -48,6 +52,7 @@ export function mountMissionConsole(rootEl: HTMLElement | null): void {
   let pendingFocusSelector = '';
   let cleanupDrawer: () => void = () => {};
   let cleanupDogfood: () => void = () => {};
+  let cleanupFmvHud: () => void = () => {};
   let networkProof: MissionNetworkProof = {
     brokenUrl: '/assets/mission-console.js', brokenHttpStatus: 'probing...',
     liveHttpStatus: 'probing...', liveBytes: 0, liveSha256: 'computing...',
@@ -62,6 +67,7 @@ export function mountMissionConsole(rootEl: HTMLElement | null): void {
     stopLoop();
     cleanupDrawer();
     cleanupDogfood();
+    cleanupFmvHud();
 
     const browserPathname = typeof location !== 'undefined'
       ? `${location.pathname}${location.hash}`
@@ -79,8 +85,8 @@ export function mountMissionConsole(rootEl: HTMLElement | null): void {
       enclave: state.enclave, enclaveViewMode: state.enclaveViewMode, boundaryVerdicts: state.boundaryVerdicts,
       resolvedBasePath: simulatedBase, browserPathname, assetUrl, versionSha: state.versionSha, networkProof,
       previewUnlocked: state.previewUnlocked, activeSourceId: state.activeSourceId, activeClipLabel: state.activeClipLabel,
-      isPlaying: state.isPlaying, markers: state.markers, calcEnclaves: state.calcEnclaves, calcReleasesPerMonth: state.calcReleasesPerMonth,
-      activeRole, layout: displayCtrl.getLayout(), dogfood,
+      isPlaying: state.isPlaying, isMuted: state.isMuted, markers: state.markers, calcEnclaves: state.calcEnclaves, calcReleasesPerMonth: state.calcReleasesPerMonth,
+      activeRole, layout: displayCtrl.getLayout(), dogfood, tour,
     });
 
     const canvas = rootEl.querySelector('#fmv-canvas') as HTMLCanvasElement | null;
@@ -90,10 +96,11 @@ export function mountMissionConsole(rootEl: HTMLElement | null): void {
 
     const paintFrame = (): void => {
       const t = isLocal && video ? video.currentTime || 0 : state.simTimeSec;
+      const dur = isLocal && video && Number.isFinite(video.duration) && video.duration > 0 ? video.duration : 120;
       if (!isLocal && ctx && canvas) {
         drawFmvSensorFrame(ctx, canvas.width, canvas.height, t, state.activeSourceId === 'flir-thermal' ? 'flir-thermal' : 'eo-daylight');
       }
-      updateTelemetryDom(rootEl, t);
+      updateTelemetryDom(rootEl, t, dur);
     };
 
     const tick = (nowMs: number): void => {
@@ -109,20 +116,29 @@ export function mountMissionConsole(rootEl: HTMLElement | null): void {
     if (isLocal && video && state.activeObjectUrl) {
       video.src = state.activeObjectUrl;
       video.playbackRate = state.playbackRate;
+      video.muted = state.isMuted;
       video.addEventListener('timeupdate', paintFrame);
       video.addEventListener('seeked', paintFrame);
+      video.addEventListener('loadedmetadata', paintFrame);
     }
 
     const seekTo = (nextSec: number): void => {
-      const clamped = Math.max(0, Math.min(120, nextSec));
+      const maxDur = isLocal && video && Number.isFinite(video.duration) && video.duration > 0 ? video.duration : 120;
+      const clamped = Math.max(0, Math.min(maxDur, nextSec));
       if (isLocal && video) video.currentTime = clamped;
       else state.simTimeSec = clamped;
       paintFrame();
     };
 
-    bindMissionEnclaveActions(rootEl, state, realBasePath, render);
-    bindFmvTransport(rootEl, state, video, seekTo, render);
+    bindMissionEnclaveActions(rootEl, state, realBasePath, () => {
+      if (state.boundaryVerdicts.length > 0) markTourStepComplete(tour, 'audit-enclaves');
+      if (state.enclave.id !== ENCLAVE_PROFILES[0]!.id) markTourStepComplete(tour, 'promote-enclave');
+      if (state.activeSourceId !== 'eo-daylight') markTourStepComplete(tour, 'switch-sensor');
+      render();
+    });
+    cleanupFmvHud = bindFmvTransport(rootEl, state, video, seekTo, render);
     bindRoiCalculator(rootEl, state);
+    bindGuidedTourBar(rootEl, tour, render);
 
     bindRolePerspectiveTabs(rootEl, (nextRole) => { activeRole = nextRole; render(); }, (sel) => { pendingFocusSelector = sel; });
     bindMissionRovingTablists(rootEl, (sel) => { pendingFocusSelector = sel; });

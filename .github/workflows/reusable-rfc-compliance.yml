@@ -18,7 +18,7 @@ on:
       rfc-ref:
         description: Pinned immutable RFC release tag or commit SHA (FM-1)
         type: string
-        default: v2.16
+        default: v2.17
       fail-under:
         description: Minimum compliance score required to pass
         type: number
@@ -42,7 +42,7 @@ on:
       gov-cli:
         description: Command prefix invoking @build-once-spa/governance CLI
         type: string
-        default: npx --yes @build-once-spa/governance@0.1.0
+        default: npx --yes @build-once-spa/governance@0.1.5
 
 permissions:
   contents: read

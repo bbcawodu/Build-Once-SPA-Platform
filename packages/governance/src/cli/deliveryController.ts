@@ -83,10 +83,11 @@ export async function handleTicketDelivery(
     !explicitToken && appId && appPrivateKey
       ? createGitHubAppTokenProvider({ appId, privateKeyPem: appPrivateKey, apiBaseUrl, timeoutMs: cfg.timeoutMs })
       : undefined;
-  const token =
-    explicitToken ??
-    event.services.resolveEnv('SYNC_TOKEN') ??
-    event.services.resolveEnv('GITHUB_TOKEN');
+  const token = getToken
+    ? undefined
+    : (explicitToken ??
+      event.services.resolveEnv('SYNC_TOKEN') ??
+      event.services.resolveEnv('GITHUB_TOKEN'));
 
   const report = await event.services.applyDeliveryTransitionToGithub({
     owner: parsedRepo.owner,
@@ -103,6 +104,7 @@ export async function handleTicketDelivery(
     token,
     getToken,
     apiBaseUrl,
+    graphqlUrl: cfg.graphqlUrl,
     timeoutMs: cfg.timeoutMs,
   });
 

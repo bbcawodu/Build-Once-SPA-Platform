@@ -1,5 +1,7 @@
-/** Shared obsidian styles for the progressively disclosed 4-Control Layout Dogfooding Drawer and Role-Perspective Switcher. */
-export const LAYOUT_DOGFOOD_STYLES = `
+import { GUIDED_TOUR_STYLES } from './guidedTourStyles.ts';
+
+/** Shared obsidian styles for the progressively disclosed 4-Control Layout Dogfooding Drawer, Guided Tour, and 6-Role Switcher. */
+export const LAYOUT_DOGFOOD_STYLES = `${GUIDED_TOUR_STYLES}
   .dogfood-trigger {
     min-height: 36px; padding: 0.34rem 0.68rem; font-size: 0.76rem;
     font-family: ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: 0.02em;

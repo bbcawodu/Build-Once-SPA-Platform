@@ -1,11 +1,15 @@
 import {
   CLINICAL_PERSPECTIVES,
+  createGuidedTourState,
   createInitialDogfoodState,
   renderDogfoodTriggerButton,
+  renderGuidedTourBar,
   renderLayoutDogfoodDrawer,
   renderRolePerspectiveSection,
   resolveDisplayLayout,
   type DogfoodDrawerState,
+  type GuidedTourState,
+  type GuidedTourStep,
   type ResolvedDisplayLayout,
   type RolePerspectiveId,
 } from '../../shared/index.ts';
@@ -35,7 +39,14 @@ export interface PortalViewModel {
   activeRole?: RolePerspectiveId;
   layout?: ResolvedDisplayLayout;
   dogfood?: DogfoodDrawerState;
+  tour?: GuidedTourState;
 }
+
+const CLINICAL_TOUR_STEPS: ReadonlyArray<GuidedTourStep> = Object.freeze([
+  { id: 'run-7-probe', prompt: 'Click "Run 7-Probe Proof Now"', why: 'Proves AWS IAM blocks cross-hospital patient reads (HTTP 403) before app code runs.', targetSelector: '#btn-cold-start-proof' },
+  { id: 'switch-mount', prompt: 'Switch to another hospital prefix', why: 'Watch your real browser URL change while the live SHA-256 bundle fingerprint stays identical.', targetSelector: '#subpath-proof' },
+  { id: 'switch-role', prompt: 'Pick a stakeholder lens below', why: 'Compare Designer, Staff Engineer, EM/PM, CTO, Founder/CEO, and CS Researcher impact.', targetSelector: '#role-perspectives' },
+]);
 
 function escapeHtml(raw: string): string {
   return raw.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
@@ -57,6 +68,7 @@ function renderTopbar(sector: string, dogfoodOpen: boolean): string {
           <a href="#role-perspectives">Perspectives</a>
           <a href="https://build-once-spa.github.io/Build-Once-SPA-Platform/defense/">Defense FMV ↗</a>
           <a href="https://build-once-spa.github.io/Build-Once-SPA-Platform/finance/">Finance PnL ↗</a>
+          <a href="https://build-once-spa.github.io/Build-Once-SPA-Platform/bio/">Bio-Imaging ↗</a>
         </div>
         <div class="topbar-actions">
           <span class="pill">${escapeHtml(sector)}</span>
@@ -78,6 +90,7 @@ function renderTopbar(sector: string, dogfoodOpen: boolean): string {
         <a href="#role-perspectives">Role Perspectives</a>
         <a href="https://build-once-spa.github.io/Build-Once-SPA-Platform/defense/">Defense FMV Console ↗</a>
         <a href="https://build-once-spa.github.io/Build-Once-SPA-Platform/finance/">Finance PnL Explorer ↗</a>
+        <a href="https://build-once-spa.github.io/Build-Once-SPA-Platform/bio/">Bio-Imaging &amp; DNA Lab ↗</a>
       </nav>
     </aside>`;
 }
@@ -88,7 +101,9 @@ export function renderClinicalPortalHtml(vm: PortalViewModel): string {
   const paasAnnual = vm.calcTenants * 4800 + vm.calcSeats * 2400 + 18000;
   const awsAnnual = Math.max(12, vm.calcTenants * 6);
   const netSavings = Math.max(0, paasAnnual - awsAnnual);
+
   const dogfood = vm.dogfood ?? createInitialDogfoodState();
+  const tour = vm.tour ?? createGuidedTourState();
   const layout = vm.layout ?? resolveDisplayLayout({ clientClass: 'desktop', inputMode: 'pointer' }, { width: 1280, height: 800 });
 
   return `
@@ -103,6 +118,7 @@ export function renderClinicalPortalHtml(vm: PortalViewModel): string {
         </div>
         <button type="button" class="primary" id="btn-cold-start-proof">${vm.suiteSummary ? 'Re-Run 7-Probe Proof (7/7 Passed)' : 'Run 7-Probe Proof Now'}</button>
       </header>
+      ${renderGuidedTourBar('Verify Build-Once HIPAA Isolation in 3 Clicks', CLINICAL_TOUR_STEPS, tour)}
       <section class="cold-start-strip" aria-label="30-Second Guided Walk-In Proof">
         <div class="subhead-row">
           <strong>30-Second Guided Proof (Dev · Product · Operator)</strong>
@@ -165,8 +181,8 @@ export function renderClinicalPortalHtml(vm: PortalViewModel): string {
       ${renderRolePerspectiveSection(
         CLINICAL_PERSPECTIVES,
         vm.activeRole ?? 'staff',
-        '4. Multi-Role Deep Dive & Cost-Benefit Analysis',
-        'Switch personas to inspect how build-once SHA parity, IAM LeadingKeys isolation, and private AWS hosting map to Design, Staff Engineering, EM/PM, and CTO priorities.',
+        '4. 6-Role Deep Dive & Cost-Benefit Analysis',
+        'Switch personas (Designer → Staff Engineer → EM/PM → CTO → Founder/CEO → CS Researcher) to inspect build-once SHA parity, IAM LeadingKeys isolation, and private AWS hosting.',
       )}
     </main>
     ${renderLayoutDogfoodDrawer(layout, dogfood)}

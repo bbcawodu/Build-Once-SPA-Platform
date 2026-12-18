@@ -1,5 +1,6 @@
 import { DEFAULT_RFC_SOURCE_CONFIG } from '../config/defaults.ts';
 import type { RfcLintOptions } from '../lint/rfcLint.ts';
+import type { ResolvedTargetSpec, TargetSpec, TypingStrictnessInput } from '../polyglot/types.ts';
 
 export { DEFAULT_RFC_SOURCE_CONFIG };
 
@@ -116,6 +117,10 @@ export interface RfcScoreOptions {
   readonly aiToken?: string;
   readonly markdownOut?: string;
   readonly sarifOut?: string;
+  readonly target?: TargetSpec;
+  readonly typingStrictness?: TypingStrictnessInput;
+  readonly sarifIn?: readonly string[];
+  readonly changedFiles?: readonly string[];
   readonly fetchImpl?: RfcFetchLike;
 }
 
@@ -130,6 +135,8 @@ export interface RfcScoreReport {
   readonly manifestVersion: string;
   readonly manifestSource: string;
   readonly manifestSourceMode: 'local' | 'remote' | 'fallback';
+  readonly target?: ResolvedTargetSpec;
+  readonly sarifFindingsCount?: number;
   readonly filesEvaluated: number;
   readonly mustFindings: number;
   readonly shouldFindings: number;

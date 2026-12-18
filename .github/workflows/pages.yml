@@ -27,9 +27,11 @@ jobs:
       - run: npm run build
       - run: mkdir -p examples/clinical-portal/dist/defense && cp -R examples/mission-console/dist/. examples/clinical-portal/dist/defense/
       - run: mkdir -p examples/clinical-portal/dist/finance && cp -R examples/pnl-explorer/dist/. examples/clinical-portal/dist/finance/
+      - run: mkdir -p examples/clinical-portal/dist/bio && cp -R examples/bio-imaging/dist/. examples/clinical-portal/dist/bio/
       - run: node packages/deploy-cli/bin/cli.mjs stamp-static --dist examples/clinical-portal/dist --platform github-pages --base-path /Build-Once-SPA-Platform/
       - run: node packages/deploy-cli/bin/cli.mjs stamp-static --dist examples/clinical-portal/dist/defense --platform github-pages --base-path /Build-Once-SPA-Platform/defense/
       - run: node packages/deploy-cli/bin/cli.mjs stamp-static --dist examples/clinical-portal/dist/finance --platform github-pages --base-path /Build-Once-SPA-Platform/finance/
+      - run: node packages/deploy-cli/bin/cli.mjs stamp-static --dist examples/clinical-portal/dist/bio --platform github-pages --base-path /Build-Once-SPA-Platform/bio/
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
@@ -47,7 +49,7 @@ jobs:
         uses: actions/deploy-pages@v4
 
   post-deploy-regression:
-    name: Post-Deploy Live Regression (Clinical, Defense FMV & Finance PnL)
+    name: Post-Deploy Live Regression (Clinical, Defense FMV, Finance PnL & Bio-Imaging)
     needs: deploy
     runs-on: ubuntu-latest
     steps:
@@ -91,3 +93,14 @@ jobs:
             --browser \
             --expect-selector '[role="tablist"]' \
             --ignore-url-pattern /assets/pnl-explorer.js
+      - name: Verify live WebGL Bio-Imaging & 2-Bit Genetic Codec Workbench deployment
+        run: |
+          node packages/deploy-cli/bin/cli.mjs verify \
+            --url "https://build-once-spa.github.io/Build-Once-SPA-Platform/bio/" \
+            --platform github-pages \
+            --expected-sha "$GITHUB_SHA" \
+            --retry-attempts 12 \
+            --retry-delay-ms 5000 \
+            --browser \
+            --expect-selector '[role="tablist"]' \
+            --ignore-url-pattern /assets/bio-imaging.js

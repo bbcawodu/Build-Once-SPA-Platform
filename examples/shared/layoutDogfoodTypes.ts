@@ -28,8 +28,14 @@ export interface DogfoodDrawerState {
   sweepResult: ContainmentSweepResult | null;
 }
 
-/** Audience persona identifier for the segmented Role-Perspective Deep Dive switcher. */
-export type RolePerspectiveId = 'designer' | 'staff' | 'em-pm' | 'cto';
+/** Audience persona identifier for the 6-role segmented Role-Perspective Deep Dive switcher. */
+export type RolePerspectiveId =
+  | 'designer'
+  | 'staff'
+  | 'em-pm'
+  | 'cto'
+  | 'founder-ceo'
+  | 'academic-researcher';
 
 /** Single quantitative metric tile shown inside a Role-Perspective tab panel. */
 export interface RolePerspectiveMetric {

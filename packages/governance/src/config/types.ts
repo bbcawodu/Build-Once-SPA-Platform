@@ -1,3 +1,7 @@
+import type { TargetSpec, TypingStrictnessInput } from '../polyglot/types.ts';
+
+export type { ResolvedGovernanceConfig } from './resolvedTypes.ts';
+
 /** Named built-in governance preset identifiers composable via `presets`. */
 export type GovernancePresetName =
   | 'rfc-001'
@@ -133,97 +137,11 @@ export interface TicketSyncConfig {
 export interface GovernanceConfig {
   readonly extends?: string;
   readonly presets?: readonly GovernancePresetName[];
+  readonly target?: TargetSpec;
+  readonly typingStrictness?: TypingStrictnessInput;
   readonly lint?: LintConfig;
   readonly coverage?: CoverageConfig;
   readonly rfcScore?: RfcScoreConfig;
   readonly prPolicy?: PrPolicyConfig;
   readonly ticketSync?: TicketSyncConfig;
-}
-
-/** Fully resolved governance configuration with every nested field guaranteed present. */
-export interface ResolvedGovernanceConfig {
-  readonly presets: readonly GovernancePresetName[];
-  readonly lint: {
-    readonly skipDirs: readonly string[];
-    readonly allowedCastFiles: readonly string[];
-    readonly forbiddenImports: readonly string[];
-    readonly boundaryDirs: {
-      readonly platform: readonly string[];
-      readonly selectors: readonly string[];
-      readonly controllers: readonly string[];
-    };
-    readonly readability: {
-      readonly maxBlockStatements: number;
-      readonly minStatementsForSpanCheck: number;
-      readonly maxBlockLines: number;
-      readonly requireExportedJsDoc: boolean;
-    };
-  };
-  readonly coverage: {
-    readonly minLines: number;
-    readonly minBranches: number;
-    readonly minFuncs: number;
-    readonly includes: readonly string[];
-    readonly excludes: readonly string[];
-    readonly tests: readonly string[];
-  };
-  readonly rfcScore: {
-    readonly rfcRepo: string;
-    readonly rfcRef: string;
-    readonly rawBaseUrl: string;
-    readonly manifestPath: string;
-    readonly baseRef: string;
-    readonly failUnder: number;
-    readonly warnUnder: number;
-    readonly failOnMust: boolean;
-    readonly floatingRefs: readonly string[];
-    readonly fetchTimeoutMs: number;
-    readonly aiEndpoint: string;
-    readonly aiModel: string;
-  };
-  readonly prPolicy: {
-    readonly templatePaths: readonly string[];
-    readonly requiredTemplateSections: readonly string[];
-    readonly requiredPrBodySections: readonly string[];
-    readonly previewCommentMarker: string;
-    readonly previewRetentionDays: number;
-    readonly conventionalTitle: {
-      readonly enabled: boolean;
-      readonly types: readonly string[];
-      readonly requireScope: boolean;
-    };
-    readonly diffSizeBudget: {
-      readonly warnLines: number;
-      readonly maxLines?: number;
-      readonly excludeGlobs: readonly string[];
-    };
-    readonly publishSafety: {
-      readonly enabled: boolean;
-      readonly forbiddenFiles: readonly string[];
-      readonly forbiddenContentPatterns: readonly string[];
-    };
-    readonly ticketPolicy: {
-      readonly required: boolean;
-      readonly closingKeywords: readonly string[];
-      readonly exemptLabels: readonly string[];
-      readonly exemptActors: readonly string[];
-      readonly exemptBranches: readonly string[];
-      readonly allowCrossRepo: boolean;
-    };
-  };
-  readonly ticketSync: {
-    readonly apiBaseUrl: string;
-    readonly graphqlUrl: string;
-    readonly timeoutMs: number;
-    readonly autoCloseParent: boolean;
-    readonly idempotentProgressComment: boolean;
-    readonly progressCommentMarker: string;
-    readonly projectBoard?: ProjectBoardSyncConfig;
-    readonly driftAudit: {
-      readonly lookbackDays: number;
-      readonly maxOpenHoursAfterMerge: number;
-      readonly ignoreRepos: readonly string[];
-      readonly ignoreLabels: readonly string[];
-    };
-  };
 }

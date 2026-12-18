@@ -1,5 +1,6 @@
 import type { EnclaveBoundaryVerdict } from './enclaveAudit.ts';
 import { computeTelemetryAtTime, type EnclaveTargetProfile, type FmvSourceTab } from './missionData.ts';
+import { bindMissionHudController } from './missionHudController.ts';
 
 /** Mutable runtime state shared between the mission console shell and its interactive controllers. */
 export interface MissionConsoleState {
@@ -14,14 +15,23 @@ export interface MissionConsoleState {
   simTimeSec: number;
   playbackRate: number;
   isPlaying: boolean;
+  isMuted: boolean;
   calcEnclaves: number;
   calcReleasesPerMonth: number;
   markers: Array<{ timeSec: number; note: string }>;
 }
 
-/** Updates synchronized telemetry DOM fields and timeline scrubber for the current timestamp. */
-export function updateTelemetryDom(rootEl: HTMLElement, timeSec: number): void {
+function formatClock(sec: number): string {
+  const safe = Math.max(0, Math.floor(Number.isFinite(sec) ? sec : 0));
+  const mins = String(Math.floor(safe / 60)).padStart(2, '0');
+  const rem = String(safe % 60).padStart(2, '0');
+  return `${mins}:${rem}`;
+}
+
+/** Updates synchronized telemetry DOM fields, Cinema HUD timecode, and timeline scrubber. */
+export function updateTelemetryDom(rootEl: HTMLElement, timeSec: number, durationSec = 120): void {
   const m = computeTelemetryAtTime(timeSec);
+  const safeDur = Number.isFinite(durationSec) && durationSec > 0 ? durationSec : 120;
   const set = (id: string, val: string): void => {
     const el = rootEl.querySelector(id);
     if (el) el.textContent = val;
@@ -31,19 +41,23 @@ export function updateTelemetryDom(rootEl: HTMLElement, timeSec: number): void {
   set('#t-spd', `${m.airspeedKts} kts`);
   set('#t-att', `${m.pitchDeg}° / ${m.rollDeg}°`);
   set('#t-frame', `#${m.frameNum} (24fps)`);
+  set('#fmv-timecode', `${formatClock(timeSec)} / ${formatClock(safeDur)} · #${m.frameNum}`);
 
   const scrub = rootEl.querySelector('#fmv-scrubber') as HTMLInputElement | null;
-  if (scrub && Number.isFinite(timeSec)) scrub.value = String(Math.min(120, Math.max(0, timeSec)));
+  if (scrub && Number.isFinite(timeSec)) {
+    scrub.max = String(safeDur);
+    scrub.value = String(Math.min(safeDur, Math.max(0, timeSec)));
+  }
 }
 
-/** Wires play/pause, frame-stepping, speed rate, markers, JSON debrief export, and local dropzone. */
+/** Wires Cinema HUD playback, frame-stepping, speed, mute, fullscreen, markers, and local file input. */
 export function bindFmvTransport(
   rootEl: HTMLElement,
   state: MissionConsoleState,
   video: HTMLVideoElement | null,
   seekTo: (nextSec: number) => void,
   render: () => void,
-): void {
+): () => void {
   const isLocal = state.activeSourceId === 'local-file';
   const currentSec = (): number => (isLocal && video ? video.currentTime : state.simTimeSec);
 
@@ -75,6 +89,33 @@ export function bindFmvTransport(
     render();
   };
 
+  const togglePlay = (): void => {
+    state.isPlaying = !state.isPlaying;
+    if (isLocal && video) {
+      if (state.isPlaying) void video.play().catch(() => { /* ignore autoplay restriction */ });
+      else video.pause();
+    }
+    render();
+  };
+
+  const stepFrame = (deltaFrames: number): void => {
+    state.isPlaying = false;
+    if (isLocal && video) video.pause();
+    seekTo(currentSec() + deltaFrames / 24);
+  };
+
+  const toggleMute = (): void => {
+    state.isMuted = !state.isMuted;
+    if (video) video.muted = state.isMuted;
+    render();
+  };
+
+  const tagAnomaly = (): void => {
+    const t = currentSec();
+    state.markers.push({ timeSec: t, note: `Frame #${Math.floor(t * 24)}` });
+    renderMarkers();
+  };
+
   const rateSel = rootEl.querySelector('#fmv-rate') as HTMLSelectElement | null;
   if (rateSel) rateSel.value = String(state.playbackRate);
   rateSel?.addEventListener('change', () => {
@@ -82,36 +123,15 @@ export function bindFmvTransport(
     if (video) video.playbackRate = state.playbackRate;
   });
 
-  rootEl.querySelector('#btn-play-toggle')?.addEventListener('click', () => {
-    state.isPlaying = !state.isPlaying;
-    if (isLocal && video) {
-      if (state.isPlaying) void video.play().catch(() => { /* ignore autoplay restriction */ });
-      else video.pause();
-    }
-    render();
-  });
-
-  rootEl.querySelector('#btn-frame-back')?.addEventListener('click', () => {
-    state.isPlaying = false;
-    if (isLocal && video) video.pause();
-    seekTo(currentSec() - 1 / 24);
-  });
-
-  rootEl.querySelector('#btn-frame-fwd')?.addEventListener('click', () => {
-    state.isPlaying = false;
-    if (isLocal && video) video.pause();
-    seekTo(currentSec() + 1 / 24);
-  });
-
+  rootEl.querySelector('#btn-play-toggle')?.addEventListener('click', togglePlay);
+  rootEl.querySelector('#btn-frame-back')?.addEventListener('click', () => stepFrame(-1));
+  rootEl.querySelector('#btn-frame-fwd')?.addEventListener('click', () => stepFrame(1));
   rootEl.querySelector('#btn-jump-back')?.addEventListener('click', () => seekTo(currentSec() - 5));
-  rootEl.querySelector('#btn-jump-fwd')?.addEventListener('click', () => seekTo(currentSec() + 5));
-  rootEl.querySelector('#fmv-scrubber')?.addEventListener('input', (e) => seekTo(Number((e.target as HTMLInputElement).value)));
 
-  rootEl.querySelector('#btn-add-marker')?.addEventListener('click', () => {
-    const t = currentSec();
-    state.markers.push({ timeSec: t, note: `Frame #${Math.floor(t * 24)}` });
-    renderMarkers();
-  });
+  rootEl.querySelector('#btn-jump-fwd')?.addEventListener('click', () => seekTo(currentSec() + 5));
+  rootEl.querySelector('#btn-mute-toggle')?.addEventListener('click', toggleMute);
+  rootEl.querySelector('#fmv-scrubber')?.addEventListener('input', (e) => seekTo(Number((e.target as HTMLInputElement).value)));
+  rootEl.querySelector('#btn-add-marker')?.addEventListener('click', tagAnomaly);
 
   rootEl.querySelector('#btn-export-markers')?.addEventListener('click', () => {
     const payload = JSON.stringify({ source: state.activeClipLabel, markers: state.markers }, null, 2);
@@ -123,24 +143,18 @@ export function bindFmvTransport(
 
   const fileInput = rootEl.querySelector('#fmv-file-input') as HTMLInputElement | null;
   rootEl.querySelector('#btn-local-fmv')?.addEventListener('click', () => fileInput?.click());
-
-  const dz = rootEl.querySelector('#fmv-dropzone');
-  dz?.addEventListener('click', () => fileInput?.click());
-  dz?.addEventListener('keydown', (e) => {
-    const key = (e as KeyboardEvent).key;
-    if (key === 'Enter' || key === ' ') { e.preventDefault(); fileInput?.click(); }
-  });
-
-  dz?.addEventListener('dragover', (e) => e.preventDefault());
-  dz?.addEventListener('drop', (e) => {
-    e.preventDefault();
-    loadLocalFile((e as DragEvent).dataTransfer?.files?.[0]);
-  });
-
   fileInput?.addEventListener('change', () => {
     loadLocalFile(fileInput.files?.[0]);
     fileInput.value = '';
   });
 
   renderMarkers();
+  return bindMissionHudController(rootEl, state, {
+    togglePlay,
+    seekDelta: (delta) => seekTo(currentSec() + delta),
+    stepFrame,
+    toggleMute,
+    tagAnomaly,
+    loadFile: loadLocalFile,
+  });
 }

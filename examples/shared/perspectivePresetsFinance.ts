@@ -1,8 +1,8 @@
 import type { RolePerspectiveTab } from './layoutDogfoodTypes.ts';
 
-/** Domain-tailored 4-role deep-dive perspectives for the Global Financial PnL & Forecast Time-Series Explorer. */
-export const FINANCE_PERSPECTIVES: ReadonlyArray<RolePerspectiveTab> = Object.freeze([
-  Object.freeze({
+/** Domain-tailored 6-role deep-dive perspectives for the Global Financial PnL & Forecast Time-Series Explorer. */
+export const FINANCE_PERSPECTIVES: ReadonlyArray<RolePerspectiveTab> = [
+  {
     id: 'designer',
     label: 'Product Designer',
     focusTag: 'Trading Ergonomics · 60fps Clarity',
@@ -11,15 +11,15 @@ export const FINANCE_PERSPECTIVES: ReadonlyArray<RolePerspectiveTab> = Object.fr
       '<strong>Calm Multi-Region Hierarchy:</strong> Instant Americas / EMEA / APAC → Asset Class → Desk filtering with tabular-nums alignment so decimal columns never jitter.',
       '<strong>Dual-View Visual Synthesis:</strong> Synchronized Intraday Cumulative PnL and Probabilistic Forecast Calibration curves share one crisp obsidian visual language.',
       '<strong>Zero DOM Bloat Virtualization:</strong> Smooth 60fps scrolling over 50,000 live-tick rows mounts only ~26 DOM row nodes at once, keeping interactions snappy on laptops and tablets.',
-      '<strong>Progressive Disclosure by Default:</strong> The 4-control Layout Dogfooding Drawer (Shift+D) and 1-lens Role Switcher keep the trading grid serene and unobstructed.',
+      '<strong>Guided Tour + Progressive Disclosure:</strong> Dismissible 3-step onboarding bar and Shift+D Layout Dogfooding Drawer keep the trading grid serene and unobstructed.',
     ],
     metrics: [
       { label: 'Mounted DOM Rows', value: '~26 Nodes', delta: 'Out of 50,000 ticks (99.95% DOM reduction)' },
       { label: 'Numeric Alignment', value: 'tabular-nums', delta: 'Zero horizontal digit jitter on sort/filter' },
       { label: 'Containment Gate', value: '0 Leaks', delta: 'Verified at 390px, 768px, 1280px & 0→1' },
     ],
-  }),
-  Object.freeze({
+  },
+  {
     id: 'staff',
     label: 'Staff Engineer',
     focusTag: 'Columnar TypedArrays · Real Benchmarks',
@@ -35,8 +35,8 @@ export const FINANCE_PERSPECTIVES: ReadonlyArray<RolePerspectiveTab> = Object.fr
       { label: 'Numerical Parity', value: '< 1e-6 USD', delta: 'Verified naive vs. columnar equivalence' },
       { label: 'Zero Chart Bloat', value: '0 KB Libs', delta: 'Pure hi-DPI Canvas + strict TypeScript' },
     ],
-  }),
-  Object.freeze({
+  },
+  {
     id: 'em-pm',
     label: 'EM / PM',
     focusTag: 'Quant-to-UI Velocity · Auditability',
@@ -52,22 +52,56 @@ export const FINANCE_PERSPECTIVES: ReadonlyArray<RolePerspectiveTab> = Object.fr
       { label: 'Regression Shield', value: 'Unit + CDP', delta: 'Math parity + live headless Chrome E2E' },
       { label: 'Synthetic Hygiene', value: '100% Clean', delta: 'Deterministic seed · 0 proprietary leakage' },
     ],
-  }),
-  Object.freeze({
+  },
+  {
     id: 'cto',
     label: 'CTO',
     focusTag: 'Quant FinOps · Platform Leverage',
     headline: 'Institutional Performance, Zero-Rebuild Compliance & Pennies-Per-Month Hosting',
     bullets: [
-      '<strong>Multi-Vertical Single Platform:</strong> One build-once architecture powers regulated Healthcare (/), Defense GovCloud (/defense/), and Quant Finance (/finance/) with shared governance.',
+      '<strong>Multi-Vertical Single Platform:</strong> One build-once architecture powers Healthcare (/), Defense (/defense/), Quant Finance (/finance/), and Bio-Imaging (/bio/) with shared governance.',
       '<strong>Predictable Edge FinOps:</strong> Private AWS S3 OAC + CloudFront JS 2.0 delivers sub-ms routing and token-gated previews at $0.05–$1.50/mo vs. $30K–$54K/yr Enterprise PaaS.',
-      '<strong>Real Engineering Signal:</strong> Pairs columnar data-structure literacy (TypedArrays, virtualization, calibration statistics) with production CI/CD and post-deploy browser verification.',
+      '<strong>Polyglot Quant Governance:</strong> Govern Python research pipelines (`mypy`/`ruff`) alongside TypeScript UIs and C++ execution engines via one unified `[0, 1]` typing topology.',
       '<strong>Auditable Supply Chain:</strong> Every live subpath serves a stamped version.json SHA verified automatically after deploy by @build-once-spa/deploy-cli.',
     ],
     metrics: [
-      { label: 'Subpath Rollout', value: '3 Live Apps', delta: '/ · /defense/ · /finance/ on 1 platform' },
+      { label: 'Subpath Rollout', value: '4 Live Apps', delta: '/ · /defense/ · /finance/ · /bio/ on 1 platform' },
       { label: 'Edge Hosting Floor', value: '$0.05–$1.50/mo', delta: 'AWS free-tier floor ($0.00 on GH Pages)' },
-      { label: 'RFC Governance', value: '41 Rules v2.16', delta: 'Pinned immutable manifest across org CI' },
+      { label: 'RFC Governance', value: '42 Rules v2.17', delta: 'Pinned immutable manifest + SARIF 2.1.0' },
     ],
-  }),
-]);
+  },
+  {
+    id: 'founder-ceo',
+    label: 'Founder / CEO',
+    focusTag: 'Institutional Credibility · Zero Grid Tax',
+    headline: 'Deliver Bloomberg-Caliber Speed in the Browser Without $100K+ Commercial Grid Licenses',
+    bullets: [
+      '<strong>Cut Commercial UI License Burn:</strong> Replaces per-developer commercial data-grid & charting subscriptions with a lean, zero-dependency virtualized TypedArray engine.',
+      '<strong>Win Institutional Risk Reviews:</strong> Live Brier Score, Log-Loss, and Calibration Curves prove quantitative rigor to hedge fund and bank buyers immediately.',
+      '<strong>Zero-Infra Demo Scalability:</strong> Host investor and prospect sandboxes statically at near-$0 marginal cost with zero cold-start server bills.',
+      '<strong>Single-Team Execution Leverage:</strong> One shared platform empowers a lean engineering team to ship institutional-grade tools across multiple client verticals.',
+    ],
+    metrics: [
+      { label: 'Grid/Chart License', value: '$0 / yr', delta: 'Zero commercial JS grid/chart runtime deps' },
+      { label: 'Marginal Sandbox Cost', value: '< $0.05/mo', delta: 'Static edge distribution · instant scale' },
+      { label: 'Buyer Proof Time', value: '< 30 sec', delta: 'Interactive 50K slice + live benchmark' },
+    ],
+  },
+  {
+    id: 'academic-researcher',
+    label: 'Academic / CS Researcher',
+    focusTag: 'Cache Locality · Proper Scoring Rules',
+    headline: 'Empirical SoA vs. AoS Cache-Locality Benchmarks & Proper Probabilistic Scoring',
+    bullets: [
+      '<strong>Array-of-Structures vs. Structure-of-Arrays:</strong> Measures real JIT sequential scan throughput and heap footprint reduction (`~5.8×` memory savings) directly inside V8.',
+      '<strong>Strictly Proper Scoring Rules:</strong> Computes Brier Score `(p - y)^2`, Binary Log-Loss, and 10-decile Expected Calibration Error (ECE) with deterministic seeded reproducibility.',
+      '<strong>O(1) Virtual Viewport Rendering:</strong> Bounds DOM reconciliation cost to `O(viewportHeight / rowHeight)` (~26 nodes) regardless of dataset cardinality `N`.',
+      '<strong>Numerical Equivalence Verification:</strong> Asserts `|agg_naive - agg_columnar| < 1e-6` across every aggregation slice in automated unit and integration tests.',
+    ],
+    metrics: [
+      { label: 'Memory Compression', value: '~5.8× SoA', delta: 'Contiguous TypedArrays vs. boxed JS objects' },
+      { label: 'Scoring Metrics', value: 'Brier + ECE', delta: 'Strictly proper probabilistic evaluation' },
+      { label: 'DOM Complexity', value: 'O(1) Viewport', delta: 'Constant ~26 nodes for N = 50,000 rows' },
+    ],
+  },
+];

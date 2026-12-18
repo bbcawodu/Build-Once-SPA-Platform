@@ -51,5 +51,15 @@ export {
   type RolePerspectiveMetric,
   type RolePerspectiveTab,
 } from './layoutDogfoodTypes.ts';
+export {
+  bindGuidedTourBar,
+  createGuidedTourState,
+  markTourStepComplete,
+  renderGuidedTourBar,
+  type GuidedTourState,
+  type GuidedTourStep,
+} from './guidedTour.ts';
+export { GUIDED_TOUR_STYLES } from './guidedTourStyles.ts';
 export { CLINICAL_PERSPECTIVES, DEFENSE_PERSPECTIVES } from './perspectivePresets.ts';
+export { BIO_PERSPECTIVES } from './perspectivePresetsBio.ts';
 export { FINANCE_PERSPECTIVES } from './perspectivePresetsFinance.ts';

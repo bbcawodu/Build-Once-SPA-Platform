@@ -3,6 +3,8 @@ name: Ticket Parent Rollup & Weekly Drift Audit
 on:
   issues:
     types: [closed, reopened]
+  pull_request:
+    types: [opened, reopened, closed]
   schedule:
     - cron: "0 14 * * 1"
   workflow_dispatch:
@@ -39,6 +41,36 @@ jobs:
             fi
             exit 1
           fi
+
+  pr-delivery-fsm:
+    if: github.event_name == 'pull_request' && (github.event.action != 'closed' || github.event.pull_request.merged == true)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run build:packages
+      - name: Transition linked issues and GitHub Projects v2 FSM columns
+        env:
+          GOV_APP_ID: ${{ secrets.GOV_APP_ID }}
+          GOV_APP_PRIVATE_KEY: ${{ secrets.GOV_APP_PRIVATE_KEY }}
+          SYNC_TOKEN: ${{ secrets.SYNC_TOKEN || github.token }}
+          PR_EVENT: ${{ github.event.action == 'closed' && 'pr-merged' || 'pr-opened' }}
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+          COMMIT_SHA: ${{ github.event.pull_request.merge_commit_sha || github.event.pull_request.head.sha }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          SOURCE_TEXT=$(printf '%s\n%s' "$PR_TITLE" "$PR_BODY")
+          node packages/governance/bin/cli.mjs ticket-delivery \
+            --event "$PR_EVENT" \
+            --repo "${{ github.repository }}" \
+            --text "$SOURCE_TEXT" \
+            --sha "$COMMIT_SHA" \
+            --run-url "$RUN_URL"
 
   weekly-drift-audit:
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
