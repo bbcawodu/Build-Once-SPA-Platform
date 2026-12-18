@@ -97,7 +97,7 @@ Every package in this monorepo exists to eliminate a concrete, expensive operati
 - **Real-World Case:**
   - *Parallel Agent Chaos:* Teams fanning out 3–10 concurrent coding agents across a multi-repo stack quickly hit four deterministic bottlenecks: (1) agents ship `TODO: implement` stubs, `: any` escapes, or hallucinated "all green" claims; (2) monolithic 1,500-LOC files cause constant merge collisions; (3) high PR velocity leaves sprint boards and cross-repo epics out of sync; and (4) unit-only verification misses broken subpath previews, memory leaks, or bundle regressions.
 - **How `Build-Once-SPA-Platform` Directly Solves It:**
-  - **Deterministic Hard Gates Only (`RFC-004` + `@build-once-spa/governance`):** Evaluates every PR against pinned `engineering-rfcs@v2.8` rules (`FM-1`/`FM-2`: zero flaky LLM judges in CI), blocking placeholder stubs (`RFC-004 §3.6`), strict-TS escapes, circular DAG imports, and oversized modules (`> 250 LOC`) in `< 5s`.
+  - **Deterministic Hard Gates Only (`RFC-004` + `@build-once-spa/governance`):** Evaluates every PR against pinned `engineering-rfcs@v2.11` rules (`FM-1`/`FM-2`: zero flaky LLM judges in CI), blocking placeholder stubs (`RFC-004 §3.6`), strict-TS escapes, circular DAG imports, and oversized modules (`> 250 LOC`) in `< 5s`.
   - **Parallel-Safe Modularity & Topological Publishing:** Strict `<= 150 LOC` soft boundaries + workspace package isolation prevent cross-agent merge collisions while `@build-once-spa/npm-publisher` orders multi-package releases deterministically.
   - **Zero-Friction Org-Wide Ticket Sync & Isolated Preview Verification:** Multi-org GitHub App `ticket-sync` auto-closes linked issues/epics across orgs on merge, while `/previews/pr-N/` + `verify --browser` + `version.json` SHA proof verify real rendered browser output before human merge approval (`RFC-004 §3.3`).
 - **Conservative Measurable Delta (5–12 Engineer Team Running Parallel Coding Agents):** Reclaims **`~12–20 eng-hrs/mo`** (`$14.4K–$24K/yr` at `$100/hr`) in Senior/Staff PR rework, merge-conflict resolution, and manual sprint triage—while preventing unverified stubs and broken subpath rollouts from reaching production.
@@ -143,7 +143,7 @@ Every package in this monorepo exists to eliminate a concrete, expensive operati
 #### Problem 4 — Fragile Bash CI Scripts & Architecture/RFC Drift (`@build-once-spa/deploy-cli` + `rfc-score`)
 - **Before (Hand-Rolled CI YAML + Manual Staff PR Policing):**
   - **Manual Review & Drift Tax:** ~20–24 Senior/Staff hrs/mo catching circular dependencies, `any` leaks, stale `version.json` SHAs, and broken deep links manually → **`~$2,200/mo`**.
-- **After (`deploy-cli verify --browser`, `lint`, `coverage-gate`, and `rfc-score --ref v2.8` DAG Cycle & AI Stub Gate):**
+- **After (`deploy-cli verify --browser`, `lint`, `coverage-gate`, and `rfc-score --ref v2.11` DAG Cycle & AI Stub Gate):**
   - **Automated Deterministic Gates:** **`$0.00/mo`** (MIT open source), catches regressions before merge with `0–100` PR scorecards and SARIF inline annotations.
 - **Net Savings Over Time:**
   - **Monthly:** `~20–24 Staff eng-hrs` (`~$2,200/mo` review leverage reclaimed)
@@ -163,7 +163,7 @@ Every package in this monorepo exists to eliminate a concrete, expensive operati
 #### Problem 6 — Coordinated Multi-Agent AI Drift, Stub Leakage & Merge Collisions (`@build-once-spa/governance` + `RFC-004`)
 - **Before (Unconstrained Parallel Coding Agents on Monolithic Files & Unsynced Trackers):**
   - **Rework, Stub Cleanup & Triage Tax:** ~12–20 Senior/Staff eng-hrs/mo (5–12 engineer team) reverting placeholder `TODO` stubs, resolving merge collisions on 1,000+ LOC files, and reconciling drifted cross-repo issues → **`~$1,200–$2,000/mo`**.
-- **After (`build-once-gov rfc-score`, `pr-gate`, `ticket-sync`, `lint`, `<= 150 LOC` Boundaries & Isolated `/previews/pr-N/`):**
+- **After (`build-once-gov rfc-score`, `check-pr`, `sync-parent-issue`, `lint`, `<= 150 LOC` Boundaries & Isolated `/previews/pr-N/`):**
   - **Deterministic Hard Gates Only (`FM-1`/`FM-2`):** **`$0.00/mo`** (MIT open source; zero flaky LLM judges in CI), blocking stubs/escapes/DAG cycles in `<5s` and auto-closing linked tickets on merge via a single multi-org GitHub App.
 - **Net Savings Over Time:**
   - **Monthly:** `~12–20 eng-hrs` (`~$1,200–$2,000/mo` Senior/Staff rework reclaimed)
@@ -207,7 +207,7 @@ Each package owns one focused responsibility and includes its own standalone **`
 | **`@build-once-spa/cdk-spa-preview`** | Problems 2 & 3 | **AWS S3 + CloudFront hosting** *(drop into `infra/` in a single frontend repo OR a shared IaC repo; deploy via any CI runner)* | [README](./packages/cdk-spa-preview/README.md) · [DEMO](./packages/cdk-spa-preview/DEMO.md) |
 | **`@build-once-spa/deploy-cli`** | Problems 3 & 4 | **CI/CD SPA stamping, deploy plans, live HTTP/Chromium verification & PR quality gates** *(any CI runner or `spa-preview-release.yml`)* | [README](./packages/deploy-cli/README.md) · [DEMO](./packages/deploy-cli/DEMO.md) |
 | **`@build-once-spa/npm-publisher`** | Problem 5 | **Multi-package npm publishing & consumer `.npmrc` sync** *(completely independent of SPA hosting/bundlers; or `npm-publish.yml`)* | [README](./packages/npm-publisher/README.md) · [DEMO](./packages/npm-publisher/DEMO.md) |
-| **`@build-once-spa/governance`** | Problems 4 & 6 | **Deterministic RFC-001..004 scoring (`rfc-score`), strict AST lint, PR template/ticket sync (`pr-gate`, `ticket-sync`), and multi-agent stub/DAG cycle gates** *(any GitHub Actions or local repo; zero LLM judges in CI)* | [README & Data Contract](./packages/governance/README.md) · [RFC-004 ↗](https://github.com/bbcawodu/engineering-rfcs/blob/main/rfcs/rfc-004/README.md) |
+| **`@build-once-spa/governance`** | Problems 4 & 6 | **Deterministic RFC-001..004 scoring (`rfc-score`), strict AST lint, PR template/ticket sync (`check-pr`, `sync-parent-issue`, `audit-ticket-drift`), and multi-agent stub/DAG cycle gates** *(any GitHub Actions or local repo; zero LLM judges in CI)* | [README](./packages/governance/README.md) · [DEMO](./packages/governance/DEMO.md) · [RFC-004 ↗](https://github.com/bbcawodu/engineering-rfcs/blob/main/rfcs/rfc-004/README.md) |
 
 <details>
 <summary><b>Drop-In Guide for Problem 6 — 3-Step Multi-Agent & Org Governance Setup (`@build-once-spa/governance`)</b></summary>
@@ -217,13 +217,13 @@ Each package owns one focused responsibility and includes its own standalone **`
 npm install -D @build-once-spa/governance
 
 # 2. Add a typed build-once-spa.config.ts (or "buildOnceSpa" key in package.json)
-#    selecting a preset ("strict-ts" | "frontend-spa" | "monorepo" | "openclient")
+#    selecting a preset ("rfc-001" | "zero-framework" | "spa-app" | "backend-service" | "docs-only")
 npx build-once-gov lint --root .
-npx build-once-gov rfc-score --root . --ref v2.9 --base origin/main --format markdown
+npx build-once-gov rfc-score --root . --ref v2.11 --base origin/main --format markdown
 
 # 3. Wire PR merge & cross-repo ticket sync in GitHub Actions (zero flaky LLM gates)
-npx build-once-gov pr-gate --pr "$PR_NUMBER"
-npx build-once-gov ticket-sync --pr "$PR_NUMBER" --event merged
+npx build-once-gov check-pr --repo "$GITHUB_REPOSITORY" --pr "$PR_NUMBER"
+npx build-once-gov sync-parent-issue --repo "$GITHUB_REPOSITORY" --issue "$ISSUE_NUMBER"
 ```
 
 See the full schema, preset expansion matrix, CLI flags, exit codes, and `IssueTrackerAdapter` contract in [`packages/governance/README.md`](./packages/governance/README.md).
