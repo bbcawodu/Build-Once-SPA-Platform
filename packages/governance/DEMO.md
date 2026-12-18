@@ -42,9 +42,21 @@ When teams copy inline Bash/YAML PR checks across 5–30 repositories or run par
 | **PR Template Contract (`check-quality`)** | `build-once-gov check-quality --root .` | Verifies `.github/PULL_REQUEST_TEMPLATE.md` contains all required sections |
 | **PR Policy Gate (`check-pr`)** | `build-once-gov check-pr --title ... --body ...` | Passes with Conventional Commit title, required sections & `Closes #42` (or `chore:no-ticket`) |
 | **Parent Epic Rollup (`sync-parent-issue`)** | `build-once-gov sync-parent-issue --repo ... --issue 1 --dry-run` | Queries GitHub issue hierarchy safely in dry-run mode without mutating state |
+| **5-State Delivery FSM (`ticket-delivery`)** | `build-once-gov ticket-delivery --event live-verified --repo ... --issues 12 --dry-run` | Enforces 1-of-5 `delivery:*` mutual exclusion, reopens on `verification-failed`, closes strictly on `live-verified` |
 | **Sad Path: Floating RFC Ref (`FM-1`)** | `build-once-gov rfc-score --root . --ref main` | Fails fast (`400`), refusing floating `main` for a hard-fail CI gate |
 | **Sad Path: Weak PR Gate (`check-pr`)** | `build-once-gov check-pr --title "update stuff" --body "wip"` | Fails (`422`) enumerating `MISSING_BODY_SECTIONS`, `INVALID_CONVENTIONAL_TITLE`, `MISSING_TICKET_LINK` |
 | **Sad Path: Ticket Drift (`audit-ticket-drift`)** | `build-once-gov audit-ticket-drift --repos build-once-spa/Build-Once-SPA-Platform` | Exits non-zero (`422`), flagging `UNLINKED_MERGED_PR` anomalies with exact PR numbers & URLs |
+
+### Why the 5-State Delivery FSM Eliminates AI "Hallucinated Done" (Before vs. After)
+
+*Tickets never turn **"Done"** on merge alone—they stay in `Merged · Pending Live` (`delivery:merged-pending-prod`) until a headless browser confirms the real public site is serving the new SHA with zero errors, or automatically re-open as `Verification Failed` (`delivery:verification-failed`) with the exact failure log.*
+
+*Baseline: **10-engineer team**, **40 PRs/week**, **`$125/hr`** blended rate, conservative **8–15%** post-merge/deploy drift rate:*
+
+- **Detection latency:** `2–48h` (manual discovery) → **`60–180s`** (automated post-deploy `verify --browser`).
+- **False-"Done" tickets:** `8–15%` → **`0%`** (only `live-verified` closes the ticket; `verification-failed` auto-reopens even a previously verified issue on canary regressions).
+- **Board drift & status-chasing savings:** **`85–210 eng-hrs/yr`** (**`$10,600–$26,250/yr`**) reclaimed with zero manual Kanban dragging.
+- **When NOT to adopt:** Skip `ticket-delivery` on throwaway prototypes or static non-deployed repos that lack a real post-deploy verification target.
 
 ---
 

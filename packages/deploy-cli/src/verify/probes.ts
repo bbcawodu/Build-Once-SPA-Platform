@@ -45,19 +45,23 @@ export async function checkBareSubpathRedirect({
   origin,
   normalizedPath,
   requestHeaders,
+  platform = 'cloudfront',
 }: BareSubpathRedirectInput): Promise<VerificationCheckResult> {
   const bareUrl = `${origin}${normalizedPath.slice(0, -1)}`;
   const res = await fetch(bareUrl, { redirect: 'manual', headers: requestHeaders });
 
   const location = res.headers.get('location') ?? '';
-  const ok = res.status === 302 && location === normalizedPath;
+  const isGitHubPages = platform === 'github-pages';
+  const statusOk = isGitHubPages ? res.status === 301 || res.status === 302 : res.status === 302;
+  const locOk = isGitHubPages ? location === normalizedPath || location.endsWith(normalizedPath) : location === normalizedPath;
+  const ok = statusOk && locOk;
 
   return {
     name: 'bare-subpath-redirect',
     ok,
     detail: ok
-      ? `302 -> ${location}`
-      : `Expected 302 -> ${normalizedPath}, got ${res.status} -> ${location}`,
+      ? `${res.status} -> ${location}`
+      : `Expected ${isGitHubPages ? '301/302' : '302'} -> ${normalizedPath}, got ${res.status} -> ${location}`,
   };
 }
 
@@ -108,15 +112,29 @@ export async function checkVersionManifest({
 export async function checkDeepLinkHtmlRewrite({
   deepUrl,
   requestHeaders,
+  platform = 'cloudfront',
 }: DeepLinkRewriteProbeInput): Promise<VerificationCheckResult> {
   const deepRes = await fetch(deepUrl, { headers: requestHeaders });
   const contentType = deepRes.headers.get('content-type') ?? '';
   const cacheControl = deepRes.headers.get('cache-control') ?? '';
+  const isHtml = contentType.toLowerCase().includes('text/html');
 
-  const deepOk =
-    deepRes.status === 200 &&
-    contentType.toLowerCase().includes('text/html') &&
-    cacheControl.includes('max-age=');
+  if (platform === 'github-pages') {
+    const statusAllowed = deepRes.status === 200 || deepRes.status === 404;
+    const bodyLower = statusAllowed && isHtml ? (await deepRes.text()).toLowerCase() : '';
+    const hasHtmlDoc = bodyLower.includes('<!doctype html') || bodyLower.includes('<html');
+    const deepOk = statusAllowed && isHtml && hasHtmlDoc;
+
+    return {
+      name: 'deep-link-html-rewrite',
+      ok: deepOk,
+      detail: deepOk
+        ? `${deepRes.status} text/html SPA fallback${cacheControl ? ` (Cache-Control: ${cacheControl})` : ''}`
+        : `Expected 200/404 text/html SPA document, got ${deepRes.status} (${contentType || 'unknown content-type'})`,
+    };
+  }
+
+  const deepOk = deepRes.status === 200 && isHtml && cacheControl.includes('max-age=');
 
   return {
     name: 'deep-link-html-rewrite',

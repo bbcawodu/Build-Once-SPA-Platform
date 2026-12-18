@@ -10,6 +10,27 @@ export type {
   SetupGitHubAppSecretsOptions,
   SetupGitHubAppSecretsResult,
 } from './appSecretsSetup.ts';
+export {
+  DELIVERY_EVENTS,
+  DELIVERY_LABEL_SPECS,
+  DELIVERY_STATES,
+  computeDeliveryTransition,
+  extractDeliveryIssueNumbers,
+  resolveCurrentDeliveryState,
+} from './deliveryFsm.ts';
+export type {
+  DeliveryEvent,
+  DeliveryLabelSpec,
+  DeliveryState,
+  DeliveryTransitionInput,
+  DeliveryTransitionPlan,
+} from './deliveryFsm.ts';
+export { applyDeliveryTransitionToGithub } from './deliveryGithub.ts';
+export type {
+  ApplyDeliveryTransitionOptions,
+  ApplyDeliveryTransitionReport,
+  DeliveryIssueActionResult,
+} from './deliveryGithub.ts';
 export { auditTicketDrift, formatDriftAuditMarkdown } from './auditTicketDrift.ts';
 export {
   createGitHubAppJwt,

@@ -44,6 +44,8 @@ export interface BrowserSmokeOptions {
   settleMs?: number;
   /** Ignore automatic browser `/favicon.ico` 404 requests. Defaults to `true`. */
   ignoreFavicon404?: boolean;
+  /** Optional URL substrings excluded from HTTP >=400 network failure checks (e.g., intentional negative-contrast probes). */
+  ignoreUrlPatterns?: ReadonlyArray<string>;
   /** Optional custom runner (useful for deterministic unit tests). */
   runner?: BrowserSmokeRunner;
 }

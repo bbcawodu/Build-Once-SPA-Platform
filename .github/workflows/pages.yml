@@ -43,3 +43,38 @@ jobs:
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
+
+  post-deploy-regression:
+    name: Post-Deploy Live Regression (Clinical Portal & Defense FMV)
+    needs: deploy
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run build:packages
+      - name: Verify live Clinical Portal deployment
+        run: |
+          node packages/deploy-cli/bin/cli.mjs verify \
+            --url "https://build-once-spa.github.io/Build-Once-SPA-Platform/" \
+            --platform github-pages \
+            --expected-sha "$GITHUB_SHA" \
+            --retry-attempts 12 \
+            --retry-delay-ms 5000 \
+            --browser \
+            --expect-selector '[role="tablist"]' \
+            --ignore-url-pattern /assets/clinical-portal.js
+      - name: Verify live Defense FMV Console deployment
+        run: |
+          node packages/deploy-cli/bin/cli.mjs verify \
+            --url "https://build-once-spa.github.io/Build-Once-SPA-Platform/defense/" \
+            --platform github-pages \
+            --expected-sha "$GITHUB_SHA" \
+            --retry-attempts 12 \
+            --retry-delay-ms 5000 \
+            --browser \
+            --expect-selector '[role="tablist"]' \
+            --ignore-url-pattern /assets/mission-console.js

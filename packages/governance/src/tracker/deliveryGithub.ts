@@ -1,0 +1,143 @@
+import {
+  computeDeliveryTransition,
+  extractDeliveryIssueNumbers,
+  resolveCurrentDeliveryState,
+} from './deliveryFsm.ts';
+import { DELIVERY_LABEL_SPECS } from './deliveryTypes.ts';
+import type {
+  ApplyDeliveryTransitionOptions,
+  ApplyDeliveryTransitionReport,
+  DeliveryIssueActionResult,
+  DeliveryTransitionPlan,
+} from './deliveryTypes.ts';
+import type { TrackerFetchLike } from './types.ts';
+
+export type {
+  ApplyDeliveryTransitionOptions,
+  ApplyDeliveryTransitionReport,
+  DeliveryIssueActionResult,
+};
+
+interface GitHubIssuePayload {
+  readonly state?: string;
+  readonly labels?: ReadonlyArray<{ readonly name?: string } | string>;
+}
+
+async function githubRequest(
+  fetchImpl: TrackerFetchLike,
+  url: string,
+  method: string,
+  token: string | undefined,
+  timeoutMs: number,
+  body?: unknown,
+): Promise<{ status: number; json: unknown }> {
+  const headers: Record<string, string> = {
+    Accept: 'application/vnd.github+json',
+    'User-Agent': 'build-once-spa-governance',
+  };
+  if (token) headers.Authorization = `Bearer ${token}`;
+  if (body !== undefined) headers['Content-Type'] = 'application/json';
+
+  const res = await fetchImpl(url, {
+    method,
+    headers,
+    body: body !== undefined ? JSON.stringify(body) : undefined,
+    signal: AbortSignal.timeout(timeoutMs),
+  });
+  const text = await res.text();
+  const json = text ? (JSON.parse(text) as unknown) : {};
+
+  return { status: res.status, json };
+}
+
+async function ensureDeliveryLabel(
+  fetchImpl: TrackerFetchLike,
+  base: string,
+  token: string | undefined,
+  timeoutMs: number,
+  labelName: DeliveryTransitionPlan['labelToAdd'],
+): Promise<void> {
+  const spec = DELIVERY_LABEL_SPECS[labelName];
+  const res = await githubRequest(fetchImpl, `${base}/labels`, 'POST', token, timeoutMs, spec);
+  if (res.status !== 201 && res.status !== 422) {
+    throw new Error(`Failed to ensure label "${labelName}" (HTTP ${res.status}).`);
+  }
+}
+
+/** Applies a deterministic 5-state delivery lifecycle transition across linked GitHub issues. */
+export async function applyDeliveryTransitionToGithub(
+  options: ApplyDeliveryTransitionOptions,
+): Promise<ApplyDeliveryTransitionReport> {
+  const issueSet = new Set<number>(options.issues ?? []);
+  if (options.sourceText) {
+    for (const num of extractDeliveryIssueNumbers(options.sourceText)) issueSet.add(num);
+  }
+  const issueNumbers = [...issueSet]
+    .filter((n) => Number.isSafeInteger(n) && n > 0)
+    .sort((a, b) => a - b);
+
+  const dryRun = Boolean(options.dryRun);
+  const fetchImpl = options.fetchImpl ?? (globalThis.fetch as TrackerFetchLike);
+  const apiBase = (options.apiBaseUrl ?? 'https://api.github.com').replace(/\/+$/, '');
+  const repoBase = `${apiBase}/repos/${options.owner}/${options.repo}`;
+  const timeoutMs = options.timeoutMs ?? 10000;
+
+  const token =
+    options.token ??
+    (options.getToken ? await options.getToken(options.owner) : undefined);
+  const results: DeliveryIssueActionResult[] = [];
+  const ensuredLabels = new Set<string>();
+
+  for (const issueNumber of issueNumbers) {
+    const issueRes = await githubRequest(fetchImpl, `${repoBase}/issues/${issueNumber}`, 'GET', token, timeoutMs);
+    if (issueRes.status >= 400) {
+      throw new Error(`Failed to fetch issue #${issueNumber} from ${options.owner}/${options.repo} (HTTP ${issueRes.status}).`);
+    }
+
+    const payload = issueRes.json as GitHubIssuePayload;
+    const labelNames = (payload.labels ?? []).map((entry) =>
+      typeof entry === 'string' ? entry : (entry.name ?? ''),
+    );
+    const plan = computeDeliveryTransition({
+      currentState: resolveCurrentDeliveryState(labelNames),
+      event: options.event,
+      issueWasClosed: payload.state === 'closed',
+      commitSha: options.commitSha,
+      runUrl: options.runUrl,
+      liveUrl: options.liveUrl,
+      packageSpec: options.packageSpec,
+      failureReason: options.failureReason,
+    });
+
+    if (!dryRun) {
+      if (!ensuredLabels.has(plan.labelToAdd)) {
+        await ensureDeliveryLabel(fetchImpl, repoBase, token, timeoutMs, plan.labelToAdd);
+        ensuredLabels.add(plan.labelToAdd);
+      }
+
+      for (const stale of plan.labelsToRemove) {
+        if (labelNames.includes(stale)) {
+          await githubRequest(fetchImpl, `${repoBase}/issues/${issueNumber}/labels/${encodeURIComponent(stale)}`, 'DELETE', token, timeoutMs);
+        }
+      }
+
+      if (!labelNames.includes(plan.labelToAdd)) {
+        await githubRequest(fetchImpl, `${repoBase}/issues/${issueNumber}/labels`, 'POST', token, timeoutMs, { labels: [plan.labelToAdd] });
+      }
+
+      if (plan.reopenIssue || plan.closeIssue) {
+        await githubRequest(fetchImpl, `${repoBase}/issues/${issueNumber}`, 'PATCH', token, timeoutMs, {
+          state: plan.reopenIssue ? 'open' : 'closed',
+        });
+      }
+
+      if (plan.commentBody) {
+        await githubRequest(fetchImpl, `${repoBase}/issues/${issueNumber}/comments`, 'POST', token, timeoutMs, { body: plan.commentBody });
+      }
+    }
+
+    results.push({ issueNumber, plan, mutated: !dryRun });
+  }
+
+  return { ok: true, repo: `${options.owner}/${options.repo}`, event: options.event, dryRun, results };
+}

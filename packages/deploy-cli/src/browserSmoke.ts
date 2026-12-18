@@ -28,11 +28,17 @@ function evaluateBrowserChecks(
   options: BrowserSmokeOptions,
 ): VerificationCheckResult[] {
   const ignoreFavicon404 = options.ignoreFavicon404 !== false;
-  const failedResponses = ignoreFavicon404
-    ? observation.failedResponses.filter(
-        (r) => !(r.status === 404 && /\/favicon\.ico(?:$|\?)/i.test(r.url)),
-      )
-    : observation.failedResponses;
+  const ignorePatterns = (options.ignoreUrlPatterns ?? [])
+    .map((pattern) => pattern.trim())
+    .filter((pattern) => pattern.length > 0);
+
+  const failedResponses = observation.failedResponses.filter((r) => {
+    if (ignoreFavicon404 && r.status === 404 && /\/favicon\.ico(?:$|\?)/i.test(r.url)) {
+      return false;
+    }
+
+    return !ignorePatterns.some((pattern) => r.url.includes(pattern));
+  });
 
   const hasText = observation.bodyText.trim().length > 0;
   const matchesExpectedText = options.expectText

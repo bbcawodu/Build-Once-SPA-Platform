@@ -7,7 +7,7 @@ Commands:
   stamp-static   --dist <dir> --platform <github-pages|cloudflare-pages|netlify|s3-cloudfront> [--base-path <path>] [--index-file index.html]
   plan           --mode <preview|release> --dist <dir> --bucket <name> [--pr <num>] [--release-id <id>] [--distribution-id <id>] [--site-url <url>]
   deploy         (same flags as plan; executes AWS CLI steps unless --dry-run is set)
-  verify         --url <url> [--expected-sha <sha>] [--deep-link <path>] [--preview-token <token>] [--browser] [--browser-engine <auto|playwright|chrome>] [--expect-selector <css>] [--expect-text <text>]
+  verify         --url <url> [--platform <cloudfront|github-pages|cloudflare-pages|netlify>] [--expected-sha <sha>] [--deep-link <path>] [--preview-token <token>] [--retry-attempts <1-20>] [--retry-delay-ms <ms>] [--browser] [--browser-engine <auto|playwright|chrome>] [--expect-selector <css>] [--expect-text <text>] [--ignore-url-pattern <csv>]
   pr-comment     --preview-url <url> --manifest-url <url> --sha <sha> [--retention-days <n>] [--verified]
   check-quality  [--root <repoDir>]
   lint           [--root <repoDir>] [--no-frameworks]
@@ -15,7 +15,8 @@ Commands:
   rfc-score          [--root <repoDir>] [--rfc-source <path|url>] [--rfc-repo <owner/repo>] [--ref <tag>] [--base <gitRef>] [--all] [--fail-under 85] [--warn-under 95] [--warn-only] [--allow-floating-ref] [--strict-remote] [--ai-advisory] [--format json|markdown] [--markdown-out <file>] [--sarif-out <file>]
   check-pr           [--root <dir>] [--config <path>] [--title <str>] [--body <str>] [--body-file <path>] [--labels <a,b>] [--repo <owner/repo> --pr <num>]
   sync-parent-issue  --repo <owner/repo> --issue <num> [--root <dir>] [--config <path>] [--dry-run]
-  audit-ticket-drift --repos <owner/repo,...> [--root <dir>] [--config <path>] [--lookback-days 7] [--format json|markdown]`;
+  audit-ticket-drift --repos <owner/repo,...> [--root <dir>] [--config <path>] [--lookback-days 7] [--format json|markdown]
+  ticket-delivery    --event <pr-opened|pr-merged|verification-failed|fix-pr-opened|live-verified> --repo <owner/repo> --issues <1,2> [--text <str>] [--sha <sha>] [--run-url <url>] [--live-url <url>] [--package <spec>] [--reason <text>] [--dry-run]`;
 
 export function createSuccessfulResponse<T>(
   message: string,
