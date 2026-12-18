@@ -70,7 +70,7 @@ export async function applyDeliveryTransitionToGithub(
   const repoBase = `${apiBase}/repos/${options.owner}/${options.repo}`;
   const timeoutMs = options.timeoutMs ?? 10000;
 
-  const token = options.token ?? (options.getToken ? await options.getToken(options.owner) : undefined);
+  const token = options.token ?? (options.getToken ? await options.getToken(`${options.owner}/${options.repo}`) : undefined);
   const results: DeliveryIssueActionResult[] = [];
   const ensuredLabels = new Set<string>();
 

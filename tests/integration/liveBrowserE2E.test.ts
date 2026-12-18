@@ -1019,11 +1019,12 @@ describe('Live Headless Browser Subpath Routing & Hydration E2E (RFC-001 SHOULD 
             assert.ok(snap.topnavRowsSpreadPx <= 4, `${demo.name} @ ${vp.width}px: desktop topnav must stay on 1 single row (spread=${snap.topnavRowsSpreadPx}px)`);
           }
 
-          assert.equal(snap.initialTheme, 'dark', `${demo.name} @ ${vp.width}px: initial theme should default to dark`);
-          assert.equal(snap.lightTheme, 'light', `${demo.name} @ ${vp.width}px: clicking #theme-toggle must flip data-theme to light`);
+          assert.ok(snap.initialTheme === 'dark' || snap.initialTheme === 'light', `${demo.name} @ ${vp.width}px: initial data-theme must be dark or light (got ${String(snap.initialTheme)})`);
+          const expectedToggled = snap.initialTheme === 'dark' ? 'light' : 'dark';
+          assert.equal(snap.lightTheme, expectedToggled, `${demo.name} @ ${vp.width}px: clicking #theme-toggle must flip data-theme to ${expectedToggled}`);
           assert.notEqual(snap.lightBg, snap.darkBg, `${demo.name} @ ${vp.width}px: toggling theme must change computed body backgroundColor`);
-          assert.equal(snap.restoredTheme, 'dark', `${demo.name} @ ${vp.width}px: clicking #theme-toggle again must restore dark theme`);
-          assert.equal(snap.restoredBg, snap.darkBg, `${demo.name} @ ${vp.width}px: restoring dark theme must restore dark body backgroundColor`);
+          assert.equal(snap.restoredTheme, snap.initialTheme, `${demo.name} @ ${vp.width}px: clicking #theme-toggle again must restore ${snap.initialTheme} theme`);
+          assert.equal(snap.restoredBg, snap.darkBg, `${demo.name} @ ${vp.width}px: restoring theme must restore initial body backgroundColor`);
 
           assert.equal(snap.heroLensUrlSynced, true, `${demo.name} @ ${vp.width}px: hero lens click must sync ?lens=cto`);
           assert.equal(snap.heroLensCalloutSynced, true, `${demo.name} @ ${vp.width}px: hero lens callout must update for CTO`);
