@@ -17,7 +17,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const MISSION_DIST = path.resolve(__dirname, '../../examples/mission-console/dist');
 
 describe('Air-Gapped GovCloud Build-Once & Flight-Test FMV Console POC', () => {
-  it('should compute deterministic frame telemetry, enforce enclave boundary probes, and render Sky-High + Single views', () => {
+  it('should compute deterministic frame telemetry, enforce enclave boundary probes, and render Sky-High + Single views [SPEC-BIZ-002]', () => {
     const t0 = computeTelemetryAtTime(0);
     const t10 = computeTelemetryAtTime(10);
     assert.equal(t0.frameNum, 0);

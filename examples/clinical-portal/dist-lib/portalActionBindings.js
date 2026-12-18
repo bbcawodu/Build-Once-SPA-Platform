@@ -1,0 +1,92 @@
+import { CLINICAL_PM_SCORECARD_COPY } from "./abacPlainCopy.js";
+import { ABAC_PRINCIPALS, evaluateAbacAccess, runFullBoundaryVerificationSuite, } from "./abacSimulator.js";
+import { INSTITUTION_MOUNTS } from "./portalData.js";
+function findPrincipalForSite(siteId) {
+    return ABAC_PRINCIPALS.find((p) => p.siteId === siteId) ?? ABAC_PRINCIPALS[1];
+}
+/** Builds a browser subpath URL anchored to the active host base path. */
+export function buildLiveBrowserPath(realBasePath, mountPrefix) {
+    const base = realBasePath === '/' ? '' : realBasePath.replace(/\/+$/, '');
+    return `${base}${mountPrefix}/cases`;
+}
+/** Binds mount switcher, ABAC role/probe actions, preview unlock, and boundary suite triggers. */
+export function bindPortalActionControls(rootEl, state, realBasePath, render, refreshProbe) {
+    rootEl.querySelectorAll('button[data-mount-id]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+            const next = INSTITUTION_MOUNTS.find((m) => m.id === btn.dataset['mountId']);
+            if (!next)
+                return;
+            state.activeMount = next;
+            if (state.abacViewMode === 'isolated-role')
+                state.activePrincipal = findPrincipalForSite(next.id);
+            if (typeof history !== 'undefined' && typeof history.pushState === 'function') {
+                history.pushState({ mountId: next.id }, '', buildLiveBrowserPath(realBasePath, next.mountPrefix));
+            }
+            render();
+            void refreshProbe();
+        });
+    });
+    rootEl.querySelectorAll('button[data-abac-view]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+            const mode = btn.dataset['abacView'] === 'isolated-role' ? 'isolated-role' : 'sky-high-admin';
+            state.abacViewMode = mode;
+            state.activePrincipal =
+                mode === 'sky-high-admin'
+                    ? ABAC_PRINCIPALS[0]
+                    : state.activePrincipal.id === 'super-admin'
+                        ? findPrincipalForSite(state.activeMount.id)
+                        : state.activePrincipal;
+            render();
+        });
+    });
+    rootEl.querySelectorAll('button[data-impersonate-id]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+            const picked = ABAC_PRINCIPALS.find((p) => p.id === btn.dataset['impersonateId']);
+            if (!picked)
+                return;
+            state.activePrincipal = picked;
+            state.abacViewMode = picked.id === 'super-admin' ? 'sky-high-admin' : 'isolated-role';
+            render();
+        });
+    });
+    rootEl.querySelectorAll('button[data-probe-case]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+            const target = state.cases.find((c) => c.caseId === btn.dataset['probeCase']);
+            const action = btn.dataset['probeAction'] === 'UpdateStatus' ? 'UpdateStatus' : 'GetItem';
+            if (!target)
+                return;
+            const decision = evaluateAbacAccess(state.activePrincipal, target, action);
+            if (decision.allowed && action === 'UpdateStatus') {
+                state.cases = state.cases.map((c) => c.caseId === target.caseId ? { ...c, status: 'completed', slaLabel: `Approved by ${state.activePrincipal.label}` } : c);
+            }
+            state.auditLog = [decision, ...state.auditLog].slice(0, 12);
+            render();
+        });
+    });
+    rootEl.querySelector('#btn-add-case')?.addEventListener('click', () => {
+        const targetSite = state.activePrincipal.siteId === '*' ? state.activeMount.id : state.activePrincipal.siteId;
+        const candidate = {
+            caseId: `CASE-${3000 + state.cases.length}`, institutionId: targetSite, group: state.activePrincipal.group,
+            program: `New Tenant-Scoped Intake (${state.activePrincipal.label})`, coordinator: state.activePrincipal.label,
+            status: 'ready', slaLabel: 'Just created · Partition-scoped',
+        };
+        const decision = evaluateAbacAccess(state.activePrincipal, candidate, 'PutItem');
+        if (decision.allowed)
+            state.cases = [candidate, ...state.cases];
+        state.auditLog = [decision, ...state.auditLog].slice(0, 12);
+        render();
+    });
+    const runBoundarySuite = (scrollSelector) => {
+        const suite = runFullBoundaryVerificationSuite(state.cases);
+        state.suiteSummary = suite.passedAssertions === suite.totalProbes
+            ? CLINICAL_PM_SCORECARD_COPY.headline
+            : `${suite.passedAssertions} of ${suite.totalProbes} Security Checks Passed`;
+        state.auditLog = [...suite.decisions, ...state.auditLog].slice(0, 12);
+        render();
+        rootEl.querySelector(scrollSelector)?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
+    };
+    rootEl.querySelector('#btn-run-boundary-suite')?.addEventListener('click', () => runBoundarySuite('#abac-audit-panel'));
+    rootEl.querySelector('#btn-cold-start-proof')?.addEventListener('click', () => runBoundarySuite('#abac-audit-panel'));
+    rootEl.querySelector('#btn-run-probe')?.addEventListener('click', () => { void refreshProbe(); });
+    rootEl.querySelector('#btn-unlock-preview')?.addEventListener('click', () => { state.previewUnlocked = true; render(); });
+}

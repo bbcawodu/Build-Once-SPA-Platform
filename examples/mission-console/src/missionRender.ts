@@ -2,6 +2,7 @@ import { ENCLAVE_PM_SCORECARD_COPY, type EnclaveBoundaryVerdict } from './enclav
 import type { MissionNetworkProof } from './liveNetworkProof.ts';
 import { ENCLAVE_PROFILES, type EnclaveTargetProfile, type FmvSourceTab } from './missionData.ts';
 import { renderMissionGlossaryHtml } from './missionGlossary.ts';
+import { MISSION_ICONS } from './missionInteractions.ts';
 import {
   escapeMissionHtml,
   renderBoundaryVerdicts,
@@ -30,19 +31,13 @@ export interface MissionConsoleModel {
   calcReleasesPerMonth: number;
 }
 
-/** Pure HTML renderer for the Air-Gapped GovCloud Build-Once & Flight-Test FMV Console. */
-export function renderMissionConsoleHtml(vm: MissionConsoleModel): string {
-  const gated = vm.enclave.previewGate && !vm.previewUnlocked;
-  const isSkyHigh = vm.enclaveViewMode === 'sky-high-matrix';
-
+function renderMissionTopbar(): string {
   return `
-    <style>${MISSION_CONSOLE_STYLES}</style>
+    <a class="skip-link" href="#top">Skip to main content</a>
     <nav class="topbar" aria-label="Primary Console Navigation">
       <div class="topbar-inner">
         <a class="brand" href="#top">
-          <span class="brand-mark" aria-hidden="true">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>
-          </span>
+          <span class="brand-mark" aria-hidden="true">${MISSION_ICONS['layers']}</span>
           <span>GovCloud Enclave &amp; FMV</span>
         </a>
         <div class="topnav">
@@ -52,9 +47,36 @@ export function renderMissionConsoleHtml(vm: MissionConsoleModel): string {
           <a href="https://build-once-spa.github.io/Build-Once-SPA-Platform/">Clinical Portal ↗</a>
           <a href="https://bbcawodu.github.io/">Portfolio ↗</a>
         </div>
-        <span class="status-pill">● 0 External PaaS · 0 <abbr title="Fixed-cost VPC network routers (~$32+/mo each) avoided by serverless S3/CloudFront">NAT Gateways</abbr></span>
+        <div class="topbar-actions">
+          <span class="status-pill">0 External PaaS · 0 <abbr title="Fixed-cost VPC network routers (~$32+/mo each) avoided by serverless S3/CloudFront">NAT Gateways</abbr></span>
+          <button type="button" class="nav-toggle" id="btn-mobile-nav" aria-expanded="false" aria-controls="mobile-nav-drawer" aria-label="Open navigation menu">${MISSION_ICONS['menu']}</button>
+        </div>
       </div>
     </nav>
+    <div id="mobile-nav-backdrop" class="drawer-backdrop" hidden></div>
+    <aside id="mobile-nav-drawer" class="mobile-drawer" role="dialog" aria-modal="true" aria-label="Console Navigation" hidden>
+      <div class="drawer-head">
+        <strong>Navigation</strong>
+        <button type="button" id="btn-close-drawer" aria-label="Close navigation menu">${MISSION_ICONS['close']}</button>
+      </div>
+      <nav class="drawer-nav" aria-label="Mobile Console Navigation">
+        <a href="#enclave-promotion">Enclave Promotion</a>
+        <a href="#fmv-console">Flight-Test FMV Console</a>
+        <a href="#enclave-roi">Enclave ROI Model</a>
+        <a href="https://build-once-spa.github.io/Build-Once-SPA-Platform/">Clinical Portal ↗</a>
+        <a href="https://bbcawodu.github.io/">Portfolio ↗</a>
+      </nav>
+    </aside>`;
+}
+
+/** Pure HTML renderer for the Air-Gapped GovCloud Build-Once & Flight-Test FMV Console. */
+export function renderMissionConsoleHtml(vm: MissionConsoleModel): string {
+  const gated = vm.enclave.previewGate && !vm.previewUnlocked;
+  const isSkyHigh = vm.enclaveViewMode === 'sky-high-matrix';
+
+  return `
+    <style>${MISSION_CONSOLE_STYLES}</style>
+    ${renderMissionTopbar()}
     <main class="wrap" id="top">
       <header class="hero">
         <div>
@@ -64,40 +86,30 @@ export function renderMissionConsoleHtml(vm: MissionConsoleModel): string {
         </div>
         <button type="button" class="primary" id="btn-cold-start-audit">${vm.boundaryVerdicts.length > 0 ? `Re-Run 4-Enclave Audit (${vm.boundaryVerdicts.length} Logged)` : 'Run 4-Enclave Audit Now'}</button>
       </header>
-
       <section class="cold-start-strip" aria-label="30-Second Guided Walk-In Proof">
         <div class="panel-head">
           <strong>30-Second Guided Proof (Dev · Program Lead · Flight-Test Operator)</strong>
           <span class="badge-chip">0 Rebuilds · 0 External Egress</span>
         </div>
-        ${
-          vm.boundaryVerdicts.length > 0
-            ? `<div class="gate-banner pass-banner" id="cold-start-audit-banner" role="status" aria-live="polite">
-                <div><strong>✓ ${escapeMissionHtml(vm.boundaryVerdicts.length >= 4 ? ENCLAVE_PM_SCORECARD_COPY.headline : `${vm.boundaryVerdicts.length} of ${vm.boundaryVerdicts.length} Enclave Security Checks Passed — 0 Rebuilds · 0 Internet Leaks`)}</strong></div>
-                <a href="#enclave-audit-results" class="status-pill">View Plain-English Scorecard &amp; Verdicts ↓</a>
-              </div>`
-            : ''
-        }
+        ${vm.boundaryVerdicts.length > 0 ? `<div class="gate-banner pass-banner" id="cold-start-audit-banner" role="status" aria-live="polite"><div><strong>✓ ${escapeMissionHtml(vm.boundaryVerdicts.length >= 4 ? ENCLAVE_PM_SCORECARD_COPY.headline : `${vm.boundaryVerdicts.length} of ${vm.boundaryVerdicts.length} Enclave Security Checks Passed — 0 Rebuilds · 0 Internet Leaks`)}</strong></div><a href="#enclave-audit-results" class="status-pill">View Plain-English Scorecard &amp; Verdicts ↓</a></div>` : ''}
         <div class="cold-steps">
           <div class="cold-step"><strong>1. View All 4 Enclaves:</strong> Compare <abbr title="Unclassified dev network">NIPR</abbr>, <abbr title="AWS GovCloud Impact Level 4/5">GovCloud IL4/5</abbr>, <abbr title="Disconnected classified network">SCIF</abbr> &amp; <code>file://</code> sharing one live <code>SHA-256</code> fingerprint with 0 rebuilds.</div>
           <div class="cold-step"><strong>2. Probe Boundaries:</strong> Click <strong>Isolate &amp; Inspect Enclave →</strong> or <strong>Run 4-Enclave Audit</strong> to verify HTTP 403 locks &amp; 0-egress.</div>
           <div class="cold-step"><strong>3. Test Offline <abbr title="Full-Motion Video">FMV</abbr>:</strong> Switch Daylight / <abbr title="Forward-Looking Infrared thermal sensor">FLIR</abbr> / Local Video, step frames (<code>-1/+1</code>), tag anomalies &amp; export JSON.</div>
         </div>
       </section>
-
       ${renderMissionGlossaryHtml()}
-
       <section class="panel" id="enclave-promotion" aria-label="Air-Gapped Low-to-High Enclave Promotion">
         <div class="panel-head">
           <h2>1. Air-Gapped Low-to-High Enclave Promotion (Sky-High Overview → Isolated Probe)</h2>
           <div class="btn-row" role="tablist" aria-label="Enclave View Mode">
-            <button type="button" role="tab" aria-selected="${isSkyHigh}" class="${isSkyHigh ? 'active' : ''}" data-enclave-view="sky-high-matrix">Sky-High All-Enclave Matrix (4)</button>
-            <button type="button" role="tab" aria-selected="${!isSkyHigh}" class="${!isSkyHigh ? 'active' : ''}" data-enclave-view="single-enclave">Single-Enclave Boundary Inspector</button>
+            <button type="button" role="tab" tabindex="${isSkyHigh ? '0' : '-1'}" aria-selected="${isSkyHigh}" class="${isSkyHigh ? 'active' : ''}" data-enclave-view="sky-high-matrix">Sky-High All-Enclave Matrix (4)</button>
+            <button type="button" role="tab" tabindex="${!isSkyHigh ? '0' : '-1'}" aria-selected="${!isSkyHigh}" class="${!isSkyHigh ? 'active' : ''}" data-enclave-view="single-enclave">Single-Enclave Boundary Inspector</button>
           </div>
         </div>
         <p class="problem-note"><strong>Why this matters:</strong> Standard web apps hardcode <code>/assets/</code> at compile time, forcing 4 separate CI rebuilds and invalidating ATO hashes on the high side. Use the Sky-High Matrix to inspect all 4 enclaves at once, or click any enclave below to verify live <code>fetch()</code> + Web Crypto <code>SHA-256</code> parity.</p>
         <div class="btn-row">
-          <button type="button" class="primary" id="btn-audit-all-enclaves">▶ Verify All 4 Enclave Boundaries (Zero-Rebuild Audit)</button>
+          <button type="button" class="primary" id="btn-audit-all-enclaves">${MISSION_ICONS['play']}<span>Verify All 4 Enclave Boundaries (Zero-Rebuild Audit)</span></button>
           <button type="button" class="secondary-cta" id="btn-promote-next">Promote Same SHA to Next Enclave →</button>
           <button type="button" id="btn-probe-enclave-boundary">Probe Active Enclave Security Boundary</button>
         </div>
@@ -105,26 +117,19 @@ export function renderMissionConsoleHtml(vm: MissionConsoleModel): string {
         <div class="btn-row" role="tablist" aria-label="Enclave Promotion Stages">
           ${ENCLAVE_PROFILES.map((p) => {
             const on = p.id === vm.enclave.id;
-            return `<button type="button" role="tab" aria-selected="${on}" class="${on ? 'active' : ''}" data-enclave-id="${escapeMissionHtml(p.id)}">${escapeMissionHtml(p.label)}</button>`;
+            return `<button type="button" role="tab" tabindex="${on ? '0' : '-1'}" aria-selected="${on}" class="${on ? 'active' : ''}" data-enclave-id="${escapeMissionHtml(p.id)}">${escapeMissionHtml(p.label)}</button>`;
           }).join('')}
         </div>
-        ${
-          gated
-            ? `<div class="gate-banner">
-                <div><strong>HTTP 403 GovCloud Preview Gate:</strong> Internal preview <code>${escapeMissionHtml(vm.enclave.pathname)}</code> requires a signed <code>?preview_token</code> HttpOnly cookie before serving UI assets.</div>
-                <button type="button" class="primary" id="btn-unlock-gov">Simulate ?preview_token (302 HttpOnly Cookie)</button>
-              </div>`
-            : ''
-        }
+        ${gated ? `<div class="gate-banner"><div><strong>HTTP 403 GovCloud Preview Gate:</strong> Internal preview <code>${escapeMissionHtml(vm.enclave.pathname)}</code> requires a signed <code>?preview_token</code> HttpOnly cookie before serving UI assets.</div><button type="button" class="primary" id="btn-unlock-gov">Simulate ?preview_token (302 HttpOnly Cookie)</button></div>` : ''}
         ${renderBoundaryVerdicts(vm.boundaryVerdicts, vm.networkProof.liveSha256)}
         <div class="diff-grid">
           <div class="diff-card diff-fail">
-            <span class="diff-title">✕ Live Browser Probe: Standard Hardcoded SPA</span>
+            <span class="diff-title">${MISSION_ICONS['xCircle']}<span>Live Browser Probe: Standard Hardcoded SPA</span></span>
             <div class="diff-code">fetch("${escapeMissionHtml(vm.networkProof.brokenUrl)}") → ${escapeMissionHtml(vm.networkProof.brokenHttpStatus)}</div>
             <div>${escapeMissionHtml(vm.enclave.standardSpaFailure)}</div>
           </div>
           <div class="diff-card diff-pass">
-            <span class="diff-title">✓ Live Browser Probe: Build-Once-SPA (0 Rebuilds · Same SHA)</span>
+            <span class="diff-title">${MISSION_ICONS['check']}<span>Live Browser Probe: Build-Once-SPA (0 Rebuilds · Same SHA)</span></span>
             <div class="diff-code">fetch(resolvedBundle) → ${escapeMissionHtml(vm.networkProof.liveHttpStatus)} · ${(vm.networkProof.liveBytes / 1024).toFixed(1)} KB · SHA-256: ${escapeMissionHtml(vm.networkProof.liveSha256)}</div>
             <div>${escapeMissionHtml(vm.enclave.buildOnceProof)} · Live URL: <code>${escapeMissionHtml(vm.browserPathname)}</code></div>
           </div>
@@ -136,7 +141,6 @@ export function renderMissionConsoleHtml(vm: MissionConsoleModel): string {
           <div class="kv-box"><span class="kv-label">Enclave Security Posture</span><span class="kv-val">${escapeMissionHtml(vm.enclave.classificationTier)}</span></div>
         </div>
       </section>
-
       ${renderFmvConsoleSection(vm)}
       ${renderRoiSection(vm)}
     </main>

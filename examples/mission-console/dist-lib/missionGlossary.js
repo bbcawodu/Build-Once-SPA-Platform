@@ -1,3 +1,4 @@
+import { MISSION_ICONS } from "./missionInteractions.js";
 /** Authoritative defense, GovCloud, and flight-test terminology paired with plain-English meanings. */
 export const MISSION_GLOSSARY_TERMS = Object.freeze([
     {
@@ -60,7 +61,7 @@ export function renderMissionGlossaryHtml() {
     <details class="glossary-panel" aria-label="Terminology and Plain-English Reference">
       <summary class="glossary-summary">
         <span><strong>Terminology &amp; Plain-English Reference</strong> — Formal expansions &amp; clear meanings for ${MISSION_GLOSSARY_TERMS.length} defense, GovCloud &amp; flight-test terms</span>
-        <span class="badge-chip">Click to Expand ▾</span>
+        <span class="badge-chip" style="display:inline-flex;align-items:center;gap:0.35rem;"><span>Click to Expand</span>${MISSION_ICONS['chevronDown']}</span>
       </summary>
       <div class="glossary-grid">
         ${MISSION_GLOSSARY_TERMS.map((item) => `<div class="glossary-card">

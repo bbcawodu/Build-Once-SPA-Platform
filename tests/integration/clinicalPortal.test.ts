@@ -96,7 +96,7 @@ describe('Regulated Clinical & GovCloud Enclave Build-Once Portal', () => {
     assert.ok(gatedHtml.includes('HTTP 403 Preview Gate Active'));
   });
 
-  it('should enforce IAM LeadingKeys cross-tenant denies, RBAC action denies, and pass all 7 boundary suite probes', () => {
+  it('should enforce IAM LeadingKeys cross-tenant denies, RBAC action denies, and pass all 7 boundary suite probes [SPEC-BIZ-001]', () => {
     const northCoord = ABAC_PRINCIPALS.find((p) => p.id === 'north-coord');
     const northAdmin = ABAC_PRINCIPALS.find((p) => p.id === 'north-admin');
     const northCase = SYNTHETIC_INTAKE_CASES.find((c) => c.institutionId === 'hospital-north');

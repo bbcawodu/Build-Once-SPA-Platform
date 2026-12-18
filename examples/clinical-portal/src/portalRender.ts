@@ -1,11 +1,8 @@
 import { renderAbacSimulatorSection } from './abacRender.ts';
 import type { AbacPolicyDecision, AbacPrincipalProfile } from './abacSimulator.ts';
 import type { LiveNetworkProof } from './liveNetworkProof.ts';
-import {
-  INSTITUTION_MOUNTS,
-  type InstitutionMountProfile,
-  type SyntheticIntakeCase,
-} from './portalData.ts';
+import { INSTITUTION_MOUNTS, type InstitutionMountProfile, type SyntheticIntakeCase } from './portalData.ts';
+import { PORTAL_ICONS } from './portalInteractions.ts';
 import { CLINICAL_PORTAL_STYLES } from './portalStyles.ts';
 
 /** Runtime telemetry, live fetch proof, Sky-High/Isolated ABAC state, and cost calculator state. */
@@ -27,12 +24,45 @@ export interface PortalViewModel {
 }
 
 function escapeHtml(raw: string): string {
-  return raw
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;');
+  return raw.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+}
+
+function renderTopbar(sector: string): string {
+  return `
+    <a class="skip-link" href="#top">Skip to main content</a>
+    <nav class="topbar" aria-label="Primary Console Navigation">
+      <div class="topbar-inner">
+        <a class="brand" href="#top">
+          <span class="brand-mark" aria-hidden="true">${PORTAL_ICONS['shield']}</span>
+          <span>Build-Once Clinical Portal</span>
+        </a>
+        <div class="topnav">
+          <a href="#subpath-proof">Subpath Proof</a>
+          <a href="#abac-proof-results">IAM ABAC</a>
+          <a href="#cost-model">Cost Model</a>
+          <a href="https://build-once-spa.github.io/Build-Once-SPA-Platform/defense/">Defense FMV ↗</a>
+          <a href="https://bbcawodu.github.io/">Portfolio ↗</a>
+        </div>
+        <div class="topbar-actions">
+          <span class="pill">${escapeHtml(sector)}</span>
+          <button type="button" class="nav-toggle" id="btn-mobile-nav" aria-expanded="false" aria-controls="mobile-nav-drawer" aria-label="Open navigation menu">${PORTAL_ICONS['menu']}</button>
+        </div>
+      </div>
+    </nav>
+    <div id="mobile-nav-backdrop" class="drawer-backdrop" hidden></div>
+    <aside id="mobile-nav-drawer" class="mobile-drawer" role="dialog" aria-modal="true" aria-label="Console Navigation" hidden>
+      <div class="drawer-head">
+        <strong>Navigation</strong>
+        <button type="button" id="btn-close-drawer" aria-label="Close navigation menu">${PORTAL_ICONS['close']}</button>
+      </div>
+      <nav class="drawer-nav" aria-label="Mobile Console Navigation">
+        <a href="#subpath-proof">Subpath Proof</a>
+        <a href="#abac-proof-results">IAM ABAC Simulator</a>
+        <a href="#cost-model">Private AWS Cost Model</a>
+        <a href="https://build-once-spa.github.io/Build-Once-SPA-Platform/defense/">Defense FMV Console ↗</a>
+        <a href="https://bbcawodu.github.io/">Portfolio ↗</a>
+      </nav>
+    </aside>`;
 }
 
 /** Pure HTML renderer proving live URL subpath routing, browser SHA-256 verification, and 4-stage ABAC isolation. */
@@ -44,24 +74,7 @@ export function renderClinicalPortalHtml(vm: PortalViewModel): string {
 
   return `
     <style>${CLINICAL_PORTAL_STYLES}</style>
-    <nav class="topbar" aria-label="Primary Console Navigation">
-      <div class="topbar-inner">
-        <a class="brand" href="#top">
-          <span class="brand-mark" aria-hidden="true">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
-          </span>
-          <span>Build-Once Clinical Portal</span>
-        </a>
-        <div class="topnav">
-          <a href="#subpath-proof">Subpath Proof</a>
-          <a href="#abac-proof-results">IAM ABAC</a>
-          <a href="#cost-model">Cost Model</a>
-          <a href="https://build-once-spa.github.io/Build-Once-SPA-Platform/defense/">Defense FMV ↗</a>
-          <a href="https://bbcawodu.github.io/">Portfolio ↗</a>
-        </div>
-        <span class="pill">● ${escapeHtml(vm.activeMount.sector)}</span>
-      </div>
-    </nav>
+    ${renderTopbar(vm.activeMount.sector)}
     <main class="wrap" id="top">
       <header class="banner">
         <div>
@@ -71,55 +84,39 @@ export function renderClinicalPortalHtml(vm: PortalViewModel): string {
         </div>
         <button type="button" class="primary" id="btn-cold-start-proof">${vm.suiteSummary ? 'Re-Run 7-Probe Proof (7/7 Passed)' : 'Run 7-Probe Proof Now'}</button>
       </header>
-
       <section class="cold-start-strip" aria-label="30-Second Guided Walk-In Proof">
         <div class="subhead-row">
           <strong>30-Second Guided Proof (Dev · Product · Operator)</strong>
           <span class="badge">0 Rebuilds · Live Web Crypto SHA-256</span>
         </div>
-        ${
-          vm.suiteSummary
-            ? `<div class="gate-box pass-banner" id="cold-start-proof-banner" role="status" aria-live="polite">
-                <div><strong>✓ ${escapeHtml(vm.suiteSummary)}</strong></div>
-                <a href="#abac-audit-panel" class="pill">View Plain-English Scorecard &amp; 7 Checks ↓</a>
-              </div>`
-            : ''
-        }
+        ${vm.suiteSummary ? `<div class="gate-box pass-banner" id="cold-start-proof-banner" role="status" aria-live="polite"><div><strong>✓ ${escapeHtml(vm.suiteSummary)}</strong></div><a href="#abac-audit-panel" class="pill">View Plain-English Scorecard &amp; 7 Checks ↓</a></div>` : ''}
         <div class="cold-steps">
           <div class="cold-step"><strong>1. Switch Hospital Prefix:</strong> Click any tab in Section 1 and watch your real browser URL + live Web Crypto <code>SHA-256</code> stay byte-identical with 0 rebuilds.</div>
           <div class="cold-step"><strong>2. Drop Admin → Isolated Role:</strong> In Section 2, see all sites in <em>Sky-High Admin</em>, then click <strong>Isolate as Role →</strong> to lock the session to one hospital.</div>
           <div class="cold-step"><strong>3. Attack Neighboring Tenant:</strong> Click <strong>Attempt Cross-Tenant Read</strong> on any redacted row to verify AWS IAM <code>dynamodb:LeadingKeys</code> blocks it (<code>HTTP 403</code>).</div>
         </div>
       </section>
-
       <section class="panel" id="subpath-proof" aria-label="Multi-Institution Mount Switcher">
         <div class="subhead-row">
           <h2>1. Live Browser Subpath Routing &amp; Real fetch() SHA-256 Proof</h2>
-          <button type="button" id="btn-run-probe">↻ Re-Run Live fetch() + SHA-256 Check</button>
+          <button type="button" id="btn-run-probe">${PORTAL_ICONS['refresh']}<span>Re-Run Live fetch() + SHA-256 Check</span></button>
         </div>
         <p class="problem-note"><strong>Watch your browser address bar change:</strong> Clicking any tenant below calls <code>history.pushState()</code> to mount this live page under that institutional prefix (currently <code>${escapeHtml(vm.browserPathname)}</code>) and executes real <code>fetch()</code> probes comparing a hardcoded SPA path against runtime base-path resolution.</p>
         <div class="btn-row" role="tablist" aria-label="Institutional Environments">
           ${INSTITUTION_MOUNTS.map((m) => {
             const on = m.id === vm.activeMount.id;
-            return `<button type="button" role="tab" aria-selected="${on}" class="${on ? 'active' : ''}" data-mount-id="${escapeHtml(m.id)}">${escapeHtml(m.name)} (${escapeHtml(m.mountPrefix)})</button>`;
+            return `<button type="button" role="tab" aria-selected="${on}" class="${on ? 'active' : ''}" tabindex="${on ? '0' : '-1'}" data-mount-id="${escapeHtml(m.id)}">${escapeHtml(m.name)} (${escapeHtml(m.mountPrefix)})</button>`;
           }).join('')}
         </div>
-        ${
-          blockedByGate
-            ? `<div class="gate-box">
-                <div><strong>HTTP 403 Preview Gate Active:</strong> Ephemeral preview <code>/previews/pr-142</code> blocks unauthenticated viewers at CloudFront until a signed <code>?preview_token</code> sets an <code>HttpOnly; Secure</code> cookie.</div>
-                <button type="button" class="primary" id="btn-unlock-preview">Simulate ?preview_token=clinical-qa-2026 (302 Cookie)</button>
-              </div>`
-            : ''
-        }
+        ${blockedByGate ? `<div class="gate-box"><div><strong>HTTP 403 Preview Gate Active:</strong> Ephemeral preview <code>/previews/pr-142</code> blocks unauthenticated viewers at CloudFront until a signed <code>?preview_token</code> sets an <code>HttpOnly; Secure</code> cookie.</div><button type="button" class="primary" id="btn-unlock-preview">Simulate ?preview_token=clinical-qa-2026 (302 Cookie)</button></div>` : ''}
         <div class="diff-grid">
           <div class="diff-card diff-fail">
-            <span class="diff-title">✕ Live Browser Probe: Standard Hardcoded SPA</span>
+            <span class="diff-title">${PORTAL_ICONS['xCircle']}<span>Live Browser Probe: Standard Hardcoded SPA</span></span>
             <div class="diff-code">fetch("${escapeHtml(vm.networkProof.brokenUrl)}") → ${escapeHtml(vm.networkProof.brokenHttpStatus)}</div>
             <div>Hardcoded root <code>/assets/</code> paths break on subpaths, forcing a separate CI build per hospital or enclave.</div>
           </div>
           <div class="diff-card diff-pass">
-            <span class="diff-title">✓ Live Browser Probe: Build-Once-SPA Runtime</span>
+            <span class="diff-title">${PORTAL_ICONS['check']}<span>Live Browser Probe: Build-Once-SPA Runtime</span></span>
             <div class="diff-code">fetch(resolvedBundle) → ${escapeHtml(vm.networkProof.liveHttpStatus)} · ${(vm.networkProof.liveBytes / 1024).toFixed(1)} KB · SHA-256: ${escapeHtml(vm.networkProof.liveSha256)}</div>
             <div>Same byte-for-byte bundle verified live via Web Crypto <code>SHA-256</code> while mounted at <code>${escapeHtml(vm.browserPathname)}</code>.</div>
           </div>
@@ -131,15 +128,7 @@ export function renderClinicalPortalHtml(vm: PortalViewModel): string {
           <div class="kv-box"><span class="kv-label">AWS Residency &amp; Auth</span><span class="kv-val">${escapeHtml(vm.activeMount.residency)}</span></div>
         </div>
       </section>
-
-      ${renderAbacSimulatorSection({
-        viewMode: vm.abacViewMode,
-        activePrincipal: vm.activePrincipal,
-        cases: vm.cases,
-        auditLog: vm.auditLog,
-        suiteSummary: vm.suiteSummary,
-      })}
-
+      ${renderAbacSimulatorSection({ viewMode: vm.abacViewMode, activePrincipal: vm.activePrincipal, cases: vm.cases, auditLog: vm.auditLog, suiteSummary: vm.suiteSummary })}
       <section class="panel" id="cost-model" aria-label="Private AWS Cost Calculator">
         <h2>3. Interactive Private AWS vs. Enterprise PaaS + HIPAA BAA Cost Calculator</h2>
         <p class="problem-note"><strong>Why this section exists:</strong> Regulated teams often pay $30K–$54K/yr for Enterprise PaaS plans + HIPAA BAA add-ons + per-seat fees just to host static frontend bundles. Slide your team size below to compare against private AWS S3 OAC + CloudFront JS 2.0 (zero NAT Gateways, zero external SaaS transit).</p>
@@ -150,7 +139,7 @@ export function renderClinicalPortalHtml(vm: PortalViewModel): string {
         <div class="kv-grid">
           <div class="kv-box"><span class="kv-label">Enterprise PaaS + HIPAA BAA</span><span class="kv-val" style="color:#fda4af;" id="p-paas">$${paasAnnual.toLocaleString()}/yr</span></div>
           <div class="kv-box"><span class="kv-label">Private AWS S3 OAC + CloudFront</span><span class="kv-val" style="color:#6ee7b7;" id="p-aws">~$${awsAnnual.toLocaleString()}/yr ($0.05–$1.50/mo floor)</span></div>
-          <div class="kv-box"><span class="kv-label">Estimated Annual Savings</span><span class="kv-val" style="color:#6ee7b7;" id="p-save">$${netSavings.toLocaleString()}/yr kept in-account</span></div>
+          <div class="kv-box"><span class="kv-label">Estimated Annual Savings</span><span class="kv-val" style="color:#6ee7b7;" id="p-save" aria-live="polite">$${netSavings.toLocaleString()}/yr kept in-account</span></div>
           <div class="kv-box"><span class="kv-label">Source &amp; Portfolio</span><span class="kv-val"><a href="https://github.com/build-once-spa/Build-Once-SPA-Platform" target="_blank" rel="noopener">Build-Once-SPA-Platform ↗</a> · <a href="https://bbcawodu.github.io/" target="_blank" rel="noopener">Bradley Awodu ↗</a></span></div>
         </div>
       </section>
