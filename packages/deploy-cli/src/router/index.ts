@@ -90,6 +90,7 @@ const DELEGATED_GOVERNANCE_COMMANDS = new Set([
   'check-pr',
   'sync-parent-issue',
   'audit-ticket-drift',
+  'ticket-delivery',
 ]);
 
 export async function dispatchCliCommand(

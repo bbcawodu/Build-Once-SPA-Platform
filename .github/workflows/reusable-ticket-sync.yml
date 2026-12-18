@@ -4,7 +4,7 @@ on:
   workflow_call:
     inputs:
       mode:
-        description: Execution mode (parent-rollup or drift-audit)
+        description: Execution mode (parent-rollup, drift-audit, or ticket-delivery)
         type: string
         required: true
       repo:
@@ -23,14 +23,38 @@ on:
         description: Lookback window in days for drift-audit mode
         type: number
         default: 7
+      delivery-event:
+        description: Delivery lifecycle event for ticket-delivery mode (pr-opened|pr-merged|verification-failed|fix-pr-opened|live-verified)
+        type: string
+        default: ""
+      delivery-issues:
+        description: Comma-separated issue numbers for ticket-delivery mode
+        type: string
+        default: ""
+      commit-sha:
+        description: Optional commit SHA for ticket-delivery audit comments
+        type: string
+        default: ""
+      live-url:
+        description: Optional deployed URL for ticket-delivery audit comments
+        type: string
+        default: ""
+      package-spec:
+        description: Optional published package spec for ticket-delivery audit comments
+        type: string
+        default: ""
+      failure-reason:
+        description: Optional failure reason for verification-failed delivery events
+        type: string
+        default: ""
       dry-run:
-        description: Dry-run parent rollup without mutating parent issue state
+        description: Dry-run ticket mutations without modifying GitHub issues
         type: boolean
         default: false
       gov-cli:
         description: Command prefix invoking @build-once-spa/governance CLI
         type: string
-        default: npx --yes @build-once-spa/governance@0.1.1
+        default: npx --yes @build-once-spa/governance@0.1.4
     secrets:
       GOV_APP_ID:
         description: Optional GitHub App ID or Client ID for dynamic per-owner 1-hour tokens
@@ -87,3 +111,20 @@ jobs:
             --repos "$TARGET_REPOS" \
             --lookback-days "${{ inputs.lookback-days }}" \
             --format markdown >> "$GITHUB_STEP_SUMMARY"
+      - name: Transition ticket delivery lifecycle state
+        if: inputs.mode == 'ticket-delivery'
+        working-directory: ${{ runner.temp }}
+        env:
+          GOV_APP_ID: ${{ secrets.GOV_APP_ID }}
+          GOV_APP_PRIVATE_KEY: ${{ secrets.GOV_APP_PRIVATE_KEY }}
+          SYNC_TOKEN: ${{ secrets.SYNC_TOKEN || github.token }}
+          TARGET_REPO: ${{ inputs.repo || github.repository }}
+          COMMIT_SHA: ${{ inputs.commit-sha || github.sha }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          ARGS=(ticket-delivery --event "${{ inputs.delivery-event }}" --repo "$TARGET_REPO" --issues "${{ inputs.delivery-issues }}" --sha "$COMMIT_SHA" --run-url "$RUN_URL")
+          if [ -n "${{ inputs.live-url }}" ]; then ARGS+=(--live-url "${{ inputs.live-url }}"); fi
+          if [ -n "${{ inputs.package-spec }}" ]; then ARGS+=(--package "${{ inputs.package-spec }}"); fi
+          if [ -n "${{ inputs.failure-reason }}" ]; then ARGS+=(--reason "${{ inputs.failure-reason }}"); fi
+          if [ "${{ inputs.dry-run }}" = "true" ]; then ARGS+=(--dry-run); fi
+          ${{ inputs.gov-cli }} "${ARGS[@]}"

@@ -4,12 +4,14 @@ import { runRfcLint } from '../lint/rfcLint.ts';
 import { checkRepoQualityContract, evaluatePullRequest } from '../pr/index.ts';
 import { runRfcScore } from '../rfc/rfcScoreEngine.ts';
 import {
+  applyDeliveryTransitionToGithub,
   auditTicketDrift,
   createGitHubTrackerAdapter,
   setupGitHubAppSecrets,
   syncParentIssue,
 } from '../tracker/index.ts';
 import { handleSetupAppSecrets } from './appSecretsController.ts';
+import { handleTicketDelivery } from './deliveryController.ts';
 import {
   handleCheckQuality,
   handleCoverageGate,
@@ -64,6 +66,7 @@ export function createGovernanceServices(
     createGitHubTrackerAdapter,
     syncParentIssue,
     auditTicketDrift,
+    applyDeliveryTransitionToGithub,
     setupGitHubAppSecrets,
     resolveEnv: (name: string) => process.env[name],
     ...overrides,
@@ -82,6 +85,7 @@ const COMMAND_HANDLERS: Readonly<Record<string, CommandHandler>> = {
   'check-pr': handleCheckPr,
   'sync-parent-issue': handleSyncParentIssue,
   'audit-ticket-drift': handleAuditTicketDrift,
+  'ticket-delivery': handleTicketDelivery,
   'setup-app-secrets': handleSetupAppSecrets,
 };
 

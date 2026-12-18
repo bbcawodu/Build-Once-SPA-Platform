@@ -66,7 +66,7 @@ Binary: `build-once-spa <command> [flags]`. Flags follow `--key value` (string) 
 | `lint` | *(none)* | `--root <dir>`, `--no-frameworks` *(boolean)* | `200` / `422` |
 | `coverage-gate` | `--tests <csv>` | `--root <dir>`, `--min-lines <n>` *(`80`)*, `--min-branches <n>` *(`75`)*, `--min-funcs <n>` *(`80`)*, `--include <csv>`, `--exclude <csv>` *(`**/__tests__/**`)* | `200` / `400` / `422` |
 | `rfc-score` | *(none)* | `--root <dir>`, `--rfc-source <path\|url>`, `--rfc-repo <owner/repo>`, `--ref <tag>`, `--manifest-path <path>`, `--base <gitRef>`, `--all`, `--fail-under <n>`, `--warn-under <n>`, `--warn-only`, `--allow-floating-ref`, `--strict-remote`, `--ai-advisory`, `--ai-endpoint <url>`, `--ai-model <id>`, `--format <json\|markdown>` *(`json`)*, `--markdown-out <file>`, `--sarif-out <file>` | `200` / `400` / `422` |
-| `check-pr`, `sync-parent-issue`, `audit-ticket-drift` | Delegated directly to [`@build-once-spa/governance`](../governance/README.md#cli-commands-flags--env-vars) | See `@build-once-spa/governance` CLI Reference for full flags & auth env precedence (`GOV_APP_ID`, `GOV_APP_PRIVATE_KEY`, `SYNC_TOKEN`, `GITHUB_TOKEN`). | `200` / `400` / `422` |
+| `check-pr`, `sync-parent-issue`, `audit-ticket-drift`, `ticket-delivery` | Delegated directly to [`@build-once-spa/governance`](../governance/README.md#cli-commands-flags--env-vars) | See `@build-once-spa/governance` CLI Reference for full flags, 5-state delivery FSM transitions, & auth env precedence (`GOV_APP_ID`, `GOV_APP_PRIVATE_KEY`, `SYNC_TOKEN`, `GITHUB_TOKEN`). | `200` / `400` / `422` |
 | `help` / `--help` | *(none)* | *(none)* | `200` (raw usage text); unknown command → `404` |
 
 ### Environment Variables

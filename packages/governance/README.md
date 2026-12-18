@@ -7,7 +7,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](../../LICENSE)
 [![Node >= 22.18](https://img.shields.io/badge/Node-%3E%3D22.18-brightgreen.svg)](../../.nvmrc)
 
-**Jump to:** [**Quickstart →**](#quickstart) · [**Config Discovery & Precedence →**](#configuration-discovery--precedence) · [**Full Schema Reference →**](#governanceconfig-data-contract) · [**RFC-005 Opt-In Product Spec →**](#opt-in-rfc-005-product-spec-contract-specproduct-specjson) · [**Presets Matrix →**](#built-in-preset-expansions) · [**CLI Reference →**](#cli-commands-flags--env-vars) · [**Adapter Contract →**](#issuetrackeradapter-contract)
+**Jump to:** [**Quickstart →**](#quickstart) · [**Config Discovery & Precedence →**](#configuration-discovery--precedence) · [**Full Schema Reference →**](#governanceconfig-data-contract) · [**RFC-005 Opt-In Product Spec →**](#opt-in-rfc-005-product-spec-contract-specproduct-specjson) · [**5-State Delivery FSM →**](#deterministic-5-state-ticket-delivery-lifecycle-fsm-ticket-delivery) · [**Presets Matrix →**](#built-in-preset-expansions) · [**CLI Reference →**](#cli-commands-flags--env-vars) · [**Adapter Contract →**](#issuetrackeradapter-contract)
 
 </div>
 
@@ -209,7 +209,50 @@ Every `build-once-gov <command>` accepts `--root <dir>` (defaults to `process.cw
 | `check-pr` | **Remote mode:** `--repo <owner/repo>`, `--pr <num>`, `--token <tok>`, `--app-id <id>`, `--api-base-url <url>`<br>**Local mode:** `--title <str>`, `--body <str>`, `--body-file <path>`, `--author <user>`, `--head-branch <name>`, `--labels <csv>`<br>**Shared:** `--root`, `--config`, `--no-ticket-required` | Local env fallbacks: `PR_TITLE`, `PR_BODY`, `PR_AUTHOR`, `PR_HEAD_BRANCH`. Auth precedence: `--token` → `GOV_APP_ID` + `GOV_APP_PRIVATE_KEY` → `SYNC_TOKEN` → `GITHUB_TOKEN`. |
 | `sync-parent-issue` | `--repo <owner/repo>` *(required)*, `--issue <num>` *(required)*, `--dry-run`, `--token`, `--app-id`, `--api-base-url`, `--root`, `--config` | Uses same tracker auth precedence as `check-pr`. |
 | `audit-ticket-drift` | `--repos <owner/repo,...>` *(required)*, `--lookback-days <n>`, `--format <json\|markdown>`, `--token`, `--app-id`, `--api-base-url`, `--root`, `--config` | Exits `422` when any `DriftAnomaly` is detected. |
+| `ticket-delivery` | `--event <pr-opened\|pr-merged\|verification-failed\|fix-pr-opened\|live-verified>` *(required)*, `--repo <owner/repo>` *(required)*, `--issues <1,2>` *(or `--text <str>`)*, `--sha <sha>`, `--run-url <url>`, `--live-url <url>`, `--package <spec>`, `--reason <text>`, `--dry-run`, `--token`, `--app-id`, `--api-base-url`, `--root`, `--config` | Enforces single-state `delivery:*` label mutual exclusion, auto-ensures labels, reopens closed issues on `verification-failed`, and closes open issues on `live-verified`. Exits `200` on success, `400` on missing/invalid flags. |
 | `setup-app-secrets` | `--app-id <id>` *(required)*, `--orgs <csv>`, `--repos <csv>`, `--pem <path>`, `--vault-dir <dir>`, `--visibility <all\|private\|selected>`, `--app-id-secret <name>`, `--key-secret <name>`, `--vault`, `--cleanup-pem`, `--dry-run` | Requires at least one `--orgs` or `--repos` target. `--visibility` defaults to `all`. Searches `~/.config/build-once-spa/keys/` before `~/Downloads/`. |
+
+---
+
+## Deterministic 5-State Ticket Delivery Lifecycle FSM (`ticket-delivery`)
+
+`computeDeliveryTransition` and `applyDeliveryTransitionToGithub` (`src/tracker/deliveryFsm.ts`, `src/tracker/deliveryGithub.ts`) enforce a deterministic 5-state delivery lifecycle where **exactly one** `delivery:*` label may exist on an issue at any time (all other 4 states are deterministically stripped):
+
+| Lifecycle Event (`--event`) | Precondition (`currentState`) | Next State (`labelToAdd`) | Issue State Mutation | Audit Comment Posted |
+| :--- | :--- | :--- | :--- | :--- |
+| `pr-opened` | Any state except `delivery:verification-failed` | `delivery:in-progress` | None | None |
+| `pr-opened` | `delivery:verification-failed` | `delivery:remediating` | None | None |
+| `fix-pr-opened` | Any state | `delivery:remediating` | None | None |
+| `pr-merged` | Any state | `delivery:merged-pending-prod` | None | None |
+| `verification-failed` | Any state *(including `delivery:live-verified` canary regressions)* | `delivery:verification-failed` | Reopens issue if `closed` | Yes (`commitSha`, `liveUrl`/`packageSpec`, `failureReason`, `runUrl`) |
+| `live-verified` | Any state | `delivery:live-verified` | Closes issue if `open` | Yes (`commitSha`, `liveUrl`/`packageSpec`, `runUrl`) |
+
+### Auto-Ensured Label Palette (`DELIVERY_LABEL_SPECS`)
+
+| Label (`DeliveryState`) | Hex Color | Purpose |
+| :--- | :---: | :--- |
+| `delivery:in-progress` | `#1d76db` | Implementation PR is open and awaiting review/merge. |
+| `delivery:merged-pending-prod` | `#fbca04` | Merged to `main`; awaiting live origin or registry verification. |
+| `delivery:verification-failed` | `#d93f0b` | Post-deploy or live regression failed; issue reopened for remediation. |
+| `delivery:remediating` | `#e99695` | Remediation PR is open to resolve a post-deploy verification failure. |
+| `delivery:live-verified` | `#0e8a16` | Verified live in production or published registry; safe to close. |
+
+### Closed-Loop AI Supervision: Before vs. After Quantitative Comparison
+
+> **Plain-Language Summary:** Tickets never turn **"Done"** on merge alone—they stay in `Merged · Pending Live` (`delivery:merged-pending-prod`) until a headless browser confirms the real public site (or published registry) is serving the new SHA with zero errors, or automatically re-open as `Verification Failed` (`delivery:verification-failed`) with the exact failure log. This eliminates AI coding agents' **"Hallucinated Done"** failure mode where an agent declares victory after merge while production is broken or stale.
+
+*Baseline assumptions: **10-engineer team**, **40 PRs/week** (~2,000 PRs/yr), **`$125/hr`** blended fully-loaded rate, conservative **8–15%** post-merge/deploy drift & false-"Done" rate.*
+
+| Dimension | Before (Close-on-Merge + Manual Kanban) | After (`ticket-delivery` 5-State FSM + Live Verify) | Measurable Delta |
+| :--- | :--- | :--- | :--- |
+| **Post-Merge / Deploy Drift Detection Latency** | `2–48 hours` *(discovered by QA or customers)* | `60–180 seconds` *(post-deploy `verify --browser`)* | **40x–960x faster detection** |
+| **False-"Done" Tickets (Closed While Broken/Stale)** | `8–15%` of shipped tickets | `0%` *(closed strictly on `live-verified`)* | **Eliminates "Hallucinated Done"** |
+| **Status-Chasing & Manual Board Reconciliation** | `85–210 eng-hrs/yr` *(dragging cards, pinging Slack)* | `0` manual Kanban drags *(deterministic FSM)* | **`85–210 eng-hrs/yr` (`$10,600–$26,250/yr`) reclaimed** |
+| **Conflicting Status Labels on Issues** | Frequent (`in-progress` + `done` left together) | Impossible *(strict 1-of-5 mutual exclusion)* | **100% deterministic board hygiene** |
+
+**Explicit Trade-Offs & Where NOT to Adopt:**
+- **Trade-offs:** Adds ~60–180s of post-deploy CI runtime per production merge and requires `issues: write` permission in your deploy/verify workflow.
+- **Where NOT to adopt:** Skip the 5-state delivery FSM for disposable solo prototypes, documentation-only repos with no live deployed artifact, or repositories that do not yet have an automated post-deploy/package verification probe (enabling `live-verified` without a real probe would recreate false confidence).
 
 ---
 

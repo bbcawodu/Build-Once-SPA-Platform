@@ -5,6 +5,7 @@ import type { checkRepoQualityContract, evaluatePullRequest } from '../pr/index.
 import type { runRfcScore } from '../rfc/rfcScoreEngine.ts';
 import type {
   IssueTrackerAdapter,
+  applyDeliveryTransitionToGithub,
   auditTicketDrift,
   createGitHubTrackerAdapter,
   setupGitHubAppSecrets,
@@ -25,6 +26,7 @@ export interface GovernanceCliServices {
   readonly createGitHubTrackerAdapter: typeof createGitHubTrackerAdapter;
   readonly syncParentIssue: typeof syncParentIssue;
   readonly auditTicketDrift: typeof auditTicketDrift;
+  readonly applyDeliveryTransitionToGithub: typeof applyDeliveryTransitionToGithub;
   readonly setupGitHubAppSecrets: typeof setupGitHubAppSecrets;
   readonly trackerAdapter?: IssueTrackerAdapter;
   readonly resolveEnv: (name: string) => string | undefined;
